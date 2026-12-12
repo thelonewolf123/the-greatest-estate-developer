@@ -265,6 +265,8 @@ const STONE_WANTED := 6
 const MARK_BATCH := 3
 const SHELTER_DESIGNS := ["lean_to", "longhouse"]
 const FIELD_SIZE := 8.0
+const TILES_PER_HEAD := 5          ## planted tiles per villager the council aims for
+const MAX_FIELDS := 4
 
 
 func _validate_policy(_world: SimWorld, _cmd: SimCommand) -> String:
@@ -335,8 +337,13 @@ func _council(world: SimWorld, v: Dictionary) -> void:
 			_plan(world, v, "sawpit", "Started a sawpit, using what you taught them")
 
 	var fields_u := float((n.get("fields", {}) as Dictionary).get("u", 0.0))
-	if fields_u >= 0.5 and world.store("fields").size() < 2 and int(totals.get("seed_grain", 0)) > 0 \
-			and not _reserved(v, "field"):
+	# Enough field to feed everyone: about TILES_PER_HEAD planted tiles each.
+	var tiles := 0
+	for key in world.store("fields"):
+		tiles += ((world.store("fields")[key] as Dictionary).get("tiles", []) as Array).size()
+	var hungry_for_fields := tiles < CitizenSystem.present(world).size() * TILES_PER_HEAD
+	if (fields_u >= 0.5 or hungry_for_fields) and world.store("fields").size() < MAX_FIELDS \
+			and int(totals.get("seed_grain", 0)) > 0 and not _reserved(v, "field"):
 		if _designate_field(world):
 			_plan(world, v, "fields", "Laid out a new grain field")
 

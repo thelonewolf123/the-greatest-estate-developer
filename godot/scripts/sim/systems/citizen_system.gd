@@ -6,6 +6,7 @@ extends SimSystem
 ## cadence ticks (DT = 10 ticks). All state lives in the world's plain-data
 ## stores so the simulation stays saveable and deterministic.
 
+const STARTING_RATIONS := 300       ## dried meat at founding (14 food each)
 const MEAL_MOOD_BONUS := 5.0
 const MEAL_BONUS_HOURS := 6.0
 const DT := 10
@@ -122,7 +123,11 @@ func _apply_found_settlement(world: SimWorld, cmd: SimCommand) -> void:
 	if bool(cmd.args.get("food", true)):
 		Items.spawn_in(world, stockpile, "berries", 40)
 		Items.spawn_in(world, stockpile, "root", 30)
-		Items.spawn_in(world, stockpile, "dried_meat", 20)
+		# Rations the refugees carried in: with the fresh food, about a week
+		# for eleven people, enough to reach the first harvest (fields sown on
+		# day one ripen around day five or six). Less and the camp starved
+		# before anything grew (2026-12-12 playtest).
+		Items.spawn_in(world, stockpile, "dried_meat", STARTING_RATIONS)
 	# Starting tools (M3 spec §6).
 	Items.spawn_in(world, stockpile, "axe_iron", 2)
 	Items.spawn_in(world, stockpile, "pick_iron", 1)
@@ -356,6 +361,10 @@ func _update_mood_health(record: Dictionary, world: SimWorld, id: int, tpd: floa
 	record["unhappy"] = unhappy
 
 	if unhappy >= 2 * world.clock.ticks_per_day:
+		var job_id := int(record.get("job", 0))
+		if job_id != 0:
+			JobSystem.release(world, job_id, "departed")
+		record["job"] = 0
 		record["status"] = "departed"
 		record["target"] = []
 		record["partner"] = 0
@@ -860,6 +869,19 @@ static func _aim(world: SimWorld, record: Dictionary, pos: Vector3) -> void:
 	var spot := ConstructionSystem.clear_spot(world, pos, from_pos)
 	record["target"] = Items.arr(_qv(spot))
 	record["path"] = around_fires(world, from_pos, SimNav.shared().find_path(from_pos, spot), spot)
+
+
+## A fire just lit: anyone mid-walk re-bends the rest of their path around it
+## (their path was planned when there was nothing there to avoid).
+static func replan_around_fires(world: SimWorld) -> void:
+	var citizens := world.store("citizens")
+	for id in present(world):
+		var record: Dictionary = citizens[id]
+		var target_arr: Array = record.get("target", [])
+		if target_arr.size() < 3:
+			continue
+		record["path"] = around_fires(world, Items.vec(record.get("pos", [])),
+			record.get("path", []), Items.vec(target_arr))
 
 
 const FIRE_CLEAR := 1.9   ## how wide a berth a walk gives a lit hearth (m)

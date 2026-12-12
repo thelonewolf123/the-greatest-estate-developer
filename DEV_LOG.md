@@ -11,6 +11,33 @@ Newest entries first. Every test listed here was actually run; results are copie
 
 ---
 
+## 2026-12-12: Chapter 2 stuck, hearth never built, village starves
+
+**Report:** "playthrough was stuck, hearth wasn't built, fields, stones were there but it's not lit up by villagers" / "again, it's stuck in chapter 2, hearth is not being built".
+
+Found by running the chapter headless with the playtest bot:
+
+- **The only pick left with a villager.** Someone holding the camp's one pick walked out (or died), so no one could take masonry jobs and the hearth never got its stones. `JobSystem._reclaim_tools` now drops tools held by departed or dead villagers: at the body if they died, at camp if they left. The tools are flagged `fetch` so they come home. Departing villagers also release their job.
+- **A pick locked by a dropped fetch.** A villager reserves a stockpiled tool on their way to fetch it. If they then dropped the job, the reservation stayed, and the only pick sat in the stockpile unusable while the build waited. The haul scan now frees any tool reservation whose villager has no job.
+- **Released jobs kept their stage.** A job that timed out at "work" reopened at "work". The next villager to claim it went straight to the bench without the tool and worked at zero speed until it timed out again. The sawpit made no planks for 3 days, and the hall waited on 4 planks. `release()` now sends tool jobs back to `to_tool`, and craft work also checks for the tool.
+- **Builders "working" without their tool.** When a builder came back from fetching materials, they went straight to work even if they no longer held the stage's tool. Carpentry has no bare-hands fallback, so the work rate was 0 and the job never progressed or failed: the Great Hall sat at its roof stage for 3 days in the playtest. Build and repair now send them back to fetch the tool.
+- **Paths through a newly lit fire.** Walks planned before a hearth existed went straight through it. Lighting a hearth now re-bends every current walk around it.
+- **Quarried stone 42 m out was never hauled.** `SCAN_RADIUS` 40 → 80.
+- **The camp starved by day 6.** Food ran out on day 3.4, and every villager had left by day 6, before the first harvest. Causes and fixes:
+  - **Cooked meals were unreachable.** Craft outputs spawned 0.9 m from the hearth, inside the fire ring that walkers stop outside. Every haul of meals timed out (72 timeouts a day) and the cooking fed nobody. Outputs now spawn at the fire's clear edge, facing the stockpile.
+  - **The hearth stuck on a recipe it couldn't make.** When the roots ran out, an open supply or craft job for `cook_meal` kept it there. Those jobs are now dropped so it can switch.
+  - **New `cook_porridge`** (6 grain → 6 meals), so a camp of farmers can eat without roots or meat.
+  - **Food first.** Supply, craft and haul jobs for food are priority 1.5, above harvesting (1.4).
+  - **Rations, as chosen ("bridge to harvest").** The refugees arrive with 300 dried meat (about a week for eleven).
+  - **Foragers and berries.** When food urgency is ≥ 0.6, up to half the village forages. Berry bushes give 8 instead of 4.
+  - **Enough field.** The council lays out fields until there are 5 tiles per head (4 fields at most).
+
+**Result:** eleven villagers, no outside help, 24 days: nobody starves or leaves, and the stores hold about 4,200 food on day 24 (it was 0 by day 15 before the meal fix).
+
+**Tests:** new `test_tool_reclaim` (both checks fail without their fixes) and `test_village_survives` (24 days: population held, food left, meals cooked, few job timeouts).
+
+---
+
 ## 2026-12-12: The Great Hall stuck at the frame
 
 **Report:** "how many days will it take for the town hall to be completed? It's stuck in the frame stage."

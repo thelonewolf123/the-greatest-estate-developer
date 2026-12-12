@@ -729,6 +729,8 @@ static func _q(value: float) -> float:
 static func _apply_provides(world: SimWorld, site_id: int, site: Dictionary, design: Dictionary) -> void:
 	var provides: Dictionary = design.get("provides", {})
 	var pos := Items.vec(site.get("pos", []))
+	if bool(provides.get("hearth", false)):
+		CitizenSystem.replan_around_fires(world)   # walks planned before it was lit
 	if provides.has("beds"):
 		site["beds"] = int(provides["beds"])
 	if provides.has("storage_stacks"):

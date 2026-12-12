@@ -16,6 +16,7 @@ const WORKSHOP_ORDER_TARGET := 60
 const FIREWOOD_LOW := 20
 const JOB_TRAVEL_SLACK := 25.0
 const SPLIT_RECIPE := "split_firewood"
+const FOOD_SUPPLY_PRIORITY := 1.5
 
 const SAWPIT_OFFSET := Vector3(6.0, 0.0, -4.0)
 
@@ -162,17 +163,42 @@ func _choose_recipe(world: SimWorld, workshop_id: int, workshop: Dictionary) -> 
 	var options := recipes_for(str(workshop.get("kind", "")))
 	if options.size() <= 1:
 		return
-	if _has_job(world, "supply", workshop_id) or _has_job(world, "craft", workshop_id):
-		return
 	var input := int(workshop.get("input", 0))
 	var current := str(workshop.get("recipe", ""))
 	if _obtainable(world, input, current):
 		return
+	# A craft for a recipe whose inputs are gone (it was released back to the
+	# board when the cook found the bench empty) can never finish: drop it,
+	# unless someone is mid-way through it.
+	for job_id in JobSystem.jobs_of(world, "craft"):
+		var job: Dictionary = world.store("jobs")[job_id]
+		if int(job.get("target", 0)) != workshop_id:
+			continue
+		if str(job.get("status", "")) != "open":
+			return
+		if not JobSystem._craft_has_inputs(world, workshop_id, Defs.recipes.get(current, {})):
+			JobSystem.complete(world, job_id)
+		else:
+			return
+	# The current recipe can't be made (the roots ran out): an unclaimed
+	# delivery for it must not pin the workshop to it forever (the hearth sat
+	# on cook_meal with grain piling up and nobody cooking).
+	var switch_to := ""
 	for recipe_id in options:
 		if recipe_id != current and _obtainable(world, input, recipe_id):
-			workshop["recipe"] = recipe_id
-			world.emit("workshop_recipe", {"id": workshop_id, "recipe": recipe_id})
-			return
+			switch_to = recipe_id
+			break
+	if switch_to == "":
+		return
+	for job_id in JobSystem.jobs_of(world, "supply"):
+		var job: Dictionary = world.store("jobs")[job_id]
+		if int(job.get("target", 0)) != workshop_id:
+			continue
+		if str(job.get("status", "")) != "open":
+			return   # someone is already carrying it over: switch afterwards
+		JobSystem.complete(world, job_id)
+	workshop["recipe"] = switch_to
+	world.emit("workshop_recipe", {"id": workshop_id, "recipe": switch_to})
 
 
 ## True when every input of recipe_id is in the container or stockpiled.
@@ -277,9 +303,25 @@ func _post_supply(world: SimWorld, workshop_id: int, workshop: Dictionary, missi
 		"target": workshop_id,
 		"stage": "to_item",
 		"skill": "hauling",
-		"priority": 1.0,
+		"priority": _supply_priority(workshop),
 		"timeout": JobSystem._timeout_for(world, travel + JOB_TRAVEL_SLACK, 0.0),
 	})
+
+
+static func _makes_food(recipe: Dictionary) -> bool:
+	for key in recipe.get("outputs", {}):
+		if float(Defs.item(str(key)).get("nutrition", 0.0)) > 0.0:
+			return true
+	return false
+
+
+## Carrying food to a kitchen outranks field work (harvest is 1.4): grain
+## piled in the stores feeds nobody until the cook has it.
+static func _supply_priority(workshop: Dictionary) -> float:
+	var order: Dictionary = workshop.get("order", {})
+	if float(Defs.item(str(order.get("item", ""))).get("nutrition", 0.0)) > 0.0:
+		return FOOD_SUPPLY_PRIORITY
+	return 1.0
 
 
 func _post_craft(world: SimWorld, workshop_id: int, pos: Vector3, recipe: Dictionary) -> void:
@@ -292,7 +334,7 @@ func _post_craft(world: SimWorld, workshop_id: int, pos: Vector3, recipe: Dictio
 		"skill": str(recipe.get("skill", "")),
 		"tool": str(recipe.get("tool", "")),
 		"work_needed": JobSystem.work_seconds(world, hours),
-		"priority": 1.0,
+		"priority": FOOD_SUPPLY_PRIORITY if _makes_food(recipe) else 1.0,
 		"timeout": JobSystem._timeout_for(world, travel + JOB_TRAVEL_SLACK, hours),
 	})
 

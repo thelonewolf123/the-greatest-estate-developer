@@ -28,6 +28,15 @@ export const RECIPES = {
     skill: 'cooking',
     tool: '',
   },
+  // Grain alone: no roots or meat needed, so a farming camp can feed itself.
+  cook_porridge: {
+    workshop: 'hearth',
+    inputs: { grain: 6 },       // a big pot: one cook's hour feeds six
+    outputs: { cooked_meal: 6 },
+    work_hours: 1,
+    skill: 'cooking',
+    tool: '',
+  },
   cook_stew: {
     workshop: 'hearth',
     inputs: { grain: 2, raw_meat: 1 },
@@ -62,6 +71,6 @@ export const RECIPES = {
 //   racks:        optional; batches that can cure at once (passive recipes)
 export const WORKSHOPS = {
   sawpit: { name: 'Sawpit', model: 'sawpit', input_stacks: 2, orders: { plank: 60 } },
-  hearth: { name: 'Hearth', model: 'hearth', input_stacks: 3, orders: { cooked_meal: 15 } },
+  hearth: { name: 'Hearth', model: 'hearth', input_stacks: 3, orders: { cooked_meal: 30 } },
   drying_rack: { name: 'Drying Rack', model: 'drying_rack', input_stacks: 2, orders: { dried_meat: 999 }, racks: 4 },
 };

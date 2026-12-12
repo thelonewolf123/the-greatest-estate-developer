@@ -14,6 +14,7 @@ const FORAGE_RADIUS := 130.0      ## how far from camp villagers go foraging (fi
 const MAX_OPEN := 2               ## forage jobs on the board at once
 const WORK := 3.0                 ## work units to gather one find (~3 s)
 const REACH := 1.6
+const HUNGRY_U := 0.6             ## food urgency at which half the village goes foraging
 const NEED_U := 0.4               ## firewood / food urgency that sends foragers
 const KIND_FOR := {"firewood": "deadwood", "food": "wild_berries", "stone": "stone_chunk"}
 
@@ -151,10 +152,14 @@ func _post_jobs(world: SimWorld) -> void:
 	if hour < 7 or hour >= 18:
 		return
 	var open := JobSystem.jobs_of(world, "forage").size()
-	if open >= MAX_OPEN:
+	var needs := VillageSystem.needs(world)
+	# Hunger sends more of them out: up to half the village when food is short.
+	var cap := MAX_OPEN
+	if float((needs.get("food", {}) as Dictionary).get("u", 0.0)) >= HUNGRY_U:
+		cap = maxi(MAX_OPEN, CitizenSystem.present(world).size() / 2)
+	if open >= cap:
 		return
 	var wants: Array[String] = []
-	var needs := VillageSystem.needs(world)
 	for need in ["firewood", "food"]:
 		if float((needs.get(need, {}) as Dictionary).get("u", 0.0)) >= NEED_U:
 			wants.append(need)
@@ -165,8 +170,11 @@ func _post_jobs(world: SimWorld) -> void:
 	if stone_short > int(totals.get("stone", 0)):
 		wants.append("stone")
 	var centre := CitizenSystem.settlement_pos(world)
+	if wants.has("food") and cap > MAX_OPEN:
+		for i in cap - MAX_OPEN - 1:
+			wants.append("food")
 	for want in wants:
-		if open >= MAX_OPEN:
+		if open >= cap:
 			return
 		var node := nearest(world, str(KIND_FOR[want]), centre, FORAGE_RADIUS)
 		if node == 0:

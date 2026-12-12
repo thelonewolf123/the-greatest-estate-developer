@@ -139,7 +139,7 @@ func _ready() -> void:
 				in_fire += 1
 				if in_fire < 8:
 					var jb: Dictionary = Sim.world.store("jobs").get(int(r.get("job", 0)), {})
-					print("  in fire: ", r.get("key"), " act=", r.get("activity"), " job=", jb.get("kind"), "/", jb.get("stage"), " target=", r.get("target"), " moving=", (r.get("target", []) as Array).size() >= 3)
+					print("  in fire: ", r.get("key"), " pos=", p, " fire=", hpos, " path=", r.get("path"), " act=", r.get("activity"), " job=", jb.get("kind"), "/", jb.get("stage"), " target=", r.get("target"), " moving=", (r.get("target", []) as Array).size() >= 3)
 			var act := str(r.get("activity", ""))
 			if h > 4.0 and h < 12.0 and act != "sleep" and not woke.has(id): woke[id] = h
 			if h > 10.0 and h < 18.0 and act == "sleep": day_naps += 1

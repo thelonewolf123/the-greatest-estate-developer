@@ -90,7 +90,7 @@ export const COLLECTIBLES = {
   wet_silt: { name: 'Damp Silt', look: 'moss', color: '#7fb6c9', mana: 10 },
   deadwood: { name: 'Deadwood', look: 'log', color: '#8a6a4a', resources: { firewood: 4 } },
   stone_chunk: { name: 'Loose Stone', look: 'ore', color: '#a9a49c', resources: { stone: 3 } },
-  wild_berries: { name: 'Wild Berries', look: 'herb', color: '#d6406a', heal: 8, resources: { berries: 4 } },
+  wild_berries: { name: 'Wild Berries', look: 'herb', color: '#d6406a', heal: 8, resources: { berries: 8 } },
 }
 export const KILL_RESOURCES = { thornhound: { food: 2 } }
 // Respawning resource pickups scattered through the world (count per biome).

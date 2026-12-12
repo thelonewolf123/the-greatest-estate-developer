@@ -26,6 +26,18 @@
       "skill": "cooking",
       "tool": ""
     },
+    "cook_porridge": {
+      "workshop": "hearth",
+      "inputs": {
+        "grain": 6
+      },
+      "outputs": {
+        "cooked_meal": 6
+      },
+      "work_hours": 1,
+      "skill": "cooking",
+      "tool": ""
+    },
     "cook_stew": {
       "workshop": "hearth",
       "inputs": {
@@ -79,7 +91,7 @@
       "model": "hearth",
       "input_stacks": 3,
       "orders": {
-        "cooked_meal": 15
+        "cooked_meal": 30
       }
     },
     "drying_rack": {

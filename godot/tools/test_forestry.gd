@@ -202,7 +202,7 @@ func check_tool_wear() -> void:
 	check("tool_wear", worn, "no axe gained wear while felling")
 
 	# Sabotage every axe so the next one used snaps almost immediately. Only one
-	# tree is marked, so at most one axe is used in the window.
+	# tree is marked.
 	var before := axe_ids().size()
 	for item_id in axe_ids():
 		var items := Sim.world.store("items")
@@ -218,7 +218,9 @@ func check_tool_wear() -> void:
 	step_until(func() -> bool: return tree_state(fresh[0]) == "stump", 2 * tpd())
 	var after := axe_ids().size()
 	var errors := Items.check_invariants(Sim.world)
-	var ok := broken_events >= 1 and after == before - 1 and errors.is_empty()
+	# Every axe is on the edge of breaking, and a villager whose axe snaps
+	# fetches the next one, so several may go; each must be a counted break.
+	var ok := broken_events >= 1 and after == before - broken_events and errors.is_empty()
 	check("tool_breaks", ok,
 		"broken=%d axes=%d->%d errors=%s" % [broken_events, before, after, ", ".join(errors)])
 

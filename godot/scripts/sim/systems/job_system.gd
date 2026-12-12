@@ -9,7 +9,7 @@ extends SimSystem
 ## exactly where it left off.
 
 const DT := 10
-const SCAN_RADIUS := 40.0
+const SCAN_RADIUS := 80.0          ## covers everywhere the village fells and quarries (70 m) and then some
 const REACH := 1.6
 const WALK_TARGET_SLACK := 0.75
 const DEFAULT_TIMEOUT_HOURS := 1.0
@@ -256,6 +256,10 @@ static func release(world: SimWorld, job_id: int, reason: String) -> void:
 			record["activity"] = "idle"
 			if str(record.get("status", "present")) == "present":
 				world.emit("citizen_activity", {"id": citizen_id, "activity": "idle"})
+	# The next claimant starts with their own tool: a job left at "work" sent
+	# them straight to the bench empty-handed.
+	if str(job.get("tool", "")) != "" and str(job.get("stage", "")) in ["to_site", "work"]:
+		job["stage"] = "to_tool"
 	job["status"] = "open"
 	job["claimant"] = 0
 	job["claimed_at"] = 0
@@ -390,7 +394,63 @@ func _check_timeouts(world: SimWorld) -> void:
 			release(world, int(key), "timeout")
 
 
+## Tools in the hands of someone who is gone (dead, or left the settlement)
+## come back: dropped where they fell, or at the camp for those who walked
+## away, and flagged for the haulers. Otherwise a departed villager could take
+## the camp's only pick, and no one could ever build in stone again.
+func _reclaim_tools(world: SimWorld) -> void:
+	var citizens := world.store("citizens")
+	var keys: Array = citizens.keys()
+	keys.sort()
+	for key in keys:
+		var r: Dictionary = citizens[key]
+		if str(r.get("status", "present")) == "present":
+			continue
+		var slot := int(r.get("tool_slot", 0))
+		if slot == 0:
+			continue
+		var at := Items.vec(r.get("pos", [])) if str(r.get("status", "")) == "dead" else CitizenSystem.settlement_pos(world)
+		var n := 0
+		for item_id in Items.stacks_in(world, slot):
+			var item: Dictionary = world.store("items")[item_id]
+			item["reserved"] = 0
+			Items.move_to_ground(world, item_id, _spawn_spot(at, n))
+			item["fetch"] = true
+			n += 1
+
+
+	_release_stale_tool_fetches(world)
+
+
+## A tool reserved by a villager on their way to fetch it stays theirs only
+## while they still have a job: one who dropped the job (timeout, a meal, a
+## fight) kept the camp's only pick locked in the stockpile for days, and
+## nothing that needed it was ever claimed again (2026-12-12 playtest).
+static func _release_stale_tool_fetches(world: SimWorld) -> void:
+	var citizens := world.store("citizens")
+	var jobs := world.store("jobs")
+	var items := world.store("items")
+	var keys: Array = items.keys()
+	keys.sort()
+	for item_id in keys:
+		var item: Dictionary = items[item_id]
+		var holder := int(item.get("reserved", 0))
+		if holder == 0 or jobs.has(holder) or str(item.get("loc", "")) != "container":
+			continue
+		if (Defs.item(str(item.get("def", ""))).get("tool", {}) as Dictionary).is_empty():
+			continue
+		var r: Dictionary = citizens.get(holder, {})
+		var fetching := not r.is_empty() and str(r.get("status", "present")) == "present" \
+			and int(r.get("tool_fetch", 0)) == int(item_id) and jobs.has(int(r.get("job", 0)))
+		if fetching:
+			continue
+		item["reserved"] = 0
+		if not r.is_empty() and int(r.get("tool_fetch", 0)) == int(item_id):
+			r["tool_fetch"] = 0
+
+
 func _scan_hauls(world: SimWorld) -> void:
+	_reclaim_tools(world)
 	var settlement: Dictionary = world.flags.get("settlement", {})
 	if settlement.is_empty():
 		return
@@ -425,13 +485,16 @@ func _scan_hauls(world: SimWorld) -> void:
 		var dest_pos := _container_pos(world, dest)
 		var travel := _flat_dist(centre, pos) + _flat_dist(pos, dest_pos)
 		var timeout := _timeout_for(world, travel, 0.0)
+		# Food spoils where it lies (a cooked meal in three days): carry it in
+		# ahead of field work, or the cook's meals rot beside the hearth.
+		var food := float(Defs.item(def_id).get("nutrition", 0.0)) > 0.0
 		create_job(world, "haul", {
 			"pos": pos,
 			"item": item_id,
 			"target": dest,
 			"stage": "to_item",
 			"skill": "hauling",
-			"priority": 1.0,
+			"priority": WorkshopSystem.FOOD_SUPPLY_PRIORITY if food else 1.0,
 			"timeout": timeout,
 		})
 		referenced[item_id] = true
@@ -709,6 +772,12 @@ func _craft_work(world: SimWorld, job_id: int, job: Dictionary, citizen_id: int,
 
 	var skill := str(job.get("skill", ""))
 	var tool_kind := str(job.get("tool", ""))
+	if tool_kind != "" and _held_tool_of_kind(world, citizen_id, tool_kind).is_empty():
+		# A released craft keeps its stage, so the next claimant arrived at
+		# "work" with no saw and sawed at zero speed until it timed out, again
+		# and again: no planks for days (2026-12-12 playtest). Fetch it first.
+		job["stage"] = "to_tool"
+		return
 	var rate := work_rate(world, citizen_id, skill, tool_kind, false)
 	if tool_kind == "":
 		# Hand work (cooking, hanging meat): full power, no tool to wear.
@@ -741,7 +810,11 @@ func _craft_spawn_outputs(world: SimWorld, site: Vector3, recipe: Dictionary) ->
 		var remaining := count
 		while remaining > 0:
 			var n := mini(per, remaining)
-			Items.spawn(world, str(key), n, _spawn_spot(site, index))
+			# Not in the flames: a hauler stops outside a fire's ring and could
+			# never reach a meal set down by the pot, so every haul timed out
+			# and the cooking fed nobody (2026-12-12 playtest).
+			var spot := ConstructionSystem.clear_spot(world, _spawn_spot(site, index), CitizenSystem.settlement_pos(world), true)
+			Items.spawn(world, str(key), n, spot)
 			remaining -= n
 			index += 1
 
@@ -938,6 +1011,13 @@ func _build_work(world: SimWorld, job_id: int, job: Dictionary, citizen_id: int,
 		return
 	var skill := str(job.get("skill", ""))
 	var tool_kind := str(job.get("tool", ""))
+	if tool_kind != "" and _held_tool_of_kind(world, citizen_id, tool_kind).is_empty() \
+			and not _bare_hands_ok(world, job):
+		# Back from fetching materials without the stage's tool (it went home
+		# with the carry): fetch it again instead of "working" at zero speed
+		# forever. The Great Hall sat at its roof stage for days this way.
+		job["stage"] = "to_tool"
+		return
 	var rate := work_rate(world, citizen_id, skill, tool_kind, _bare_hands_ok(world, job),
 		ConstructionSystem.BARE_HANDS_POWER)
 	var step := rate * float(DT)
@@ -1141,6 +1221,13 @@ func _repair_work(world: SimWorld, job_id: int, job: Dictionary, citizen_id: int
 		return
 	var skill := str(job.get("skill", ""))
 	var tool_kind := str(job.get("tool", ""))
+	if tool_kind != "" and _held_tool_of_kind(world, citizen_id, tool_kind).is_empty() \
+			and not _bare_hands_ok(world, job):
+		# Back from fetching materials without the stage's tool (it went home
+		# with the carry): fetch it again instead of "working" at zero speed
+		# forever. The Great Hall sat at its roof stage for days this way.
+		job["stage"] = "to_tool"
+		return
 	var rate := work_rate(world, citizen_id, skill, tool_kind, _bare_hands_ok(world, job),
 		ConstructionSystem.BARE_HANDS_POWER)
 	var step := rate * float(DT)
@@ -1223,6 +1310,10 @@ func _nature_work(world: SimWorld, job_id: int, job: Dictionary, citizen_id: int
 		return
 	var skill := str(job.get("skill", ""))
 	var tool_kind := str(job.get("tool", ""))
+	if tool_kind != "" and _held_tool_of_kind(world, citizen_id, tool_kind).is_empty() \
+			and not _bare_hands_ok(world, job):
+		job["stage"] = "to_tool"   # it broke mid-job: fetch another
+		return
 	var rate := work_rate(world, citizen_id, skill, tool_kind, _bare_hands_ok(world, job))
 	var step := rate * float(DT)
 	job["work"] = float(job.get("work", 0.0)) + step

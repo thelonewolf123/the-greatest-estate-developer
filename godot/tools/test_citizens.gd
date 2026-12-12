@@ -55,8 +55,8 @@ func check_founded() -> void:
 	found(0, true)
 	var present := CitizenSystem.present(Sim.world)
 	var total := food_total()
-	check("founded_11", present.size() == 11 and total == 90,
-		"present=%d food=%d (expected 11, 90)" % [present.size(), total])
+	check("founded_11", present.size() == 11 and total == 70 + CitizenSystem.STARTING_RATIONS,
+		"present=%d food=%d (expected 11, %d)" % [present.size(), total, 70 + CitizenSystem.STARTING_RATIONS])
 
 
 func check_needs_decay() -> void:
