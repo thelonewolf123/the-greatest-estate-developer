@@ -11,6 +11,9 @@ extends Node
 ## it forwards take_hit / brain_* calls here and implements brain_walk,
 ## brain_stop, brain_face, brain_anim and brain_model.
 
+const FIGHT_GRAZE_RADIUS := 8.0   ## a beast this close: Ethan's blows only graze villagers
+const GRAZE_BARK_EVERY := 8.0      ## seconds between "watch it!" barks in a fight
+var _grazed_at := -100.0
 const SIGHT_DAY := 25.0
 const SIGHT_NIGHT := 10.0
 const SIGHT_HALF_ANGLE := deg_to_rad(55.0)   ## a 110 degree cone
@@ -535,6 +538,17 @@ func take_hit(amount: float, element: String, from: Variant) -> void:
 		_react_until = _now() + 1.2
 		return
 	var at: Vector3 = Vector3(from) if from is Vector3 else host.global_position
+	if _in_a_fight():
+		# Caught by a swing meant for the beast they're fighting beside: a
+		# graze, not a crime. Rowan holding a thornhound took twelve
+		# "You hurt Rowan" in thirty seconds and the whole camp turned on
+		# Ethan (2026-12-12 playtest).
+		if _now() - _grazed_at > GRAZE_BARK_EVERY:
+			_grazed_at = _now()
+			say("hit_accident", true)
+			_react_at = at
+			_react_until = _now() + 0.8
+		return
 	var seen := witnesses(get_tree(), host.global_position, 6.0, host)
 	Sim.execute(SimCommand.new("npc_hit", {"citizen": cid(), "damage": snappedf(amount * HIT_SCALE, 0.1),
 		"witnesses": seen, "element": element}, -1))
@@ -555,6 +569,17 @@ func take_hit(amount: float, element: String, from: Variant) -> void:
 	else:
 		say("hit_accident", true)
 		_react_until = now + 1.2
+
+
+## A live beast close by: blows that land on this villager now are the
+## mess of a shared fight, not Ethan turning on them.
+func _in_a_fight() -> bool:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var en := e as Node3D
+		if en != null and is_instance_valid(en) and float(en.get("hp")) > 0.0 \
+				and _flat(en.global_position, host.global_position) < FIGHT_GRAZE_RADIUS:
+			return true
+	return false
 
 
 func _on_fell() -> void:

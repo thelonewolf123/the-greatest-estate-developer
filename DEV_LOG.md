@@ -11,6 +11,41 @@ Newest entries first. Every test listed here was actually run; results are copie
 
 ---
 
+## 2026-12-12: Tighter story, half the narration
+
+**Report:** "I felt there is too much time spent on the narrator."
+
+Every scene was rewritten in `story-src/story.mjs`, with all the characters' dialogue and jokes kept:
+- Narration that described what the player had just seen or done is gone ("It attacked.", "The beasts charged.", "He froze.", "When the last beast fell…").
+- Consecutive narration lines were merged into one, and long ones shortened.
+- Control tips moved from the narrator into Ethan's own short thoughts ("Dash to scurry.").
+- The opening flood went from 20 lines to 11. The refugees scene went from 25 to 17, and the Stoneback fight from 25 to 21.
+
+| | before | after |
+|---|---|---|
+| story lines | 158 | 118 |
+| narrator lines | 66 | 29 |
+| narrator reading time | ~6.8 min | ~3.1 min (−54%) |
+| all reading time | ~13.7 min | ~10 min (−27%) |
+
+Voices for the new and changed lines were generated with `story-src/gen-voices.mjs`. Unchanged lines come from the cache.
+
+---
+
+## 2026-12-12: Playtest polish, high priority
+
+From the automated playthroughs' polish list:
+
+- **Friendly fire turned the camp against Ethan.** In camp defence fights Rowan stands in melee with the beast, and Ethan's swings caught him: 12 "You hurt Rowan" (trust −1 each) in 30 s. Garth then fought Ethan, and the villagers stayed wary for an hour. Now, while a live beast is within 8 m of a villager, Ethan's blows only graze them: no damage, no trust or opinion loss, no hostility, and a "watch it" bark at most every 8 s. Away from a fight, hitting villagers still counts.
+- **The first real fight was too hard.** Four thornhounds at once killed Ethan 2–3 times in every run of The Refugees. It is now three, spread a little wider.
+- **Narration fell a minute behind and held up scenes.** Subtitles played every queued line in full (and waited out its voice). A fast player had narration a minute behind ("It attacked." after the fight), and a closing scene waited 22 s behind 10 queued lines. Now, with 3+ lines waiting, each is shown for about half as long and doesn't wait for its voice. Lines that have waited over 25 s of play are dropped, keeping the newest.
+
+**Not bugs, on a closer look:** the bot's "long walks" to nearby NPCs were the bot reading dialogue at its slow pace, counted as walking time. The "stuck at (51, 5, 75)" finding was the bot waiting on the escort marker. And the refugees' ending scene plays once per run (one hit in each of three runs).
+
+**Tests:** `test_alive` section L (blows beside a beast: no harm, no grudge; it fails without the fix, with opinion −6 → −61) and new `test_subtitles` (a lone line keeps full time; a backlog is hurried; stale lines dropped; the newest is always shown).
+
+---
+
 ## 2026-12-12: Chapter 2 stuck, hearth never built, village starves
 
 **Report:** "playthrough was stuck, hearth wasn't built, fields, stones were there but it's not lit up by villagers" / "again, it's stuck in chapter 2, hearth is not being built".

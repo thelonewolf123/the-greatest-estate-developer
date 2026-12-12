@@ -200,6 +200,7 @@ run_godot_test test_save_progress
 run_godot_test test_hall_build
 run_godot_test test_tool_reclaim
 run_godot_test test_village_survives
+run_godot_test test_subtitles
 run_godot_test test_village
 run_godot_test test_npc_life
 run_godot_test test_intro

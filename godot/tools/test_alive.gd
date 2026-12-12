@@ -263,5 +263,30 @@ func _ready() -> void:
 		check(hurt or defended, "K it reaches her or Rowan steps in (hurt %s, Rowan %s)" % [hurt, defended])
 		if is_instance_valid(beast): beast.queue_free()
 
+	# --- L: in a shared fight, Ethan's blows only graze ---------------------------------
+	await pf(5)
+	var tom := host_of("tom")
+	if tom != null:
+		var gb := tom.call("brain") as VillagerBrain
+		gb._calm_down()
+		var gp := tom.global_position
+		var hound: Node3D = main.story._spawn_enemy("thornhound", gp + Vector3(3.0, 0.0, 0.0), false)
+		await pf(2)
+		var trust0 := VillageSystem.trust(w)
+		var op0 := SocialSystem.opinion_of_ethan(w, cid("tom"))
+		var mem0 := SocialSystem.has_memory(w, cid("tom"), "hit_me")
+		var hp_g := float(rec("tom").get("health", 100.0))
+		for i in 6:
+			tom.call("take_hit", 10.0, "physical", gp + Vector3(1.0, 0.0, 0.0))
+			await pf(3)
+		check(VillageSystem.trust(w) == trust0, "L swings that catch Old Tom beside a beast cost no trust (%.1f -> %.1f)" % [trust0, VillageSystem.trust(w)])
+		check(float(rec("tom").get("health", 100.0)) == hp_g, "L ...and don't hurt him")
+		check(SocialSystem.opinion_of_ethan(w, cid("tom")) == op0 and SocialSystem.has_memory(w, cid("tom"), "hit_me") == mem0,
+			"L ...and he holds nothing against Ethan (opinion %.1f -> %.1f)" % [op0, SocialSystem.opinion_of_ethan(w, cid("tom"))])
+		check(gb._hostile_until <= gb._now(), "L ...and doesn't turn on him")
+		if is_instance_valid(hound): hound.queue_free()
+	else:
+		check(false, "L Old Tom has a body to test with")
+
 	print("TEST %s (%d fails)" % ["PASSED" if fails == 0 else "FAILED", fails])
 	get_tree().quit(1 if fails > 0 else 0)

@@ -13,12 +13,23 @@ const FADE := 0.25
 const MIN_TIME := 2.4
 const PER_CHAR := 0.055
 const MAX_TIME := 7.5
+## A fast player outruns the narration (it fell a minute behind in playtests,
+## and closing scenes waited on it). With this many lines waiting, each is
+## shown briefly and doesn't wait for its voice...
+const BACKLOG := 3
+const BACKLOG_SCALE := 0.55
+## ...and a line that has waited this long (seconds of play, not counting a
+## dialogue box) is dropped, keeping the newest: "It attacked." after the
+## fight is over is worse than nothing.
+const STALE_AFTER := 25.0
 const SPEAKER_COLOR := Color("#ffd58a")
 
 var _queue: Array = []
 var _line: Dictionary = {}
 var _time := 0.0
 var _hold := 0.0
+var _clock := 0.0   ## seconds of play with the subtitles free to run
+var _hurried := false
 
 var _box: PanelContainer
 var _label: RichTextLabel
@@ -82,7 +93,9 @@ func _build() -> void:
 func _on_requested(lines: Array) -> void:
 	for line in lines:
 		if typeof(line) == TYPE_DICTIONARY:
-			_queue.append(line)
+			var queued := (line as Dictionary).duplicate()
+			queued["_queued"] = _clock
+			_queue.append(queued)
 	if _line.is_empty():
 		_next()
 
@@ -97,6 +110,8 @@ func _next() -> void:
 		if was:
 			Events.subtitles_finished.emit()
 		return
+	while _queue.size() > 1 and _clock - float((_queue[0] as Dictionary).get("_queued", _clock)) > STALE_AFTER:
+		_queue.pop_front()
 	_line = _queue.pop_front()
 	var speaker := str(_line.get("speaker", ""))
 	var text := str(_line.get("text", ""))
@@ -109,6 +124,9 @@ func _next() -> void:
 		_label.text = "[center][color=#%s]%s:[/color] %s[/center]" % [color.to_html(false), speaker, body]
 	_time = 0.0
 	_hold = clampf(MIN_TIME + PER_CHAR * text.length(), MIN_TIME, MAX_TIME)
+	_hurried = _queue.size() >= BACKLOG
+	if _hurried:
+		_hold = maxf(MIN_TIME * 0.75, _hold * BACKLOG_SCALE)
 	_box.visible = true
 	var tw := create_tween()
 	tw.tween_property(_box, "modulate:a", 1.0, FADE)
@@ -125,6 +143,8 @@ func _process(delta: float) -> void:
 	if boxed:
 		return
 	_time += delta
-	# Stay up for the whole spoken line, not just long enough to read it.
-	if _time >= _hold and not (_time < _hold + 12.0 and Audio.voice_playing()):
+	_clock += delta
+	# Stay up for the whole spoken line, not just long enough to read it
+	# (unless lines are piling up behind it).
+	if _time >= _hold and (_hurried or not (_time < _hold + 12.0 and Audio.voice_playing())):
 		_next()
