@@ -17,13 +17,13 @@ const QUARRY_WORK_HOURS := 1.5
 const JOB_TRAVEL_SLACK := 25.0
 const GROWTH_PRECISION := 6
 
-const PROPS_PATH := "res://data/world/props.json"
+const PROPS_PATH := "props.json"
 
 ## The wider forest (docs: "use forest trees for logs"). A baked tree outside
 ## the adopted ring only becomes a record once something happens to it (marked,
 ## cut), so the save holds changes, not 9,000 untouched trees. Felled trees of
 ## every kind leave a permanent stump; new trees only come from planting.
-const CUT_REACH := 2.2              ## Ethan must be this close to a trunk's edge to cut it
+const CUT_REACH := 2.2              ## Lloyd must be this close to a trunk's edge to cut it
 const PLANT_DAYS := 30.0            ## a planted fastwood sapling is full size in 30 days
 const PLANT_SPACING := 2.5          ## from any other tree, stump or sapling
 const PLANT_START := 0.0
@@ -51,7 +51,7 @@ static func adopt(world: SimWorld, centre: Vector3, radius: float = ADOPT_RADIUS
 	if bool(world.flags.get("trees_adopted", false)) or not outcrops.is_empty():
 		return
 	# Older saves adopted already (a record that is neither a forest tree
-	# touched by Ethan nor a planted one); trees cut or marked before the camp
+	# touched by Lloyd nor a planted one); trees cut or marked before the camp
 	# existed keep their records.
 	var recorded := {}
 	for key in trees:
@@ -345,7 +345,7 @@ const TRUNK_MAX := 2.8
 
 
 ## How far a tree's trunk reaches from its centre (big forest trees have thick
-## trunks Ethan can't walk into): matches World's trunk collision, plus his body.
+## trunks Lloyd can't walk into): matches World's trunk collision, plus his body.
 static func trunk_radius(prop: int) -> float:
 	if prop < 0:
 		return 0.6
@@ -410,7 +410,7 @@ static func fell(world: SimWorld, tree_id: int, by: int) -> int:
 	for i in logs:
 		var ids := Items.spawn(world, "log", 1, JobSystem._spawn_spot(pos, i))
 		# Haulers fetch logs from any tree the village felled (beyond the
-		# usual 40 m scan); Ethan's own far-off logs are his to carry.
+		# usual 40 m scan); Lloyd's own far-off logs are his to carry.
 		if by != -1 or CitizenSystem._flat_dist(pos, CitizenSystem.settlement_pos(world)) <= 70.0:
 			for item_id in ids:
 				(world.store("items")[item_id] as Dictionary)["fetch"] = true
@@ -464,7 +464,7 @@ func _validate_cut(world: SimWorld, cmd: SimCommand) -> String:
 	return ""
 
 
-## Ethan cuts a tree down himself.
+## Lloyd cuts a tree down himself.
 func _apply_cut(world: SimWorld, cmd: SimCommand) -> void:
 	var tree_id := int(cmd.args.get("tree", 0))
 	if tree_id == 0:
@@ -582,8 +582,8 @@ static func _props() -> Dictionary:
 	if _props_loaded:
 		return _props_cache
 	_props_loaded = true
-	if FileAccess.file_exists(PROPS_PATH):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PROPS_PATH))
+	if FileAccess.file_exists(Data.world_dir() + PROPS_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(Data.world_dir() + PROPS_PATH))
 		if typeof(parsed) == TYPE_DICTIONARY:
 			_props_cache = parsed
 	return _props_cache

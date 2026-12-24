@@ -1,0 +1,351 @@
+{
+  "start": {
+    "place": "sinkhole",
+    "offset": [
+      -3,
+      0
+    ],
+    "hour": 7.2
+  },
+  "kingdom": {
+    "name": "Estate",
+    "place": "spawn",
+    "founded_after": "setup"
+  },
+  "npcs": {
+    "javier": {
+      "name": "Javier",
+      "model": "res://assets/models/citizens/javier.glb",
+      "height": 1.92,
+      "color": "#b5d6ff",
+      "greet": "Talk",
+      "line": {
+        "s": "Javier",
+        "t": "Young Master Lloyd, what exactly are you planning this time?"
+      },
+      "appears": [
+        {
+          "from": "c2_hearth",
+          "at": "spawn",
+          "offset": [
+            2,
+            1
+          ]
+        }
+      ]
+    },
+    "steward": {
+      "name": "Estate Steward",
+      "model": "res://assets/models/citizens/citizen_human.glb",
+      "height": 1.76,
+      "color": "#eed2a5",
+      "greet": "Talk",
+      "tint": {
+        "Tunic": "=#344463"
+      },
+      "line": {
+        "s": "Estate Steward",
+        "t": "The baron needs an account of the stores before dusk."
+      },
+      "appears": [
+        {
+          "from": "c2_hearth",
+          "at": "spawn",
+          "offset": [
+            4,
+            6
+          ],
+          "routine": [
+            [
+              6,
+              "spawn",
+              4,
+              6,
+              "wander"
+            ],
+            [
+              8,
+              "spawn",
+              4,
+              6,
+              "work"
+            ],
+            [
+              19,
+              "spawn",
+              2,
+              4,
+              "sit"
+            ],
+            [
+              23,
+              "spawn",
+              4,
+              6,
+              "sleep"
+            ]
+          ]
+        }
+      ]
+    },
+    "porter": {
+      "name": "Porter",
+      "model": "res://assets/models/citizens/citizen_human.glb",
+      "height": 1.76,
+      "color": "#eed2a5",
+      "greet": "Talk",
+      "tint": {
+        "Tunic": "=#786451"
+      },
+      "line": {
+        "s": "Porter",
+        "t": "Where do you want the clay delivered, Master Lloyd?"
+      },
+      "appears": [
+        {
+          "from": "c2_hearth",
+          "at": "spawn",
+          "offset": [
+            -6,
+            4
+          ],
+          "routine": [
+            [
+              6,
+              "spawn",
+              -6,
+              4,
+              "wander"
+            ],
+            [
+              8,
+              "spawn",
+              -6,
+              4,
+              "work"
+            ],
+            [
+              19,
+              "spawn",
+              2,
+              4,
+              "sit"
+            ],
+            [
+              23,
+              "spawn",
+              -6,
+              4,
+              "sleep"
+            ]
+          ]
+        }
+      ]
+    },
+    "farmer": {
+      "name": "Tenant Farmer",
+      "model": "res://assets/models/citizens/citizen_human.glb",
+      "height": 1.76,
+      "color": "#eed2a5",
+      "greet": "Talk",
+      "tint": {
+        "Tunic": "=#4b7155"
+      },
+      "line": {
+        "s": "Tenant Farmer",
+        "t": "If we can irrigate this field, we can feed another crew."
+      },
+      "appears": [
+        {
+          "from": "c2_hearth",
+          "at": "spawn",
+          "offset": [
+            0,
+            8
+          ],
+          "routine": [
+            [
+              6,
+              "spawn",
+              0,
+              8,
+              "wander"
+            ],
+            [
+              8,
+              "spawn",
+              0,
+              8,
+              "work"
+            ],
+            [
+              19,
+              "spawn",
+              2,
+              4,
+              "sit"
+            ],
+            [
+              23,
+              "spawn",
+              0,
+              8,
+              "sleep"
+            ]
+          ]
+        }
+      ]
+    },
+    "mason": {
+      "name": "Master Mason",
+      "model": "res://assets/models/citizens/citizen_human.glb",
+      "height": 1.76,
+      "color": "#eed2a5",
+      "greet": "Talk",
+      "tint": {
+        "Tunic": "=#537387"
+      },
+      "line": {
+        "s": "Master Mason",
+        "t": "I’ll check the flues before we set the floor."
+      },
+      "appears": [
+        {
+          "from": "c2_hearth",
+          "at": "spawn",
+          "offset": [
+            10,
+            2
+          ],
+          "routine": [
+            [
+              6,
+              "spawn",
+              10,
+              2,
+              "wander"
+            ],
+            [
+              8,
+              "spawn",
+              10,
+              2,
+              "work"
+            ],
+            [
+              19,
+              "spawn",
+              2,
+              4,
+              "sit"
+            ],
+            [
+              23,
+              "spawn",
+              10,
+              2,
+              "sleep"
+            ]
+          ]
+        }
+      ]
+    },
+    "sawyer": {
+      "name": "Sawyer",
+      "model": "res://assets/models/citizens/citizen_human.glb",
+      "height": 1.76,
+      "color": "#eed2a5",
+      "greet": "Talk",
+      "tint": {
+        "Tunic": "=#795342"
+      },
+      "line": {
+        "s": "Sawyer",
+        "t": "I can cut the joists once you give me the span."
+      },
+      "appears": [
+        {
+          "from": "c2_hearth",
+          "at": "spawn",
+          "offset": [
+            -12,
+            -6
+          ],
+          "routine": [
+            [
+              6,
+              "spawn",
+              -12,
+              -6,
+              "wander"
+            ],
+            [
+              8,
+              "spawn",
+              -12,
+              -6,
+              "work"
+            ],
+            [
+              19,
+              "spawn",
+              2,
+              4,
+              "sit"
+            ],
+            [
+              23,
+              "spawn",
+              -12,
+              -6,
+              "sleep"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "chapters": [
+    {
+      "id": "simulation",
+      "title": "Estate simulation",
+      "quests": [
+        {
+          "id": "setup",
+          "type": "reach",
+          "title": "setup",
+          "objective": "setup",
+          "at": "sinkhole"
+        },
+        {
+          "id": "c2_hearth",
+          "type": "build",
+          "title": "c2_hearth",
+          "objective": "c2_hearth",
+          "target": "hearth"
+        },
+        {
+          "id": "c2_hall",
+          "type": "build",
+          "title": "c2_hall",
+          "objective": "c2_hall",
+          "target": "longhouse"
+        },
+        {
+          "id": "c2_store",
+          "type": "build",
+          "title": "c2_store",
+          "objective": "c2_store",
+          "target": "storage_shed"
+        },
+        {
+          "id": "c3_fields",
+          "type": "reach",
+          "title": "c3_fields",
+          "objective": "c3_fields",
+          "at": "crossing"
+        }
+      ]
+    }
+  ]
+}

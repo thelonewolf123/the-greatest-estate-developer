@@ -4,7 +4,6 @@ extends Node3D
 ## res://data/world/: chunked terrain, water, scattered props, lighting and
 ## border walls. Heights are exposed through height_at() for gameplay queries.
 
-const DATA_DIR := "res://data/world/"
 const MODEL_DIR := "res://assets/models/nature/"
 const WATER_PATH := "res://assets/waternormals.jpg"
 
@@ -83,7 +82,7 @@ func _process(delta: float) -> void:
 # --- data --------------------------------------------------------------------
 
 func _load_data() -> void:
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(DATA_DIR + "meta.json"))
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(Data.world_dir() + "meta.json"))
 	if typeof(parsed) == TYPE_DICTIONARY:
 		meta = parsed
 	half = float(meta.get("half", 600))
@@ -91,8 +90,8 @@ func _load_data() -> void:
 	size = int(meta.get("size", 601))
 	water_level = float(meta.get("water", -1.2))
 	places = meta.get("places", {})
-	heights = FileAccess.get_file_as_bytes(DATA_DIR + "height.bin").to_float32_array()
-	biome_data = FileAccess.get_file_as_bytes(DATA_DIR + "biome.bin")
+	heights = FileAccess.get_file_as_bytes(Data.world_dir() + "height.bin").to_float32_array()
+	biome_data = FileAccess.get_file_as_bytes(Data.world_dir() + "biome.bin")
 
 
 func _h(i: int, j: int) -> float:
@@ -148,7 +147,7 @@ func _vertex_color(i: int, j: int, normal: Vector3) -> Color:
 	var h := float(((i * 73856093) ^ (j * 19349663)) & 0xffff) / 65535.0
 	var v := 0.94 + h * 0.12
 	col = Color(col.r * v, col.g * v, col.b * v)
-	return col.srgb_to_linear()
+	return col
 
 
 # --- terrain -----------------------------------------------------------------
@@ -164,6 +163,17 @@ func _build_terrain() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
+	# Fine grain at walking height, mipmapped for the distant landscape.
+	var grain := NoiseTexture2D.new()
+	var noise := FastNoiseLite.new()
+	noise.frequency = .08
+	noise.fractal_octaves = 4
+	grain.noise = noise
+	grain.seamless = true
+	grain.color_ramp = Gradient.new()
+	grain.color_ramp.colors = PackedColorArray([Color("#9f9485"),Color.WHITE])
+	mat.albedo_texture = grain
+	mat.uv1_scale = Vector3(3,3,1)
 	mat.roughness = 0.95
 	mat.metallic = 0.0
 
@@ -264,7 +274,7 @@ func _build_water() -> void:
 # --- props -------------------------------------------------------------------
 
 func _build_props() -> void:
-	var data = JSON.parse_string(FileAccess.get_file_as_bytes(DATA_DIR + "props.json").get_string_from_utf8())
+	var data = JSON.parse_string(FileAccess.get_file_as_bytes(Data.world_dir() + "props.json").get_string_from_utf8())
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	var models: Array = data.get("models", [])

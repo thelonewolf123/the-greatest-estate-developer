@@ -6,9 +6,6 @@ extends Node3D
 
 const HEIGHTS := {
 	"human": 1.75,
-	"tollen": 1.35,
-	"wed": 1.85,
-	"marrowkin": 1.0,
 }
 const TUNIC_COLORS: Array[String] = [
 	"#9a6a42", "#a8452f", "#6b5340", "#5f8a3a", "#4f6e8a", "#c9a25a",

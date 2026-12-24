@@ -594,14 +594,14 @@ func _validate_pitch(world: SimWorld, cmd: SimCommand) -> String:
 		return "unknown concept: %s" % concept_id
 	if state_of(world, concept_id) != "remembered":
 		return "%s is not waiting for a specialist" % _concept_name(concept_id)
-	# Big ideas from another world need the village to trust Ethan first.
+	# Big ideas from another world need the village to trust Lloyd first.
 	var needs_tier := str((Defs.concepts[concept_id] as Dictionary).get("village_trust", ""))
 	if needs_tier != "" and not VillageSystem.at_least(world, needs_tier):
 		return "the village does not trust you enough for this yet (needs %s)" % str(VillageSystem.tier_def(needs_tier)["name"])
 	var citizen_id := int(cmd.args.get("citizen", 0))
 	if not citizen_id in CitizenSystem.present(world):
 		return "no such citizen here"
-	if CrimeSystem.state_at_least(world, "suspicious") or SocialSystem.opinion_of_ethan(world, citizen_id) < -30.0:
+	if CrimeSystem.state_at_least(world, "suspicious") or SocialSystem.opinion_of_lloyd(world, citizen_id) < -30.0:
 		return "they won't hear your ideas while they suspect you"
 	if not citizen_id in candidates(world, concept_id):
 		var spec: Dictionary = (Defs.concepts[concept_id] as Dictionary).get("specialist", {})
@@ -632,14 +632,14 @@ func _apply_pitch(world: SimWorld, cmd: SimCommand) -> void:
 		record["trust"] = snappedf(clampf(float(record.get("trust", 50.0)) - REFUSAL_TRUST, 0.0, 100.0), 0.01)
 		VillageSystem.add_trust(world, -1.0, "They turned down your idea about %s" % _concept_name(concept_id).to_lower())
 		CitizenSystem._note(record, world.clock.tick, "pitch_refused",
-			"The little slime talked at me about %s. I wasn't convinced." % _concept_name(concept_id).to_lower())
+			"Lloyd talked at me about %s. I wasn't convinced." % _concept_name(concept_id).to_lower())
 		world.emit("concept_refused", {"concept": concept_id, "citizen": citizen_id, "score": score})
 		return
 	record["trust"] = snappedf(clampf(float(record.get("trust", 50.0)) + ACCEPT_TRUST, 0.0, 100.0), 0.01)
 	c["specialist"] = citizen_id
 	VillageSystem.add_trust(world, ACCEPT_TRUST, "They agreed to try your idea about %s" % _concept_name(concept_id).to_lower())
 	CitizenSystem._note(record, world.clock.tick, "pitch_accepted",
-		"Agreed to work out the little slime's idea: %s." % _concept_name(concept_id).to_lower())
+		"Agreed to work out Lloyd's idea: %s." % _concept_name(concept_id).to_lower())
 	var def: Dictionary = Defs.concepts[concept_id]
 	if (def.get("experiment", {}) as Dictionary).is_empty():
 		# Nothing to prove (a design that was simply lost): they work it out.

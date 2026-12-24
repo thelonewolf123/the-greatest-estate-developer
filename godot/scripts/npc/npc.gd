@@ -139,7 +139,22 @@ func set_available(value: bool) -> void:
 			_interactable.prompt_text = "Sleeping" if _asleep else "Talk to " + display_name
 
 
+var _work_until := 0
+var _work_target := Vector3.ZERO
+
+func assist_project(point: Vector3) -> void:
+	_work_target = point
+	_work_until = Sim.world.clock.tick+18
+	_stop()
+
 func _physics_process(delta: float) -> void:
+	if _work_until > 0:
+		if Sim.world.clock.tick < _work_until:
+			_face(_work_target-global_position,delta)
+			brain_anim("Work")
+			return
+		_work_until = 0
+		_enter_idle()
 	_update_label(delta)
 	_greet_cooldown = maxf(0.0, _greet_cooldown - delta)
 
@@ -180,7 +195,7 @@ func _physics_process(delta: float) -> void:
 
 # --- village life --------------------------------------------------------------
 # Once the camp is founded, a story character is also a villager in the colony
-# sim (same key: mira, ben, elsie, tom, clara, nina). The sim then decides where
+# sim by workforce role. The sim then decides where
 # they are and what they do (work the job board, eat, sleep, talk to friends);
 # this node walks there and acts it out. Story moments hold the villager.
 
@@ -260,7 +275,7 @@ func _process_village(delta: float, player: Node3D, cid: int) -> void:
 		dist = 0.0
 	# Further behind and not getting anywhere (a slope too steep to climb, a
 	# wedge between rocks): scramble out toward the spot rather than tread
-	# water forever, or simply reappear there when Ethan can't see.
+	# water forever, or simply reappear there when Lloyd can't see.
 	if dist >= SIM_BLOCKED_DIST:
 		# Progress = closing on the spot (sliding about on a slope doesn't count).
 		if dist < _far_best - 0.3:
@@ -419,7 +434,7 @@ func brain_anim(anim: String) -> void:
 		_model.play(anim)
 
 
-## While the story needs this villager (calling Ethan over, talking, saying a
+## While the story needs this villager (calling Lloyd over, talking, saying a
 ## line), keep the sim from walking them off.
 func _tick_hold(delta: float) -> void:
 	var busy := _cue or _speak_face > 0.0 or _state == State.TALK or _state == State.GREET
@@ -452,7 +467,7 @@ func _build_model() -> void:
 	_model = CreatureModel.new()
 	_model.name = "Model"
 	add_child(_model)
-	_model.setup(model_path, model_height, tint)
+	_model.setup(model_path, model_height, tint, npc_id == "javier")
 	_model.play("Idle")
 
 
@@ -999,7 +1014,7 @@ func _update_label(delta: float) -> void:
 
 
 # --- story cue ---------------------------------------------------------------
-# While a story scene waits for Ethan beside this NPC (Story._stage), they
+# While a story scene waits for Lloyd beside this NPC (Story._stage), they
 # leave their routine, show a bobbing "!", turn to him and call him over now
 # and then, so the player knows who to walk up to.
 
@@ -1007,7 +1022,7 @@ const CUE_CALL_RANGE := 34.0
 const CUE_QUIET_RANGE := 7.0    ## close enough: no need to shout
 const CUE_CALL_EVERY := 9.0
 const CUE_BARK_TIME := 2.6
-const CUE_BARKS := ["Over here!", "Hey! This way!", "Little one! Over here!", "Come here, quick!"]
+const CUE_BARKS := ["Over here!", "Hey! This way!", "Master Lloyd! Over here!", "Come here, quick!"]
 
 var _cue := false
 var _cue_mark: Label3D = null
@@ -1095,7 +1110,7 @@ func _say(text: String) -> void:
 	_bark_time = CUE_BARK_TIME
 
 
-## Waiting for Ethan (or just spoke a line): stand still and face him.
+## Waiting for Lloyd (or just spoke a line): stand still and face him.
 func _process_cue(delta: float, player: Node3D) -> void:
 	_stop()
 	if _model != null and _model.current in ["Walk", "Run"]:
@@ -1106,7 +1121,7 @@ func _process_cue(delta: float, player: Node3D) -> void:
 		_face(player.global_position - global_position, delta, DIALOGUE_TURN_SPEED)
 
 
-## Anyone whose line is on screen turns to Ethan while saying it.
+## Anyone whose line is on screen turns to Lloyd while saying it.
 func _on_line_shown(line: Dictionary) -> void:
 	if str(line.get("speaker", "")) != display_name or not visible:
 		return

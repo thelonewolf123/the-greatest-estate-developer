@@ -18,16 +18,12 @@ const ACCENT := Color("#ffd58a")
 const MUTED := Color("#9fb0c8")
 const TEXT_COLOR := Color("#d7e2f0")
 const BOSS_RED := Color("#e05a5a")
-const ESSENCE_COLOR := Color("#b48aff")
 const COMPASS_HALF_SPAN := 1.3962634  # 80 degrees
 const QUEST_WIDTH := 340.0
 const COMPASS_WIDTH := 520.0
-const COMPASS_HEIGHT := 34.0
+const COMPASS_HEIGHT := 46.0
 const BOSS_WIDTH := 600.0
 const BOSS_BAR_HEIGHT := 16.0
-const RESOURCE_ORDER := ["wood", "stone", "food", "essence"]
-const SLIME_SKILLS := ["water_bolt", "flame_burst", "gale_step", "earthshatter"]
-
 var _root: Control
 var _theme: Theme
 
@@ -37,23 +33,9 @@ var _hp_trail: ProgressBar
 var _hp_label: Label
 var _mana_fill: ProgressBar
 var _mana_label: Label
+var _system_label: Label
 
 var _prompt: PanelContainer
-## Context button hints ("[G] Pick up Firewood ×4", placement controls).
-var _actions: PanelContainer
-var _actions_box: VBoxContainer
-var _actions_key := ""
-var _actions_clock := 0.0
-## Hints are a tutorial: each shows for HINT_WINDOW s per situation, and stops
-## for good once that action has been used HINT_LEARN times (settings
-## "hints_mode": "learning" | "always").
-const HINT_LEARN := 3
-const HINT_WINDOW := 7.0
-var _hint_since := {}
-var _was_placing := false
-## The stores / carrying panel only shows for a while after something changes.
-const RESOURCES_SHOW_TIME := 5.0
-var _resources_until := 0.0
 var _prompt_label: Label
 var _hold: ProgressBar
 
@@ -72,8 +54,6 @@ var _quest_panel: PanelContainer
 var _quest_chapter: Label
 var _quest_title: Label
 var _quest_objective: Label
-var _village_line: Label
-var _village_clock := 0.0
 var _quest_progress: Label
 var _quest_current: Dictionary = {}
 var _quest_progress_value := 0
@@ -94,24 +74,10 @@ var _boss_hp := 0.0
 var _boss_trail_value := 0.0
 var _boss_trail_speed := 0.0
 
-# Carrying / stockpiles.
-var _resources_panel: PanelContainer
-var _resources_box: VBoxContainer
-var _resources_dirty := false
-
 # Skills.
 var _skill_panel: PanelContainer
 var _skill_row: HBoxContainer
 var _skill_slots: Array[Dictionary] = []
-
-# Forms.
-var _form_panel: PanelContainer
-var _form_row: HBoxContainer
-var _form_hint: Label
-var _form_lock: Label
-var _essence_holder: Control
-var _essence_fill: ProgressBar
-var _form_shown := ""
 
 # Quest complete banner.
 var _quest_banner: PanelContainer
@@ -132,6 +98,7 @@ var _damage_flash := 0.0
 var _vignette_time := 0.0
 
 var _overlays_hidden := false
+var _reticle: Control
 
 
 class CompassStrip:
@@ -151,6 +118,7 @@ class CompassStrip:
 func _ready() -> void:
 	add_to_group("hud")
 	layer = 5
+	add_to_group("estate_hud")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	_theme = Theme.new()
@@ -163,19 +131,20 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = _theme
 	add_child(_root)
+	_reticle = Control.new()
+	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_reticle)
+	_reticle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_reticle.draw.connect(_draw_reticle)
 
 	_build_vignette()
 	_build_stats()
 	_build_prompt()
-	_build_actions()
 	_build_toasts()
 	_build_quest_tracker()
 	_build_compass()
-	_build_mood()
 	_build_boss_bar()
-	_build_resources()
 	_build_skill_bar()
-	_build_form_bar()
 	_build_quest_banner()
 	_build_chapter_card()
 
@@ -188,13 +157,7 @@ func _ready() -> void:
 	Events.chapter_started.connect(_on_chapter_started)
 	Events.input_mode_changed.connect(_on_input_mode_changed)
 	Events.boss_changed.connect(_on_boss_changed)
-	Events.resources_changed.connect(_on_resources_changed)
-	if not Sim.sim_event.is_connected(_on_sim_event):
-		Sim.sim_event.connect(_on_sim_event)
-	Events.building_built.connect(_on_building_built)
 	Events.skill_unlocked.connect(_on_skill_unlocked)
-	Events.form_unlocked.connect(_on_form_unlocked)
-	Events.form_changed.connect(_on_form_changed)
 	Events.player_damaged.connect(_on_player_damaged)
 	Events.game_started.connect(_on_game_started)
 	get_viewport().size_changed.connect(_layout)
@@ -203,9 +166,7 @@ func _ready() -> void:
 	_quest_current = _current_quest()
 	_quest_progress_value = int(Game.state.get("quest_progress", 0))
 	_refresh_quest()
-	_refresh_resources(false)
 	_rebuild_skill_bar()
-	_rebuild_form_bar()
 
 
 func _build_stats() -> void:
@@ -233,9 +194,11 @@ func _build_stats() -> void:
 
 	var mana := _make_bar(MANA_COLOR, false)
 	_mana_fill = mana["fill"] as ProgressBar
-	_mana_label = _make_label("Lifeblood 60 / 60")
+	_mana_label = _make_label("Mana 60 / 60")
 	_stats.add_child(_mana_label)
 	_stats.add_child(mana["holder"] as Control)
+	_system_label = _make_label_sized("",14,ACCENT)
+	_stats.add_child(_system_label)
 
 
 func _make_label(text: String) -> Label:
@@ -345,175 +308,6 @@ func _build_prompt() -> void:
 	box.add_child(_hold)
 
 
-func _build_actions() -> void:
-	_actions = PanelContainer.new()
-	_actions.name = "ActionHints"
-	# Bottom-right, above the skill bar: clear of the slime and the subtitles.
-	_actions.anchor_left = 1.0
-	_actions.anchor_right = 1.0
-	_actions.anchor_top = 1.0
-	_actions.anchor_bottom = 1.0
-	_actions.offset_right = -24.0
-	_actions.offset_bottom = -106.0
-	_actions.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_actions.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_actions.add_theme_stylebox_override("panel", _pill_style())
-	_actions.visible = false
-	_root.add_child(_actions)
-	_actions_box = VBoxContainer.new()
-	_actions_box.add_theme_constant_override("separation", 6)
-	_actions_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_actions.add_child(_actions_box)
-
-
-## What the buttons do right here: pick up the item at your feet, drop / store
-## what you carry, or the controls of a building placement.
-func _action_hints() -> Array:
-	var out: Array = []
-	if Sim.world == null or Game.player == null or not is_instance_valid(Game.player):
-		return out
-	var player: Node3D = Game.player
-	if bool(player.get("input_locked")):
-		return out
-	var stake := _stake_tool()
-	if stake != null and bool(stake.call("is_placing")):
-		return stake.call("placement_hints")
-	if stake != null and bool(stake.call("is_picking")):
-		return out
-	var pos := player.global_position
-	var near := Items.nearest_ground_item(Sim.world, pos, CarryController.PICKUP_RANGE)
-	if near != 0:
-		var rec: Dictionary = Sim.world.store("items").get(near, {})
-		out.append(["pickup", "Pick up %s ×%d" % [_item_name(str(rec.get("def", ""))), int(rec.get("count", 0))]])
-	var stacks := Items.stacks_in(Sim.world, Items.player_carry(Sim.world))
-	if not stacks.is_empty():
-		var top: Dictionary = Sim.world.store("items").get(int(stacks[stacks.size() - 1]), {})
-		var name := _item_name(str(top.get("def", "")))
-		var fwd := -player.global_transform.basis.z
-		fwd.y = 0.0
-		var at := pos + (fwd.normalized() if fwd.length_squared() > 0.0001 else Vector3.FORWARD) * CarryController.DROP_DISTANCE
-		if Items.stockpile_at(Sim.world, at) != 0:
-			out.append(["drop", "Store %s in the stores" % name])
-		else:
-			out.append(["drop", "Drop %s" % name])
-	var cutter := player.get_node_or_null("Woodcutter")
-	if cutter != null and cutter.has_method("hints"):
-		out.append_array(cutter.call("hints"))
-	if _greet_target() != null:
-		out.append(["greet", "Give %s" % _item_name(str((Sim.world.store("items").get(int(stacks[stacks.size() - 1]), {}) as Dictionary).get("def", ""))) if not stacks.is_empty() else "Greet"])
-		out.append(["antagonize", "Antagonise"])
-	return out
-
-
-func _tick_actions(delta: float) -> void:
-	if _actions == null:
-		return
-	_actions_clock -= delta
-	if _actions_clock > 0.0:
-		return
-	_actions_clock = 0.1
-	var hints: Array = [] if _overlays_hidden_now() else _tutor(_action_hints())
-	var key := str(hints) + Inputs.mode + Inputs.family
-	if key == _actions_key:
-		return
-	_actions_key = key
-	for c in _actions_box.get_children():
-		_actions_box.remove_child(c)
-		c.queue_free()
-	for h in hints:
-		_actions_box.add_child(_action_row(str(h[0]), str(h[1])))
-	_actions.visible = not hints.is_empty()
-	_actions.reset_size()
-
-
-## Count one use of a hinted action (called by the carry controller).
-func hint_used(kind: String) -> void:
-	var seen := _hints_seen()
-	seen[kind] = int(seen.get(kind, 0)) + 1
-
-
-func _hints_seen() -> Dictionary:
-	var s: Dictionary = Game.state.get("settings", {})
-	if not s.has("hints_seen") or typeof(s["hints_seen"]) != TYPE_DICTIONARY:
-		s["hints_seen"] = {}
-		Game.state["settings"] = s
-	return s["hints_seen"]
-
-
-func _hint_kind(hint: Array, placing: bool) -> String:
-	if placing:
-		return "place"
-	if str(hint[0]) == "drop" and str(hint[1]).begins_with("Store"):
-		return "store"
-	return str(hint[0])
-
-
-## Filter hints for the tutorial: drop learned ones, and let the rest show only
-## for a short while each time the situation changes.
-func _tutor(hints: Array) -> Array:
-	var stake := _stake_tool()
-	var placing := stake != null and bool(stake.call("is_placing"))
-	if _was_placing and not placing:
-		hint_used("place")
-	_was_placing = placing
-	var settings: Dictionary = Game.state.get("settings", {})
-	var mode := str(settings.get("hints_mode", "learning"))
-	if mode == "always":
-		return hints
-	if mode == "off":
-		return []
-	var seen := _hints_seen()
-	var now := Time.get_ticks_msec() / 1000.0
-	var live := {}
-	var out: Array = []
-	for h in hints:
-		var kind := _hint_kind(h, placing)
-		if int(seen.get(kind, 0)) >= HINT_LEARN:
-			continue
-		var key := str(h[1])
-		live[key] = true
-		if not _hint_since.has(key):
-			_hint_since[key] = now
-		if kind != "place" and now - float(_hint_since[key]) > HINT_WINDOW:
-			continue
-		out.append(h)
-	for key in _hint_since.keys():
-		if not live.has(key):
-			_hint_since.erase(key)
-	return out
-
-
-## One "[key chip]  what it does" row.
-func _action_row(action: String, text: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var chip := PanelContainer.new()
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#ffd58a")
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 8.0
-	sb.content_margin_right = 8.0
-	sb.content_margin_top = 2.0
-	sb.content_margin_bottom = 2.0
-	chip.add_theme_stylebox_override("panel", sb)
-	var key := Label.new()
-	key.text = Inputs.label(action)
-	key.add_theme_color_override("font_color", Color("#1a1f2b"))
-	key.add_theme_font_size_override("font_size", 15)
-	chip.add_child(key)
-	row.add_child(chip)
-	var label := Label.new()
-	label.text = text
-	label.add_theme_color_override("font_color", Color("#eef4ff"))
-	label.add_theme_font_size_override("font_size", 16)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(label)
-	return row
-
-
 func _pill_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(PANEL_BG.r, PANEL_BG.g, PANEL_BG.b, 0.8)
@@ -552,15 +346,11 @@ func _layout() -> void:
 func _process(delta: float) -> void:
 	_tick_vitals(delta)
 	_tick_prompt()
-	_tick_actions(delta)
 	_tick_overlays()
 	_tick_quest()
 	_tick_compass()
-	_tick_mood(delta)
 	_tick_boss(delta)
-	_tick_resources()
 	_tick_skill_bar()
-	_tick_form_bar()
 	_tick_vignette(delta)
 
 
@@ -596,9 +386,17 @@ func _tick_vitals(delta: float) -> void:
 		_hp_trail.value = _hp_trail_value
 	_hp_label.text = "HP %d / %d" % [roundi(hp), roundi(hp_max)]
 
+	var status := "%d RP   •   %s System" % [int(Powers.stats().rp),Inputs.label("journal")]
+	if Powers.rank("core") > 0:
+		status += "   •   %d%%" % roundi(100 * Powers.multiplier())
+	if Game.state.skills.get("summon",false):
+		status += "\n" + Inputs.label("burst") + "   " + str(Powers.stats().companion)
+	for key in Powers.stats().remaining:
+		status += "   %s %ds" % [str(key).capitalize(),ceili(Powers.stats().remaining[key])]
+	_system_label.text = status
 	_mana_fill.max_value = mana_max
 	_mana_fill.value = mana
-	_mana_label.text = "Lifeblood %d / %d" % [roundi(mana), roundi(mana_max)]
+	_mana_label.text = "Mana %d / %d" % [roundi(mana), roundi(mana_max)]
 
 
 func _tick_prompt() -> void:
@@ -621,29 +419,49 @@ func _tick_prompt() -> void:
 	_hold.value = progress
 
 
+func _draw_reticle() -> void:
+	var center := _reticle.size*.5
+	var player := Game.player as Player
+	if not is_instance_valid(player): return
+	var impact := player.connected and player.swing_length>0 and player.swing_time/player.swing_length<.66
+	_reticle.draw_circle(center,3.4,Color(0,0,0,.55))
+	_reticle.draw_circle(center,1.9,Color.WHITE)
+	if player.quiet:
+		_reticle.draw_arc(center,14,PI*.25,PI*.75,12,Color("#8be6c0"),2,true)
+	if impact:
+		for i in 4:
+			var arm := Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
+			_reticle.draw_line(center+arm*6,center+arm*12,ACCENT,2,true)
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy.hp <= 0: continue
+		if enemy.surveyed_until > Time.get_ticks_msec():
+			var cam := player.camera_rig.camera
+			var point: Vector3 = enemy.global_position+Vector3.UP*(enemy.model_height+.4)
+			if cam.is_position_in_frustum(point):
+				var pos := cam.unproject_position(point)
+				_draw_diamond(_reticle,pos.x,pos.y,6,Color("#ff8759"))
+				_draw_text_centered(_reticle,pos.x,pos.y-10,"%d m"%roundi(point.distance_to(player.global_position)),14,Color.WHITE)
+		if enemy.state not in ["ALERT","CHASE","WINDUP","ATTACK"]: continue
+		var to: Vector3 = enemy.global_position-player.global_position
+		var bearing := atan2(to.dot(player.camera_rig.right_flat()),to.dot(player.camera_rig.forward_flat()))-PI*.5
+		_reticle.draw_arc(center,72,bearing-.18,bearing+.18,12,Color("#ff6845"),3,true)
+
 func _tick_overlays() -> void:
 	var hidden := _overlays_hidden_now()
 	_overlays_hidden = hidden
 	if _stats != null:
-		_stats.visible = not hidden
+		_stats.visible = not hidden and (Game.state.hp<Game.state.hp_max or Game.state.mana<Game.state.mana_max or Input.is_action_pressed("field_status"))
+	_reticle.visible = not hidden
+	_reticle.queue_redraw()
 	if _quest_panel != null:
 		_quest_panel.visible = not hidden and not _quest_current.is_empty()
 	if _compass_panel != null:
 		_compass_panel.visible = not hidden
 	if _boss_panel != null:
 		_boss_panel.visible = not hidden and _boss_enemy != null and is_instance_valid(_boss_enemy)
-	if _resources_panel != null:
-		_resources_panel.visible = not hidden and _colony_ui()
 	if _skill_panel != null:
-		_skill_panel.visible = not hidden and not _skill_slots.is_empty()
-	if _form_panel != null:
-		_form_panel.visible = not hidden and _unlocked_forms().size() > 1
+		_skill_panel.visible = not hidden and Input.is_action_pressed("field_status") and not _skill_slots.is_empty()
 
-
-## The colony panel (carrying, stockpiles, build keys, season) only matters
-## once the settlers have arrived and the camp exists.
-func _colony_ui() -> bool:
-	return Sim.world != null and Sim.world.flags.has("settlement")
 
 
 func _overlays_hidden_now() -> bool:
@@ -656,11 +474,6 @@ func _overlays_hidden_now() -> bool:
 		if node.has_method("is_open"):
 			return bool(node.call("is_open"))
 	return false
-
-
-func _has_hearth() -> bool:
-	var built: Array = Game.state.get("built", [])
-	return built.has("hearth")
 
 
 func _dialogue_open() -> bool:
@@ -793,11 +606,6 @@ func _build_quest_tracker() -> void:
 	_quest_progress = _make_label_sized("", 14, ACCENT)
 	box.add_child(_quest_progress)
 
-	# The village's own request, under the story quest.
-	_village_line = _make_label_sized("", 14, Color("#9fd8ff"))
-	_village_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_village_line.visible = false
-	box.add_child(_village_line)
 	_quest_panel.visible = false
 
 
@@ -829,14 +637,14 @@ func _refresh_quest() -> void:
 		subtitle = str(chapter.get("subtitle", ""))
 	if subtitle == "":
 		subtitle = "Quest"
-	_quest_chapter.text = subtitle.to_upper()
+	_quest_chapter.visible = false
 
 	_quest_title.text = str(_quest_current.get("title", ""))
 	var objective := str(_quest_current.get("objective", ""))
 	_quest_objective.text = _format_objective(objective)
 
 	var kind := str(_quest_current.get("type", ""))
-	if kind == "devour" or kind == "kill":
+	if kind == "collect" or kind == "kill":
 		var count := maxi(1, int(_quest_current.get("count", 1)))
 		var done := clampi(_quest_progress_value, 0, count)
 		_quest_progress.text = "%d / %d" % [done, count]
@@ -872,26 +680,22 @@ func _on_quest_progress(quest: Dictionary, progress: int) -> void:
 func _on_quest_completed(_quest: Dictionary) -> void:
 	_quest_progress_value = maxi(_quest_progress_value, int(_quest_current.get("count", _quest_progress_value)))
 	_refresh_quest()
-	_show_quest_banner()
+	if _quest.get("id","") == "protein": _show_quest_banner()
 
 
 func _tick_quest() -> void:
-	_village_clock -= get_process_delta_time()
-	if _village_clock <= 0.0 and _village_line != null:
-		_village_clock = 0.5
-		var req_node := get_tree().get_first_node_in_group("village_requests")
-		var text := str(req_node.call("summary")) if req_node != null else ""
-		var party := str(req_node.call("party_summary")) if req_node != null else ""
-		var rows: Array[String] = []
-		if text != "":
-			rows.append("Village · " + text)
-		if party != "":
-			rows.append(party)
-		_village_line.text = "\n".join(rows)
-		_village_line.visible = not rows.is_empty()
+	if _quest_current.get("type") == "project" and Game.story:
+		var step: Array = Game.story.project_step()
+		if not step.is_empty():
+			var e: Dictionary = Sim.world.flags.estate
+			var distance := Game.player.global_position.distance_to(Game.story.work_point())
+			var prompt := Inputs.prompt(step[0],step[1])
+			if e.remaining > 0: prompt = "Work in progress • " + str(e.delivery)
+			elif distance >= 2.25: prompt = "%s • %d m" % [step[1],ceili(distance)]
+			_quest_objective.text = "%s\n%s" % [_quest_current.objective,"%d/%d   %s" % [int(e.stage)+1,Game.Estate.PLANS[_quest_current.id].size(),prompt]]
 	if _quest_current.is_empty():
 		return
-	if str(_quest_current.get("type", "")) == "devour" or str(_quest_current.get("type", "")) == "kill":
+	if str(_quest_current.get("type", "")) == "collect" or str(_quest_current.get("type", "")) == "kill":
 		var current := int(Game.state.get("quest_progress", 0))
 		if current != _quest_progress_value:
 			_quest_progress_value = current
@@ -956,61 +760,6 @@ func _hide_quest_banner() -> void:
 
 
 # --- compass -----------------------------------------------------------------
-
-# --- village mood badge (CrimeSystem state) ----------------------------------------
-
-const MOOD_COLORS := {"uneasy": Color("#e8c46a"), "suspicious": Color("#e89a4a"),
-	"hostile": Color("#e8604a"), "exiled": Color("#c23a3a")}
-var _mood_label: Label = null
-var _mood_clock := 0.0
-
-
-func _build_mood() -> void:
-	_mood_label = Label.new()
-	_mood_label.name = "VillageMood"
-	_mood_label.anchor_left = 0.5
-	_mood_label.anchor_right = 0.5
-	_mood_label.offset_left = -200.0
-	_mood_label.offset_right = 200.0
-	_mood_label.offset_top = 24.0 + COMPASS_HEIGHT + 6.0
-	_mood_label.offset_bottom = 24.0 + COMPASS_HEIGHT + 30.0
-	_mood_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mood_label.add_theme_font_size_override("font_size", 15)
-	_mood_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	_mood_label.add_theme_constant_override("outline_size", 5)
-	_mood_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_mood_label.visible = false
-	_root.add_child(_mood_label)
-
-
-func _tick_mood(delta: float) -> void:
-	if _mood_label == null:
-		return
-	_mood_clock -= delta
-	if _mood_clock > 0.0:
-		return
-	_mood_clock = 0.5
-	var state := "calm"
-	if Sim.world != null and Sim.world.flags.has("settlement"):
-		state = CrimeSystem.state(Sim.world)
-	_mood_label.visible = state != "calm" and not _overlays_hidden
-	if _mood_label.visible:
-		_mood_label.text = "Village: " + state.capitalize()
-		_mood_label.add_theme_color_override("font_color", MOOD_COLORS.get(state, Color.WHITE))
-
-
-## The villager Ethan could greet right now, or null.
-func _greet_target() -> Node3D:
-	var player := Game.player
-	if player == null or not is_instance_valid(player):
-		return null
-	for n in get_tree().get_nodes_in_group("villagers"):
-		var v := n as Node3D
-		if v != null and v.is_visible_in_tree() and v.has_method("brain_alive") and bool(v.call("brain_alive")) \
-				and v.global_position.distance_to(player.global_position) < 3.0:
-			return v
-	return null
-
 
 func _build_compass() -> void:
 	_compass_panel = PanelContainer.new()
@@ -1264,176 +1013,6 @@ func _tick_boss(delta: float) -> void:
 			_boss_panel.visible = false
 
 
-# --- resources ---------------------------------------------------------------
-
-func _build_resources() -> void:
-	_resources_panel = PanelContainer.new()
-	_resources_panel.name = "Resources"
-	_resources_panel.anchor_left = 1.0
-	_resources_panel.anchor_right = 1.0
-	_resources_panel.offset_left = -24.0 - 230.0
-	_resources_panel.offset_right = -24.0
-	_resources_panel.offset_top = 24.0
-	_resources_panel.offset_bottom = 24.0
-	_resources_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_resources_panel.grow_vertical = Control.GROW_DIRECTION_END
-	_resources_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_resources_panel.add_theme_stylebox_override("panel", _panel_style(12, 14.0, 10.0))
-	_root.add_child(_resources_panel)
-
-	_resources_box = VBoxContainer.new()
-	_resources_box.name = "Rows"
-	_resources_box.add_theme_constant_override("separation", 4)
-	_resources_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_resources_panel.add_child(_resources_box)
-
-	_resources_panel.visible = false
-
-
-func _resource_title(text: String) -> void:
-	_resources_box.add_child(_make_label_sized(text, 14, MUTED))
-
-
-func _resource_muted(text: String) -> void:
-	_resources_box.add_child(_make_label_sized(text, 14, Color(MUTED.r, MUTED.g, MUTED.b, 0.62)))
-
-
-func _resource_carry_row(text: String) -> void:
-	_resources_box.add_child(_make_label_sized(text, 15, TEXT_COLOR))
-
-
-func _resource_store_row(text: String, count: int) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_resources_box.add_child(row)
-
-	var name_label := _make_label_sized(text, 15, TEXT_COLOR)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(name_label)
-
-	var value_label := _make_label_sized(str(count), 15, Color("#eef4ff"))
-	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	value_label.custom_minimum_size = Vector2(40.0, 0.0)
-	row.add_child(value_label)
-
-
-func _item_name(def_id: String) -> String:
-	var name := str(Defs.item(def_id).get("name", ""))
-	return name if name != "" else def_id.capitalize()
-
-
-func _refresh_resources(_pulse := false) -> void:
-	if _resources_box == null:
-		return
-	for child in _resources_box.get_children():
-		_resources_box.remove_child(child)
-		child.queue_free()
-
-	_resource_title("CARRYING")
-	var carried := 0
-	if Sim.world != null:
-		var carry := Items.player_carry(Sim.world)
-		for item_id in Items.stacks_in(Sim.world, carry):
-			if carried >= 4:
-				break
-			var record: Dictionary = Sim.world.store("items").get(item_id, {})
-			var def_id := str(record.get("def", ""))
-			_resource_carry_row("%s ×%d" % [_item_name(def_id), int(record.get("count", 0))])
-			carried += 1
-	if carried == 0:
-		_resource_muted("—")
-
-	_resource_title("IN STOCKPILES")
-	var totals: Dictionary = {}
-	if Sim.world != null:
-		totals = Items.stockpile_totals(Sim.world)
-	if totals.is_empty():
-		if Sim.world != null and not Items.stockpiles(Sim.world).is_empty():
-			_resource_muted("Empty — drop items inside the ring")
-		else:
-			_resource_muted("No stockpile yet — %s to stake one" % Inputs.label("stake"))
-	else:
-		for def_id in totals:
-			_resource_store_row(_item_name(str(def_id)), int(totals[def_id]))
-
-	_resource_muted("%s build/stake · %s mark tree/rock · %s field lens" % [
-		Inputs.label("stake"), Inputs.label("mark"), Inputs.label("lens"),
-	])
-	if Sim.world != null and Sim.world.flags.has("settlement"):
-		var tier := VillageSystem.tier_def(VillageSystem.tier(Sim.world))
-		_resource_title("VILLAGE")
-		_resource_store_row("Trust · %s" % str(tier["name"]), roundi(VillageSystem.trust(Sim.world)))
-	if Sim.world != null:
-		var weather := "rain" if WeatherSystem.raining(Sim.world) else "dry"
-		_resource_muted("Day %d · %s season · %s" % [Sim.world.clock.day() + 1, Sim.world.clock.season(), weather])
-
-
-func _tick_resources() -> void:
-	if _resources_panel == null:
-		return
-	var now := Time.get_ticks_msec() / 1000.0
-	var visible := not _overlays_hidden and _colony_ui() and (now < _resources_until or _stake_busy())
-	if _resources_panel.visible != visible:
-		_resources_panel.visible = visible
-	if _resources_dirty:
-		_resources_dirty = false
-		_refresh_resources(false)
-
-
-func _on_resources_changed() -> void:
-	_resources_dirty = true
-
-
-## Show the stores / carrying panel for a few seconds (it hides itself again).
-## Called when the player picks up, drops or stores something.
-func peek_resources() -> void:
-	_peek_resources()
-
-
-func _peek_resources() -> void:
-	_resources_until = Time.get_ticks_msec() / 1000.0 + RESOURCES_SHOW_TIME
-
-
-func _stake_busy() -> bool:
-	var stake := _stake_tool()
-	return stake != null and (bool(stake.call("is_picking")) or bool(stake.call("is_placing")))
-
-
-func _stake_tool() -> Node:
-	if Game.player == null or not is_instance_valid(Game.player):
-		return null
-	return Game.player.get_node_or_null("Stake")
-
-
-func _on_sim_event(event: Dictionary) -> void:
-	var type := str(event.get("type", ""))
-	if type.begins_with("item_") or type.begins_with("stockpile_"):
-		_resources_dirty = true
-		if type == "stockpile_staked":
-			_peek_resources()
-	elif type == "village_trust":
-		var delta := float(event.get("delta", 0.0))
-		# Small hauling gains add up quietly; real help gets a word.
-		if absf(delta) >= 1.0:
-			var why := str(event.get("reason", ""))
-			Events.toast.emit("Village trust %+d · %s" % [roundi(delta), why.left(1).to_upper() + why.substr(1)])
-		_resources_dirty = true
-	elif type == "village_plan":
-		Events.toast.emit("The village: %s" % str(event.get("text", "")))
-	elif type == "village_tier":
-		var t := VillageSystem.tier_def(str(event.get("tier", "")))
-		if bool(event.get("rose", true)):
-			Events.toast.emit("The village now sees you as %s. %s" % [str(t["name"]), str(t["unlock"])])
-		else:
-			Events.toast.emit("The village's trust has slipped to %s." % str(t["name"]))
-		_peek_resources()
-
-
-func _on_building_built(_building_id: String) -> void:
-	_resources_dirty = true
-
-
 # --- skill bar ---------------------------------------------------------------
 
 func _build_skill_bar() -> void:
@@ -1467,28 +1046,9 @@ func _rebuild_skill_bar() -> void:
 		child.queue_free()
 	_skill_slots.clear()
 
-	var form := _current_form()
-	if form != "slime":
-		var info: Dictionary = Data.form(form)
-		var attack = info.get("attack", {})
-		if typeof(attack) == TYPE_DICTIONARY and not (attack as Dictionary).is_empty():
-			var attack_name := str((attack as Dictionary).get("name", "Attack"))
-			var attack_cd := float((attack as Dictionary).get("cooldown", 0.0))
-			_add_skill_slot("attack", attack_name, "attack", attack_cd)
-		var skill = info.get("skill", {})
-		if typeof(skill) == TYPE_DICTIONARY and not (skill as Dictionary).is_empty():
-			var skill_name := str((skill as Dictionary).get("name", "Skill"))
-			var skill_cd := float((skill as Dictionary).get("cooldown", 0.0))
-			_add_skill_slot("skill", skill_name, "skill", skill_cd)
-	else:
-		var skills: Dictionary = Game.state.get("skills", {})
-		for skill_id: String in _slot_order():
-			if not bool(skills.get(skill_id, false)):
-				continue
-			var skill: Dictionary = Data.skill(skill_id)
-			var action := str(skill.get("action", "attack"))
-			var skill_name := str(skill.get("name", skill_id.capitalize()))
-			_add_skill_slot(action, skill_name, skill_id, float(skill.get("cooldown", 0.0)))
+	for id in _slot_order():
+		var skill := Data.skill(id)
+		_add_skill_slot(skill.action, skill.name, id, float(skill.cooldown))
 
 
 ## Base-body skills in button order (attack, skill, burst, dash), one per button.
@@ -1598,182 +1158,16 @@ func _on_skill_unlocked(_skill_id: String) -> void:
 	_rebuild_skill_bar()
 
 
-# --- form bar ----------------------------------------------------------------
-
-func _build_form_bar() -> void:
-	_form_panel = PanelContainer.new()
-	_form_panel.name = "FormBar"
-	_form_panel.anchor_left = 0.5
-	_form_panel.anchor_right = 0.5
-	_form_panel.anchor_top = 1.0
-	_form_panel.anchor_bottom = 1.0
-	_form_panel.offset_left = -235.0
-	_form_panel.offset_right = 235.0
-	_form_panel.offset_top = -104.0
-	_form_panel.offset_bottom = -64.0
-	_form_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_form_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_form_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_form_panel.add_theme_stylebox_override("panel", _panel_style(12, 14.0, 8.0))
-	_root.add_child(_form_panel)
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_form_panel.add_child(box)
-
-	_form_row = HBoxContainer.new()
-	_form_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_form_row.add_theme_constant_override("separation", 6)
-	_form_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_form_row)
-
-	_essence_holder = Control.new()
-	_essence_holder.custom_minimum_size = Vector2(220.0, 6.0)
-	_essence_holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_essence_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_essence_holder)
-
-	var essence_bg := Panel.new()
-	essence_bg.anchor_right = 1.0
-	essence_bg.anchor_bottom = 1.0
-	essence_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	essence_bg.add_theme_stylebox_override("panel", _bar_style(BAR_BG, 0.9))
-	_essence_holder.add_child(essence_bg)
-
-	_essence_fill = _make_progress(ESSENCE_COLOR, false)
-	_essence_holder.add_child(_essence_fill)
-
-	_form_lock = _make_label_sized("", 14, ACCENT)
-	_form_lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_form_lock)
-
-	_form_hint = _make_label_sized("", 14, MUTED)
-	_form_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_form_hint)
-
-	_form_panel.visible = false
-
-
-func _unlocked_forms() -> Array:
-	var forms = Game.state.get("forms", ["slime"])
-	if typeof(forms) == TYPE_ARRAY:
-		return forms
-	return ["slime"]
-
-
-func _forms_node() -> Node:
-	var player := Game.player
-	if player != null and is_instance_valid(player):
-		return player.get_node_or_null("Forms")
-	return null
-
-
-func _current_form() -> String:
-	var forms := _forms_node()
-	if forms != null and forms.has_method("current"):
-		var value: Variant = forms.call("current")
-		if typeof(value) == TYPE_STRING and str(value) != "":
-			return str(value)
-	return str(Game.state.get("form", "slime"))
-
-
-func _form_value(method: String, id: String, fallback: float) -> float:
-	var forms := _forms_node()
-	if forms != null and forms.has_method(method):
-		return _as_float(forms.call(method, id), fallback)
-	return fallback
-
-
-func _form_essence_max() -> float:
-	var rules = Data.raw.get("form_rules", {})
-	if typeof(rules) == TYPE_DICTIONARY:
-		return maxf(1.0, float((rules as Dictionary).get("essence_max", 100.0)))
-	return 100.0
-
-
-func _rebuild_form_bar() -> void:
-	if _form_row == null:
-		return
-	for child in _form_row.get_children():
-		child.queue_free()
-
-	var unlocked := _unlocked_forms()
-	if unlocked.size() <= 1:
-		_form_panel.visible = false
-		return
-
-	var current := _current_form()
-	for raw_id in unlocked:
-		var form_id := str(raw_id)
-		var info: Dictionary = Data.form(form_id)
-		var active := form_id == current
-		var pill := PanelContainer.new()
-		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pill.add_theme_stylebox_override("panel", _slot_style(active))
-		_form_row.add_child(pill)
-
-		var pill_color := ACCENT if active else TEXT_COLOR
-		var label := _make_label_sized(str(info.get("name", form_id.capitalize())), 14, pill_color)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pill.add_child(label)
-
-	_update_form_state()
-	_form_panel.visible = not _overlays_hidden
-	_form_shown = current
-
-
-func _update_form_state() -> void:
-	var current := _current_form()
-	var non_slime := current != "slime"
-	_essence_holder.visible = non_slime
-	if non_slime:
-		var essence_max := _form_essence_max()
-		_essence_fill.max_value = essence_max
-		_essence_fill.value = clampf(_form_value("essence", current, 0.0), 0.0, essence_max)
-		var lockout := _form_value("lockout", current, 0.0)
-		_form_lock.visible = lockout > 0.01
-		_form_lock.text = "Locked  %.1fs" % lockout
-	else:
-		_form_lock.visible = false
-		_form_lock.text = ""
-	_form_hint.text = "Change form:  " + Inputs.label("form_cycle")
-
-
-func _tick_form_bar() -> void:
-	if _form_panel == null:
-		return
-	if _current_form() != _form_shown:
-		_form_shown = _current_form()
-		_rebuild_form_bar()
-		return
-	if _form_panel.visible:
-		_update_form_state()
-
-
-func _on_form_unlocked(_form_id: String) -> void:
-	_rebuild_form_bar()
-	_rebuild_skill_bar()
-
-
-func _on_form_changed(_form_id: String) -> void:
-	_rebuild_form_bar()
-	_rebuild_skill_bar()
-
-
 func _on_game_started(_new_game: bool) -> void:
 	_quest_current = _current_quest()
 	_quest_progress_value = int(Game.state.get("quest_progress", 0))
 	_refresh_quest()
-	_refresh_resources(false)
 	_rebuild_skill_bar()
-	_rebuild_form_bar()
 
 
 func _on_input_mode_changed(_mode: String, _family: String) -> void:
 	_refresh_quest()
 	_rebuild_skill_bar()
-	_rebuild_form_bar()
 
 
 # --- chapter card ------------------------------------------------------------

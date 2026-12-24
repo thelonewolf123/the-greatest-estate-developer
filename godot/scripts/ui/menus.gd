@@ -54,19 +54,19 @@ var _confirm_no: Button = null
 var _journal_chapter: Label
 var _journal_quest: Label
 var _journal_objective: Label
-var _journal_organs: Label
-var _journal_village_title: Label
-var _journal_organs_title: Label
-var _journal_organs_sep: HSeparator
-var _journal_trust: ProgressBar
-var _journal_village: Label
-var _journal_village_sep: HSeparator
+var _rp_status: Label
+var _rp_status_title: Label
+var _rp_status_sep: HSeparator
 var _journal_quests: VBoxContainer
 var _journal_people: ScrollContainer
 var _journal_people_list: VBoxContainer
 var _journal_people_button: Button
+var _system_button: Button
+var _powers_panel: VBoxContainer
 var _journal_map: Control
 
+var _city_plan: Control
+var _city_button: Button
 var _map_overlay: Control
 var _map_texture_rect: TextureRect
 var _map_player: Label
@@ -297,10 +297,10 @@ func _build_title() -> void:
 	_background(_title, 0.52)
 	var box := _centered_panel(_title, 470.0)
 
-	var title := _title_label(Data.title(), 56)
+	var title := _title_label(Data.title().replace(" Estate ", " Estate\n"), 37)
 	box.add_child(title)
 
-	var subtitle := _title_label("The Little One", 24)
+	var subtitle := _title_label("The Frontera Estate", 24)
 	subtitle.add_theme_color_override("font_color", SUBTLE)
 	box.add_child(subtitle)
 
@@ -389,7 +389,6 @@ func _build_pause() -> void:
 	_pause_first = _menu_button("Resume", _on_resume)
 	buttons.add_child(_pause_first)
 	buttons.add_child(_menu_button("Journal", _on_journal_from_pause))
-	buttons.add_child(_menu_button("Knowledge", _on_knowledge_from_pause))
 	buttons.add_child(_menu_button("Settings", _on_settings_from_pause))
 	_time_button = _menu_button("Time  ×1", _on_time_from_pause)
 	buttons.add_child(_time_button)
@@ -444,14 +443,6 @@ func _pause_game() -> void:
 		Events.paused_changed.emit(true)
 
 
-func _on_knowledge_from_pause() -> void:
-	var panel := get_tree().get_first_node_in_group("knowledge_panel")
-	if panel == null:
-		return
-	close_pause()
-	panel.call("open")
-
-
 func _on_save() -> void:
 	Game.save()
 	Events.toast.emit("Saved")
@@ -481,7 +472,13 @@ func _build_journal() -> void:
 	header_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(header_gap)
-	_journal_people_button = _menu_button("People", _on_people_toggle)
+	_system_button = _menu_button("System", _toggle_system)
+	_system_button.custom_minimum_size = Vector2(115,0)
+	_city_button = _menu_button("City", _show_city)
+	header.add_child(_city_button)
+	_city_button.visible = Data.places.has("manor")
+	header.add_child(_system_button)
+	_journal_people_button = _menu_button("Estate", _on_people_toggle)
 	_journal_people_button.custom_minimum_size = Vector2(140.0, 0.0)
 	header.add_child(_journal_people_button)
 	var hint := _label("[" + Inputs.label("menu") + "] Back", 18, SUBTLE)
@@ -512,31 +509,14 @@ func _build_journal() -> void:
 
 	left.add_child(HSeparator.new())
 
-	# The village: trust in Ethan, what the next tier brings, what it lacks.
-	_journal_village_title = _label("Village", 18, ACCENT)
-	left.add_child(_journal_village_title)
-	_journal_trust = ProgressBar.new()
-	_journal_trust.min_value = 0.0
-	_journal_trust.max_value = 100.0
-	_journal_trust.show_percentage = false
-	_journal_trust.custom_minimum_size = Vector2(0.0, 10.0)
-	_journal_trust.add_theme_stylebox_override("background", _bar_style(Color(1, 1, 1, 0.12)))
-	_journal_trust.add_theme_stylebox_override("fill", _bar_style(ACCENT))
-	left.add_child(_journal_trust)
-	_journal_village = _label("", 16, SUBTLE)
-	_journal_village.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left.add_child(_journal_village)
-	_journal_village_sep = HSeparator.new()
-	left.add_child(_journal_village_sep)
+	_rp_status_title = _label("Relationship Points", 18, ACCENT)
+	left.add_child(_rp_status_title)
+	_rp_status = _label("", 16, SUBTLE)
+	_rp_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left.add_child(_rp_status)
 
-	_journal_organs_title = _label("Organs", 18, ACCENT)
-	left.add_child(_journal_organs_title)
-	_journal_organs = _label("", 16, SUBTLE)
-	_journal_organs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left.add_child(_journal_organs)
-
-	_journal_organs_sep = HSeparator.new()
-	left.add_child(_journal_organs_sep)
+	_rp_status_sep = HSeparator.new()
+	left.add_child(_rp_status_sep)
 
 	var done := _label("Completed quests", 18, ACCENT)
 	left.add_child(done)
@@ -556,13 +536,17 @@ func _build_journal() -> void:
 	content.add_child(map)
 	_journal_map = map
 
-	# People: what each villager thinks of Ethan and why (SocialSystem).
+	# Estate accounts and crew allocation.
 	_journal_people = ScrollContainer.new()
-	_journal_people.name = "People"
+	_journal_people.name = "Estate"
 	_journal_people.custom_minimum_size = Vector2(MAP_SIZE, MAP_SIZE)
 	_journal_people.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_journal_people.visible = false
 	content.add_child(_journal_people)
+	_powers_panel = VBoxContainer.new()
+	_powers_panel.custom_minimum_size = Vector2(MAP_SIZE,MAP_SIZE)
+	_powers_panel.hide()
+	content.add_child(_powers_panel)
 	_journal_people_list = VBoxContainer.new()
 	_journal_people_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_journal_people_list.add_theme_constant_override("separation", 10)
@@ -612,6 +596,12 @@ func _build_map() -> Control:
 	_map_marker = _map_icon("◆", 20, ACCENT)
 	overlay.add_child(_map_marker)
 
+	if Data.places.has("manor"):
+		_city_plan = preload("res://scripts/ui/city_plan.gd").new()
+		_city_plan.z_index = 6
+		_full(_city_plan)
+		_city_plan.hide()
+		overlay.add_child(_city_plan)
 	return overlay
 
 
@@ -627,10 +617,16 @@ func _build_map_labels() -> void:
 		if typeof(at) != TYPE_ARRAY or at.size() < 2:
 			continue
 		var p := _map_point(float(at[0]), float(at[1]))
+		var offset = place.get("label", [4,-8])
+		if offset == null:
+			continue
+		var dot := _map_icon("•", 15, ACCENT)
+		dot.position = p - Vector2(4,10)
+		_map_overlay.add_child(dot)
 		var label := _label(str(place.get("name", key)), 12, Color("#f7f1e3"))
 		label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
 		label.add_theme_constant_override("outline_size", 3)
-		label.position = p + Vector2(4.0, -8.0)
+		label.position = p + Vector2(offset[0], offset[1])
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.z_index = 2
 		_map_overlay.add_child(label)
@@ -702,15 +698,13 @@ func _refresh_journal() -> void:
 	else:
 		_journal_quest.text = str(quest.get("title", "Quest"))
 		_journal_objective.text = str(quest.get("objective", ""))
+		if quest.type == "project":
+			var step: Array = Game.story.project_step()
+			_journal_objective.text += "\n" + Inputs.prompt(step[0],step[1])
 
-	var organ_lines: Array[String] = []
-	for organ_id in Game.state.get("organs", []):
-		var organ := Data.organ(str(organ_id))
-		organ_lines.append("%s: %s" % [str(organ.get("name", organ_id)), str(organ.get("desc", ""))])
-	_journal_organs.text = "\n".join(organ_lines)
-	# This story has no organs to collect: keep the column for the village.
-	for c in [_journal_organs_title, _journal_organs, _journal_organs_sep]:
-		c.visible = not organ_lines.is_empty()
+	_rp_status.text = "%d RP   •   %s" % [Powers.stats().rp,Powers.core_title()]
+	if _powers_panel.visible:
+		_refresh_system()
 
 	_clear(_journal_quests)
 	var completed := 0
@@ -729,106 +723,110 @@ func _refresh_journal() -> void:
 	if completed == 0:
 		_journal_quests.add_child(_label("No quests completed yet.", 18, SUBTLE))
 
-	_refresh_village()
+	if _journal_people.visible: _refresh_people()
 	_update_map()
 
 
+func _show_city() -> void:
+	if not _city_plan: return
+	_powers_panel.hide()
+	_journal_people.hide()
+	_journal_map.show()
+	_journal_people_button.text = "Estate"
+	_system_button.text = "System"
+	_city_plan.visible = not _city_plan.visible
+	_city_button.text = "World" if _city_plan.visible else "City"
+	_city_plan.queue_redraw()
+
+func _toggle_system() -> void:
+	if _city_plan and _city_plan.visible: _show_city()
+	_journal_people.hide()
+	_journal_people_button.text = "Estate"
+	_powers_panel.visible = not _powers_panel.visible
+	_system_button.text = "Map" if _powers_panel.visible else "System"
+	_journal_map.visible = not _powers_panel.visible
+	if _powers_panel.visible:
+		_refresh_system()
+
+func _upgrade(key: String) -> void:
+	if Powers.upgrade(key):
+		Game.save()
+		_refresh_journal()
+
+func _switch_companion() -> void:
+	var p := Powers.stats()
+	p.companion = "Bangul" if p.companion == "Ppodong" else "Ppodong"
+	Game.save()
+	_refresh_system()
+
+func _refresh_system() -> void:
+	_clear(_powers_panel)
+	var p := Powers.stats()
+	_powers_panel.add_child(_label("Lloyd Frontera   •   %d RP free   /   %d reserved" % [Powers.available(),int(p.rp)-Powers.available()],20,ACCENT))
+	_powers_panel.add_child(_label("Javier %+d     Baron %+d     Baroness %+d" % [p.approval.Javier,p.approval.Baron,p.approval.Baroness],16,SUBTLE))
+	for key in Powers.TRACKS:
+		var track: Array = Powers.TRACKS[key]
+		var level := Powers.rank(key)
+		var status := "Locked" if level==0 else "Mastered" if level>=track[1] else "Upgrade • %d RP" % track[2]
+		var button := _menu_button("%s   %d/%d     %s" % [track[0],level,track[1],status],_upgrade.bind(key))
+		button.custom_minimum_size = Vector2(0,34)
+		button.add_theme_font_size_override("font_size",17)
+		button.disabled = level==0 or level>=track[1] or (int(p.rp) if key=="core" else Powers.available())<track[2]
+		_powers_panel.add_child(button)
+		_powers_panel.add_child(_label(track[3],14,SUBTLE))
+	if p.snake:
+		_powers_panel.add_child(_menu_button("Summon • %s   ⇄   Switch" % p.companion,_switch_companion))
+	if Powers.rank("core")==11:
+		_powers_panel.add_child(_label("1  Energizer (10 min)      2  Latent Power Surge (20 s)",16,ACCENT))
+	if p.saving:
+		_powers_panel.add_child(_label("Power Saving Mode active",16,SUBTLE))
+
 func _on_people_toggle() -> void:
+	if _city_plan and _city_plan.visible: _show_city()
+	_powers_panel.hide()
+	_system_button.text = "System"
 	var show := not _journal_people.visible
 	_journal_people.visible = show
 	_journal_map.visible = not show
-	_journal_people_button.text = "Map" if show else "People"
+	_journal_people_button.text = "Map" if show else "Estate"
 	if show:
 		_refresh_people()
 
 
 func _refresh_people() -> void:
 	for c in _journal_people_list.get_children():
+		_journal_people_list.remove_child(c)
 		c.queue_free()
-	if Sim.world == null or Sim.world.store("citizens").is_empty():
-		_journal_people_list.add_child(_label("Nobody has settled with you yet.", 16, SUBTLE))
-		return
-	var w := Sim.world
-	var citizens := w.store("citizens")
-	var ids := citizens.keys()
-	ids.sort()
-	for id in ids:
-		var r: Dictionary = citizens[id]
-		var status := str(r.get("status", ""))
-		if status in ["", "absent", "pending"]:
-			continue
-		var opinion := float(r.get("ethan", 0.0))
-		var state := ""
-		match status:
-			"dead":
-				state = "Buried" if bool(r.get("buried", false)) else "Dead"
-			"present":
-				if str(r.get("activity", "")) == "down":
-					state = "Knocked out"
-				elif bool(r.get("injured", false)):
-					state = "Injured"
-				elif w.clock.tick < int(r.get("grief_until", 0)):
-					state = "Grieving"
-				else:
-					state = str(r.get("activity", "idle")).capitalize()
-			_:
-				state = status.capitalize()
-		var head := _label("%s — %s" % [str(r.get("name", "")), str(r.get("role", ""))], 18, ACCENT)
-		_journal_people_list.add_child(head)
-		var info := "%s · Thinks of you: %s (%d)" % [state, SocialSystem.opinion_word(opinion), roundi(opinion)]
-		if float(r.get("susp", 0.0)) >= 15.0 and status == "present":
-			info += " · Suspicious"
-		var body := _label(info, 15, Color("#f7f1e3"))
-		_journal_people_list.add_child(body)
-		for m in SocialSystem.strongest(w, int(id), 3):
-			var why := _label("  • " + SocialSystem.describe(w, m), 14, SUBTLE)
-			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_journal_people_list.add_child(why)
+	var e: Dictionary = Sim.world.flags.estate
+	var list := _journal_people_list
+	list.add_child(_label("Frontera   /   Day %d" % (Sim.world.clock.day()+1),21,ACCENT))
+	list.add_child(_label("Treasury   %d silver      Debt   %d" % [e.cash,e.debt],17,ACCENT))
+	list.add_child(_label("Receipts %d   •   Materials %d   •   Wages %d" % [e.sales,e.expenses,e.wages],15,SUBTLE))
+	list.add_child(_label("Recovered %d   •   Repaid %d   •   Orders %d" % [e.get("recovered",0),e.paid,e.orders],15,SUBTLE))
+	list.add_child(_label("%s   •   %d soldiers   •   %d paid hands" % [e.shift,e.soldiers,e.workers],16,ACCENT))
+	list.add_child(_label("Floors installed %d   •   Coal loads sold %d" % [e.floors,e.coal],15,SUBTLE))
+	if e.active != "": list.add_child(_label(e.delivery+" on site",15,SUBTLE))
+	if e.workers:
+		list.add_child(_menu_button("Builders %d   /   Miners %d   •   Reassign 3" % [e.builders,e.workers-e.builders],_reassign))
+		list.add_child(_label("Miners lay floors until the mine reopens." if not e.done.has("return") else "Three builders per floor. Miners sell coal.",14,SUBTLE))
+	var amount := mini(100,mini(Game.Estate.spendable(e),int(e.debt)))
+	var button := _menu_button("Repay %d silver" % amount if amount else ("Debt paid" if e.debt==0 else "Silver reserved for construction"),_repay)
+	button.disabled = amount == 0
+	list.add_child(button)
+	for k in Game.Estate.COST:
+		if e.done.has(k): list.add_child(_label("✓  "+str(Data.quests[Data.quest_index(k)].title),15,ACCENT))
 
+func _reassign() -> void:
+	var e: Dictionary = Sim.world.flags.estate
+	e.builders = 3 if e.builders >= e.workers else e.builders+3
+	_refresh_people()
 
-func _refresh_village() -> void:
-	if _journal_people != null and _journal_people.visible:
-		_refresh_people()
-	var has := Sim.world != null and Sim.world.flags.has("settlement")
-	for c in [_journal_village_title, _journal_trust, _journal_village, _journal_village_sep]:
-		c.visible = has
-	if not has:
-		return
-	var w := Sim.world
-	var value := VillageSystem.trust(w)
-	var tier := VillageSystem.tier_def(VillageSystem.tier(w))
-	_journal_trust.value = value
-	var lines: Array[String] = []
-	lines.append("Trust %d — %s. %s" % [roundi(value), str(tier["name"]), str(tier["unlock"])])
-	var mood := CrimeSystem.state(w)
-	if mood != "calm":
-		lines.append("The village is %s. %s" % [mood, str(VillageMood.STATE_TEXT.get(mood, ""))])
-	var next := VillageSystem.next_tier(w)
-	if not next.is_empty():
-		lines.append("At %d (%s): %s" % [roundi(float(next["min"])), str(next["name"]), str(next["unlock"])])
-	var plans := VillageSystem.plans(w)
-	if not plans.is_empty():
-		lines.append("")
-		lines.append("Working on by themselves:")
-		for i in range(plans.size() - 1, maxi(-1, plans.size() - 4), -1):
-			lines.append("  • " + str((plans[i] as Dictionary).get("text", "")))
-	var needs := VillageSystem.need_lines(w, 4)
-	if not needs.is_empty():
-		lines.append("")
-		lines.append("What the village needs:")
-		for n in needs:
-			lines.append("  • " + n)
-	_journal_village.text = "\n".join(lines)
-
-
-func _bar_style(color: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(5)
-	return sb
-
+func _repay() -> void:
+	Game.Estate.repay(Sim.world.flags.estate)
+	_refresh_people()
 
 func _update_map() -> void:
+	if _city_plan: _city_plan.queue_redraw()
 	_ensure_map_texture()
 
 	var player_ok := false
@@ -853,8 +851,8 @@ func _ensure_map_texture() -> void:
 	if _map_texture != null:
 		return
 
-	var biome := FileAccess.get_file_as_bytes("res://data/world/biome.bin")
-	var heights := FileAccess.get_file_as_bytes("res://data/world/height.bin").to_float32_array()
+	var biome := FileAccess.get_file_as_bytes(Data.world_dir() + "biome.bin")
+	var heights := FileAccess.get_file_as_bytes(Data.world_dir() + "height.bin").to_float32_array()
 	var colors := PackedColorArray([
 		Color("#3d8fb8"),  # 0 water
 		Color("#d8c58f"),  # 1 sand
@@ -862,6 +860,8 @@ func _ensure_map_texture() -> void:
 		Color("#4f6e35"),  # 3 forest
 		Color("#8a8580"),  # 4 rock
 		Color("#eef2f5"),  # 5 snow
+		Color("#aa8255"),  # work yards
+		Color("#f0c77e"),  # roads
 	])
 
 	var img := Image.create(MAP_SAMPLES, MAP_SAMPLES, false, Image.FORMAT_RGBA8)
@@ -884,6 +884,11 @@ func _ensure_map_texture() -> void:
 			col = Color(col.r * shade, col.g * shade, col.b * shade, 1.0)
 			img.set_pixel(i, j, col)
 
+	if is_instance_valid(Game.world):
+		for b in Game.world.meta.get("buildings",[]):
+			var span := Vector2(b[3],b[4])*.5
+			if b.size()>5 and int(b[5])%2: span = Vector2(span.y,span.x)
+			img.fill_rect(Rect2i((Vector2(b[1],b[2])+Vector2.ONE*600-span)*.5,span),Color("#613f34"))
 	_map_texture = ImageTexture.create_from_image(img)
 	_map_texture_rect.texture = _map_texture
 
@@ -924,12 +929,14 @@ func _build_settings() -> void:
 
 	rows.add_child(HSeparator.new())
 	_section(rows, "Controls")
+	rows.add_child(_label("Shift  Sprint     Ctrl  Sneak     Alt  Footwork     H  Camera",16,SUBTLE))
+	rows.add_child(_label("E  Survey     Q  Summon     U  Field status     Y  Next line",16,SUBTLE))
 	_mouse_slider = _slider_row(rows, "mouse_sensitivity", "Mouse sensitivity",
 		0.001, 0.006, 0.0001, float(s.get("mouse_sensitivity", 0.0025)))
 	_slider_row(rows, "stick_sensitivity", "Stick sensitivity",
 		1.0, 5.0, 0.1, float(s.get("stick_sensitivity", 2.6)))
 	_toggle_row(rows, "Invert Y", bool(s.get("invert_y", false)), _on_invert_y)
-	_toggle_row(rows, "Always show button hints", str(s.get("hints_mode", "learning")) == "always", _on_hints_always)
+
 
 	rows.add_child(HSeparator.new())
 	_section(rows, "Display")
@@ -1095,14 +1102,6 @@ func _update_slider_label(key: String, value: float) -> void:
 			label.text = str(value)
 
 
-## Off (default): button hints teach, then fade once each action is learned.
-func _on_hints_always(on: bool) -> void:
-	if _syncing:
-		return
-	_settings()["hints_mode"] = "always" if on else "learning"
-	Game.save()
-
-
 func _on_invert_y(on: bool) -> void:
 	if _syncing:
 		return
@@ -1247,7 +1246,7 @@ func _build_credits() -> void:
 	_spacer(box, 6.0)
 
 	var lines := [
-		"God's Heir: an original story and game.",
+		"The Greatest Estate Developer • Fan adaptation",
 		"Nature models: Quaternius (CC0)",
 		"Characters: Quaternius (CC0)",
 		"Made with Godot Engine",
@@ -1323,6 +1322,12 @@ func _on_confirm_no() -> void:
 # --- navigation -------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+	var sub := get_tree().get_first_node_in_group("subtitles") as Subtitles
+	if sub and sub.in_cutscene():
+		if event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
+			sub.skip_scene()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("menu"):
 		_on_menu()
 		get_viewport().set_input_as_handled()

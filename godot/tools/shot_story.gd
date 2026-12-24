@@ -1,8 +1,6 @@
 extends Node
-# Screenshots of God's Heir story moments (windowed):
+# Frontera story screenshots.
 #   godot res://tools/shot_story.tscn --resolution 1280x720 -- <outdir>
-# flood: the Prologue's flood backdrop; wake: the sinkhole under the ribs;
-# riverbed; crossing; camp; dam (Stoneback before the fight); fight (pillars).
 var out := "/tmp"; var main; var G
 func f(n: int) -> void:
 	for i in n: await get_tree().process_frame
@@ -39,57 +37,17 @@ func _ready() -> void:
 		if main.dialogue.is_open(): break
 		await f(1)
 	await f(50)
-	await shot("flood")
-	for i in 12: await adv()
-	await f(30)
-	await shot("dark")
-	for i in 3: await adv()
-	await f(60)
-	await shot("wake")
+	await shot("road")
 	await skip()
-	await f(30)
-	await shot("wake_play")
-	main.story.debug_jump("c1_scavenger"); await f(10); await skip()
-	await view("riverbed", -4, -6, 200.0, -0.25, 7.0)
-	await shot("riverbed")
-	main.story.debug_jump("c1_refugees"); await f(10); await skip()
-	await view("crossing", 0, 14, 0.0, -0.3, 9.0)
-	await shot("crossing")
-	main.story.debug_jump("c2_camp"); await f(260); await skip()
-	G.state.time = 11.0
-	await view("spawn", 10, 18, 20.0, -0.3, 9.0)
-	await shot("camp")
-	# Smart scenes: Elsie waits with a "!" and calls Ethan over, then the
-	# camera frames the conversation once he walks up.
-	await skip()
-	main.story.debug_jump("c2_wood")
-	for i in 260: await f(1)
-	var elsie = main.story._find_npc("elsie")
-	if elsie != null:
-		var spot: Vector3 = elsie.global_position + Vector3(0, 0, 14)
-		main.player.teleport(Vector3(spot.x, main.world.height_at(spot.x, spot.z) + 1.0, spot.z))
-		main.rig.yaw = 0.0; main.rig.pitch = -0.2; main.rig.spring.spring_length = 6.5
-		for i in 200:
-			await f(1)
-			if elsie.bark_text() != "": break
-		await f(10)
-		await shot("cue")
-		var near: Vector3 = elsie.global_position + Vector3(0, 0, 3.5)
-		main.player.teleport(Vector3(near.x, main.world.height_at(near.x, near.z) + 1.0, near.z))
-		for i in 120:
-			await f(1)
-			if main.dialogue.is_open(): break
-		await f(90)
-		await shot("talk")
+	for quest in ["contract","summon","queen"]:
+		main.story.debug_jump(quest)
+		G.state.erase("powers")
+		Powers.restore({})
+		await f(20)
 		await skip()
-	main.story.debug_jump("c3_trace"); await f(40)
-	await shot("subtitles")
-	main.story.debug_jump("c3_stoneback"); await f(30)
-	await view("dam", 0, 18, 0.0, -0.18, 9.0)
-	await f(120)
-	await shot("dam")
-	await skip(); await f(20)
-	await view("dam", 0, 6, 0.0, -0.2, 8.0)
-	await f(200)
-	await shot("fight")
+		await view(main.story.current().at,-6,2,0,-.25)
+		await shot(quest)
+	main.menus.open_journal()
+	main.menus._toggle_system()
+	await shot("system")
 	get_tree().quit()

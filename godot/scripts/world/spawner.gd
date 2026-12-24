@@ -9,7 +9,7 @@ extends Node3D
 
 const SEED := 7331
 
-const BIOME_PATH := "res://data/world/biome.bin"
+const BIOME_PATH := "biome.bin"
 const BIOME_SIZE := 601
 const BIOME_HALF := 600.0
 const BIOME_STEP := 2.0
@@ -42,7 +42,7 @@ var _tick := 0.0
 
 
 func _ready() -> void:
-	_biome = FileAccess.get_file_as_bytes(BIOME_PATH)
+	_biome = FileAccess.get_file_as_bytes(Data.world_dir() + BIOME_PATH)
 	_spawn_centre = _place_centre("spawn")
 	_generate_resources()
 	_build_roamers()
@@ -117,7 +117,7 @@ func _valid_resource_spot(p: Vector3) -> bool:
 
 ## Finds live in the sim (ForageSystem, saved with the world): hand them over
 ## once, then only show the ones nobody has taken. A find a villager gathers
-## while Ethan watches vanishes; regrown ones reappear.
+## while Lloyd watches vanishes; regrown ones reappear.
 func _sync_resources(player_pos: Vector3) -> void:
 	if Sim.world == null:
 		return
@@ -133,7 +133,7 @@ func _sync_resources(player_pos: Vector3) -> void:
 			if node == null or not is_instance_valid(node):
 				_spawn_resource(i)
 		elif node != null and is_instance_valid(node):
-			if not node.get("_eaten"):
+			if not node.get("_collected"):
 				node.queue_free()
 			_resource_nodes[i] = null
 
@@ -155,7 +155,7 @@ func _seed_forage() -> void:
 
 
 func _spawn_resource(index: int) -> void:
-	var d := Devourable.make(_resource_kind[index])
+	var d := FieldPickup.make(_resource_kind[index])
 	d.respawn = 0.0              # no timers: regrowth is the sim's (ForageSystem)
 	d.forage_id = index + 1
 	add_child(d)
@@ -180,7 +180,7 @@ func _build_roamers() -> void:
 			live.append({"node": null, "respawn_at": 0.0})
 
 		_roamers.append({
-			"enemy": String(entry.get("enemy", "wolf")),
+			"enemy": String(entry.get("enemy", "wild_ant")),
 			"centre": centre,
 			"count": count,
 			"from": String(entry.get("from", "")),

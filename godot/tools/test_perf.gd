@@ -32,5 +32,5 @@ func _ready() -> void:
 		if c is CanvasLayer: c.process_mode = Node.PROCESS_MODE_DISABLED; print("P - canvas %s " % c.name, await avg(120))
 	get_tree().root.get_node("Audio").process_mode = Node.PROCESS_MODE_DISABLED
 	print("P - audio    ", await avg(120))
-	print("P enemies=%d npcs=%d devourables=%d" % [get_tree().get_nodes_in_group("enemies").size(), get_tree().get_nodes_in_group("npcs").size(), get_tree().get_nodes_in_group("devourables").size()])
+	print("P enemies=%d npcs=%d field_pickups=%d" % [get_tree().get_nodes_in_group("enemies").size(), get_tree().get_nodes_in_group("npcs").size(), get_tree().get_nodes_in_group("field_pickups").size()])
 	get_tree().quit()

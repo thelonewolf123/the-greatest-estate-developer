@@ -13,8 +13,8 @@ const RAIN_CHANCE := {"wet": 0.70, "dry": 0.08}
 const RAIN_SOAK := 6.0                ## moisture per rainy hour
 const DRY_LOSS := {"dry": 1.0, "wet": 0.4}   ## moisture lost per dry hour
 const WATER_SEARCH_RADIUS := 140.0
-const HEIGHT_PATH := "res://data/world/height.bin"
-const META_PATH := "res://data/world/meta.json"
+const HEIGHT_PATH := "height.bin"
+const META_PATH := "meta.json"
 
 static var _heights := PackedFloat32Array()
 static var _water_level := -1.2
@@ -135,8 +135,8 @@ static func _h(size: int, i: int, j: int) -> float:
 static func _load_heights() -> void:
 	if not _heights.is_empty():
 		return
-	_heights = FileAccess.get_file_as_bytes(HEIGHT_PATH).to_float32_array()
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+	_heights = FileAccess.get_file_as_bytes(Data.world_dir() + HEIGHT_PATH).to_float32_array()
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(Data.world_dir() + META_PATH))
 	if typeof(parsed) == TYPE_DICTIONARY:
 		_water_level = float((parsed as Dictionary).get("water", -1.2))
 

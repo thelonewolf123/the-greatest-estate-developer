@@ -40,7 +40,7 @@ GODOT="${GODOT:-godot}"
 LOG_ROOT="${TMPDIR:-/tmp}/marrowborn-tests"
 mkdir -p "$LOG_ROOT" || exit 1
 
-REAL_DATA="$HOME/Library/Application Support/Godot/app_userdata/Slime Chronicles"
+REAL_DATA="$HOME/Library/Application Support/Godot/app_userdata/The Greatest Estate Developer"
 
 # Problems that make a test fail. Note: deliberately does NOT match a bare
 # "ERROR:", so diagnostics like "ObjectDB instances were leaked" or
@@ -138,6 +138,8 @@ fi
 
 # ------------------------------------------------- step 2: godot tests -----
 
+node ../scripts/bake-world.mjs --valley || exit 1
+
 run_godot_test() {
   # $1 = test scene name (without .tscn); remaining args are extra scene args.
   local name="$1" t0 t1 rc log
@@ -145,7 +147,11 @@ run_godot_test() {
   log="$LOG_ROOT/$name.log"
   t0=$(now)
   # Watchdog: a script that fails to parse never calls quit(), so cap each run.
-  "$GODOT" --headless "res://tools/$name.tscn" "$@" >"$log" 2>&1 &
+  local fixture=0
+  case "$name" in
+    test_alive|test_hall_build|test_forage|test_save_progress|test_trees|test_npc_life|test_village_survives|test_village|test_tool_reclaim|test_time) fixture=1 ;;
+  esac
+  GODOT_VALLEY_FIXTURE=$fixture "$GODOT" --headless "res://tools/$name.tscn" "$@" >"$log" 2>&1 &
   local pid=$!
   ( sleep "${TEST_TIMEOUT:-600}"; kill "$pid" 2>/dev/null && echo "WATCHDOG: killed after ${TEST_TIMEOUT:-600}s" >>"$log" ) &
   local watcher=$!
@@ -190,7 +196,13 @@ run_godot_test test_agriculture
 run_godot_test test_knowledge_irrigation
 run_godot_test test_nav
 run_godot_test test_save
-run_godot_test test_aquabolt
+run_godot_test test_powers
+run_godot_test test_motion
+run_godot_test test_city
+run_godot_test test_live
+run_godot_test test_strike
+run_godot_test test_cast
+run_godot_test test_panels
 run_godot_test test_pad
 run_godot_test test_time
 run_godot_test test_forage
@@ -210,7 +222,7 @@ if [ "$QUICK" -eq 1 ]; then
   printf 'SKIP test_story (--quick)\n'
 else
   run_godot_test test_combat
-  run_godot_test test_story -- spare
+  run_godot_test test_story
 fi
 
 # Windowed smoke test (real renderer): new game, sim realtime, save + continue, perf.

@@ -1,9 +1,6 @@
 extends Node
-# Controller-only play (2026-12-09 player report): every menu must work with a
-# gamepad alone (A accept, B back, D-pad move), the knowledge panel must be
-# reachable without the N key, and items at Ethan's feet must show which
-# button picks them up / drops them.
-var G; var main; var hud; var fails := 0
+# Controller-only menus and on-site construction prompts.
+var G; var main; var fails := 0
 func f(n: int) -> void:
 	for i in n: await get_tree().process_frame
 func check(ok: bool, what: String) -> void:
@@ -17,23 +14,6 @@ func pad(btn: int) -> void:
 func focused() -> String:
 	var c := get_viewport().gui_get_focus_owner()
 	return (c as Button).text if c is Button else str(c)
-## The pick-up prompt follows the sim (items appear on its next step), so
-## wait up to ~1 s for it instead of a fixed handful of frames.
-func hint_shows(text: String) -> void:
-	for i in 60:
-		if hints().contains(text):
-			return
-		await f(1)
-
-
-func hints() -> String:
-	var out := []
-	for row in hud._actions_box.get_children():
-		var bits := []
-		for n in row.find_children("*", "Label", true, false): bits.append(n.text)
-		out.append(" ".join(bits))
-	return " | ".join(out) if hud._actions.visible else ""
-
 func _wipe(path: String) -> void:
 	var d := DirAccess.open(path)
 	if d == null: return
@@ -70,21 +50,9 @@ func _ready() -> void:
 	while main.dialogue.is_open():
 		await pad(JOY_BUTTON_A); await f(4)
 
-	# --- B: pause, knowledge, settings on the pad ----------------------------
-	var K = get_tree().get_first_node_in_group("knowledge_panel")
-	check(K != null, "B knowledge panel exists")
 	await pad(JOY_BUTTON_START)
-	check(main.menus._vis(main.menus._pause) and get_tree().paused and focused() == "Resume", "B Start opens pause with focus on Resume")
-	await pad(JOY_BUTTON_DPAD_DOWN); await pad(JOY_BUTTON_DPAD_DOWN)
-	check(focused() == "Knowledge", "B pause lists Knowledge (%s)" % focused())
-	await pad(JOY_BUTTON_A); await f(6)
-	check(K.is_open(), "B pad A opens the knowledge panel")
-	var kf: Control = get_viewport().gui_get_focus_owner()
-	check(kf == null or K._root.is_ancestor_of(kf), "B knowledge panel keeps focus inside it")
-	await pad(JOY_BUTTON_B); await f(4)
-	check(not K.is_open() and not get_tree().paused, "B pad B closes knowledge and resumes")
-	await pad(JOY_BUTTON_START)
-	for i in 3: await pad(JOY_BUTTON_DPAD_DOWN)
+	check(main.menus._vis(main.menus._pause) and get_tree().paused and focused() == "Resume", "B Start opens pause")
+	for i in 2: await pad(JOY_BUTTON_DPAD_DOWN)
 	check(focused() == "Settings", "B D-pad reaches Settings (%s)" % focused())
 	await pad(JOY_BUTTON_A); await f(4)
 	check(main.menus._vis(main.menus._settings_panel), "B pad A opens Settings")
@@ -99,36 +67,12 @@ func _ready() -> void:
 	await pad(JOY_BUTTON_B); await f(4)
 	check(not main.menus.is_open() and not get_tree().paused, "B pad B resumes play")
 
-	# --- C: pickup / drop button hints ----------------------------------------
-	hud = main.hud
-	main.player.input_locked = false
-	var p: Vector3 = main.player.global_position
-	await f(10)
-	check(hints() == "", "C no hint with nothing nearby (%s)" % hints())
-	var fwd: Vector3 = -main.player.global_transform.basis.z; fwd.y = 0; fwd = fwd.normalized()
-	# The same path as absorbing deadwood: firewood drops beside him.
-	G.add_resources({"firewood": 4}, main.player.global_position)
-	await hint_shows("Pick up Firewood")
-	check(hints().contains("D-Pad Down") and hints().contains("Pick up Firewood ×4"), "C firewood at his feet: %s" % hints())
-	var until: float = hud._resources_until
-	await pad(JOY_BUTTON_DPAD_DOWN); await f(10)
-	check(not Items.stacks_in(Sim.world, Items.player_carry(Sim.world)).is_empty(), "C D-pad Down picks it up")
-	check(hints().contains("D-Pad Left") and hints().contains("Drop Firewood"), "C carrying shows the drop button: %s" % hints())
-	check(hud._resources_until > until, "C picking up pops the stores panel briefly")
-	await pad(JOY_BUTTON_DPAD_LEFT); await f(10)
-	check(Items.stacks_in(Sim.world, Items.player_carry(Sim.world)).is_empty(), "C D-pad Left drops it")
-	await hint_shows("Pick up Firewood")
-	check(hints().contains("Pick up Firewood"), "C dropped firewood offers pick-up again: %s" % hints())
-	main.player.teleport(p + Vector3(30, 1, 30)); await f(15)
-	check(hints() == "", "C hint goes away when he walks off (%s)" % hints())
-
-	# --- D: the stores panel hides itself --------------------------------------
-	hud._resources_until = 0.0
-	Sim.world.flags["settlement"] = Sim.world.flags.get("settlement", {})
-	await f(5)
-	check(not hud._resources_panel.visible, "D stores panel hidden during normal play")
-	hud.peek_resources(); await f(5)
-	check(hud._resources_panel.visible, "D stores panel shows after a change")
-
+	main.story.debug_jump("contract")
+	main.player.teleport(main.story.work_point()+Vector3.UP*.25)
+	await f(20)
+	check(main.hud._quest_objective.text.contains("D-Pad Right"),"Controller shows the contract control")
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	await f(20)
+	check(main.story.current().id == "ondol","D-pad signs the contract in the tavern")
 	print("RESULT fails=%d" % fails)
 	get_tree().quit(1 if fails > 0 else 0)

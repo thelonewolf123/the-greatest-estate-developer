@@ -1,9 +1,9 @@
 class_name VillageMood
 extends Node
-## Presentation for the village's feelings about Ethan (docs/NPC_AI.md §5.5):
+## Presentation for the village's feelings about Lloyd (docs/NPC_AI.md §5.5):
 ## tells the player what the sim's CrimeSystem / DangerSystem decided (toasts),
-## puts up grave markers, lets Ethan confess to Mira, and keeps the sim told
-## where Ethan is (for Nina tagging along and funerals). Never writes the world
+## puts up grave markers, lets Lloyd confess to Estate Steward, and keeps the sim told
+## where Lloyd is (for Nina tagging along and funerals). Never writes the world
 ## except through commands.
 
 const STATE_TEXT := {
@@ -35,7 +35,7 @@ func _physics_process(delta: float) -> void:
 	var p := Game.player
 	if _pos_clock <= 0.0 and p != null and is_instance_valid(p):
 		_pos_clock = POS_EVERY
-		Sim.execute(SimCommand.new("ethan_pos", {"pos": Items.arr(p.global_position)}, -1))
+		Sim.execute(SimCommand.new("lloyd_pos", {"pos": Items.arr(p.global_position)}, -1))
 	_grave_clock -= delta
 	if _grave_clock <= 0.0:
 		_grave_clock = 1.0
@@ -97,12 +97,12 @@ func _unconfessed() -> bool:
 
 
 func _on_npc_talked(npc_id: String) -> void:
-	if npc_id != "mira" or Sim.world == null or not CrimeSystem.state_at_least(Sim.world, "uneasy"):
+	if npc_id != "steward" or Sim.world == null or not CrimeSystem.state_at_least(Sim.world, "uneasy"):
 		return
-	_mira_talk.call_deferred()   # after the story has had its say
+	_steward_talk.call_deferred()   # after the story has had its say
 
 
-func _mira_talk() -> void:
+func _steward_talk() -> void:
 	var main := get_tree().current_scene
 	var dialogue: Variant = main.get("dialogue") if main != null else null
 	if dialogue != null and is_instance_valid(dialogue) and bool(dialogue.call("is_open")):
@@ -112,18 +112,18 @@ func _mira_talk() -> void:
 		return
 	var npc: Node = null
 	for n in get_tree().get_nodes_in_group("npcs"):
-		if str(n.get("npc_id")) == "mira":
+		if str(n.get("npc_id")) == "steward":
 			npc = n
 	var lines: Array = []
 	var state := CrimeSystem.state(Sim.world)
 	if state == "exiled":
-		lines.append({"s": "Mira", "t": "You've no place here any more. If you want us to listen, fill our stores with food. Then we'll talk."})
+		lines.append({"s": "Estate Steward", "t": "You've no place here any more. If you want us to listen, fill our stores with food. Then we'll talk."})
 	elif _unconfessed():
-		lines.append({"s": "Mira", "t": "People are frightened of you. Is there something you want to tell me?", "choices": [
+		lines.append({"s": "Estate Steward", "t": "People are frightened of you. Is there something you want to tell me?", "choices": [
 			{"id": "mood_confess", "text": "It was me. I did it."},
 			{"id": "mood_deny", "text": "I don't know what you mean."}]})
 	else:
-		lines.append({"s": "Mira", "t": "Give them time. Work hard, help where you can. They'll come round."})
+		lines.append({"s": "Estate Steward", "t": "Give them time. Work hard, help where you can. They'll come round."})
 	_talking = true
 	story.call("play_lines", lines, npc)
 
@@ -137,9 +137,9 @@ func _on_choice_made(id: String) -> void:
 		(flags as Dictionary).erase("choice_" + id)
 	if id == "mood_confess":
 		Sim.execute(SimCommand.new("village_confess", {}, -1))
-		Game.story.call("play_lines", [{"s": "Mira", "t": "…Thank you for telling me. It doesn't undo it. But it's a start."}], null)
+		Game.story.call("play_lines", [{"s": "Estate Steward", "t": "…Thank you for telling me. It doesn't undo it. But it's a start."}], null)
 	else:
-		Game.story.call("play_lines", [{"s": "Mira", "t": "Hm. I hope that's the truth."}], null)
+		Game.story.call("play_lines", [{"s": "Estate Steward", "t": "Hm. I hope that's the truth."}], null)
 
 
 # --- graves -----------------------------------------------------------------------

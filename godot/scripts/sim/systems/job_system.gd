@@ -138,7 +138,7 @@ static func jobs_of(world: SimWorld, kind: String) -> Array[int]:
 
 ## The best open job for the citizen, or 0 when none can be claimed.
 ## Like best_job, but only jobs within radius of pos (a gathering party works
-## where Ethan is).
+## where Lloyd is).
 static func best_job_near(world: SimWorld, citizen_id: int, pos: Vector3, radius: float) -> int:
 	var best := 0
 	var best_dist := radius

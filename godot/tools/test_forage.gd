@@ -18,7 +18,7 @@ func clear_talk() -> void:
 func stand(p: Vector3) -> void:
 	main.player.teleport(Vector3(p.x, G.height_at(p.x, p.z) + 0.6, p.z))
 func view_of(node_id: int) -> Node:
-	for d in get_tree().get_nodes_in_group("devourables"):
+	for d in get_tree().get_nodes_in_group("field_pickups"):
 		if int(d.get("forage_id")) == node_id and not d.is_queued_for_deletion(): return d
 	return null
 func nearest_of(kind: String, at: Vector3) -> int:
@@ -86,7 +86,7 @@ func _ready() -> void:
 	stand(spos + Vector3(1.0, 0, 0))
 	await secs(1.6)
 	var view := view_of(stone)
-	check(view != null, "B the stone shows up when Ethan is near")
+	check(view != null, "B the stone shows up when Lloyd is near")
 	var stone_items := Items.stockpile_total(Sim.world, "stone")
 	view._on_interacted(main.player)
 	await secs(0.8)
@@ -120,7 +120,7 @@ func _ready() -> void:
 	var again := Sim.execute(SimCommand.new("forage_take", {"id": stone}, -1))
 	check(again != "", "D a taken find can't be taken twice (%s)" % again)
 
-	# --- F: what Ethan drops stays where he left it ---------------------------
+	# --- F: what Lloyd drops stays where he left it ---------------------------
 	var far := centre + Vector3(90, 0, 60)
 	stand(far)
 	await f(5)

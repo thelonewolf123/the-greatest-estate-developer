@@ -44,9 +44,18 @@ func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = fals
 		_instance.scale = Vector3.ONE * s
 		_instance.position = Vector3(_instance.position.x, -box.position.y * s, _instance.position.z)
 
-	_tint(_instance, tint)
+	var cast_name := str({"lloyd": "Lloyd", "javier": "Javier"}.get(path.get_file().get_basename(), ""))
+	if not cast_name.is_empty():
+		for mi in _mesh_instances(_instance):
+			if mi.get_blend_shape_count() > 0:
+				var expression := preload("res://scripts/core/cast_expression.gd").new()
+				expression.name = "Expression"
+				mi.add_child(expression)
+				expression.bind(mi, cast_name)
+	else:
+		_tint(_instance, tint)
 	if toon:
-		_toon(_instance, _instance.scale.x)
+		_toon(_instance, _instance.scale.x, not cast_name.is_empty())
 	_find_player(_instance)
 
 
@@ -168,7 +177,7 @@ func _tint(root: Node3D, tint: Dictionary) -> void:
 			mi.set_surface_override_material(i, dup)
 
 
-func _toon(root: Node3D, model_scale: float) -> void:
+func _toon(root: Node3D, model_scale: float, detailed: bool) -> void:
 	for mi in _mesh_instances(root):
 		if mi.mesh == null:
 			continue
@@ -183,7 +192,13 @@ func _toon(root: Node3D, model_scale: float) -> void:
 			dup.rim_enabled = true
 			dup.rim = 0.35
 			dup.rim_tint = 0.6
-			if not NO_OUTLINE.has(mat.resource_name):
+			# Preserve fine lash lines and tailoring. A full-size inverted hull
+			# obscures the eyes and individual hair strands on the two leads.
+			if detailed:
+				dup.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+				dup.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+				dup.rim = 0.16
+			elif not NO_OUTLINE.has(mat.resource_name):
 				var ink := StandardMaterial3D.new()
 				ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				ink.cull_mode = BaseMaterial3D.CULL_FRONT

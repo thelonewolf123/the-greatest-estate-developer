@@ -1,4 +1,9 @@
-# Slime Chronicles: Godot edition
+# The Greatest Estate Developer · Godot
+
+[Current map, campaign and run instructions](../docs/frontera.md)
+
+## Archived Slime Chronicles notes
+
 
 An original slime-reincarnation action RPG. Haru Takeda wakes in a mossy hollow as a slime. He devours to learn, takes the shapes of the guardians he defeats, and builds Hollowhaven, a home for people and monsters alike. Five chapters, 32 quests, a choice that changes the story, and voice acting for every line.
 

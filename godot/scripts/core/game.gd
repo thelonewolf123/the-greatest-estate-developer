@@ -4,6 +4,7 @@ extends Node
 
 var save_path := "user://save.json"
 const SAVE_VERSION := 1
+const Estate = preload("res://scripts/sim/estate.gd")
 const SLOT := "main"
 
 var state := {}
@@ -51,17 +52,15 @@ func reset() -> void:
 		"version": SAVE_VERSION,
 		"hp": 100.0, "hp_max": 100.0,
 		"mana": 60.0, "mana_max": 60.0,
-		"skills": {},                    # skill id -> unlocked (the story grants them)
-		"devoured": {},                  # kind -> count
-		"eaten_ids": [],                 # unique pickups already devoured
+		"powers": Powers.initial(),
+		"skills": {"shovel": true},                    # skill id -> unlocked (the story grants them)
+		"collected": {},                  # kind -> count
+		"collected_ids": [],                 # unique pickups already collected
 		"flags": {},                     # story flags
 		"position": null,                # [x, y, z] on save
 		"quest_index": 0,                # index into Data.quests (flattened chapters)
 		"quest_progress": 0,
-		"forms": ["slime"],              # unlocked forms
-		"organs": [],                    # organ ids grown from absorbed remains
-		"form": "slime",
-		"resources": {"wood": 0, "stone": 0, "food": 0, "essence": 0},
+		"resources": {"wood": 0, "stone": 0, "food": 0},
 		"built": [],                     # building ids
 		"time": 9.0,                     # hour of day 0..24
 		"settings": {},
@@ -165,19 +164,20 @@ func load_save() -> bool:
 		return false
 	reset()
 	state.merge(legacy, true)
+	Powers.restore(legacy)
 	# JSON turns ints into floats; restore the ones the rest of the code assumes.
 	for key in ["version", "quest_index", "quest_progress", "world_seed"]:
 		if state.has(key):
 			state[key] = int(state[key])
 	for k in state.resources:
 		state.resources[k] = int(state.resources[k])
-	for k in state.devoured:
-		state.devoured[k] = int(state.devoured[k])
+	for k in state.collected:
+		state.collected[k] = int(state.collected[k])
 	var sim_data: Dictionary = sections.get("sim", {})
 	SimSetup.install()
 	if not sim_data.is_empty():
 		Sim.load_world(sim_data)
-		SimSetup.prepare_world()
+		# Estate saves do not create a carry inventory or restart village jobs.
 	else:
 		Sim.world = null
 	return true
@@ -185,17 +185,23 @@ func load_save() -> bool:
 
 ## Called once a game is started or loaded.
 func begin_sim() -> void:
-	SimSetup.install()
+	Sim.clear_systems()
+	Sim.register_system(WeatherSystem.new())
+	Sim.register_system(Estate.new())
 	if Sim.world == null:
 		Sim.new_world(int(state.get("world_seed", 1)))
 		Sim.world.clock.set_hour(float(state.get("time", 9.0)))
-	SimSetup.prepare_world()
+	Estate.prepare(Sim.world,int(state.quest_index))
 	Sim.running = true
 
 
 func damage(amount: float) -> void:
 	if state.hp <= 0.0:
 		return
+	if Powers.rank("core") > 0:
+		var guard := minf(float(state.mana),amount * .15 * Powers.multiplier())
+		state.mana -= guard
+		amount -= guard
 	state.hp = maxf(0.0, state.hp - amount)
 	Events.player_damaged.emit(amount)
 	if state.hp <= 0.0:
@@ -207,6 +213,8 @@ func heal(amount: float) -> void:
 
 
 func spend_mana(amount: float) -> bool:
+	if Powers.active("energy"):
+		return true
 	if state.mana < amount:
 		return false
 	state.mana -= amount
@@ -221,10 +229,10 @@ func set_flag(name: String, value := true) -> void:
 	state.flags[name] = value
 
 
-func record_devour(kind: String, id := "") -> void:
-	state.devoured[kind] = int(state.devoured.get(kind, 0)) + 1
-	if id != "" and not state.eaten_ids.has(id):
-		state.eaten_ids.append(id)
+func record_collect(kind: String, id := "") -> void:
+	state.collected[kind] = int(state.collected.get(kind, 0)) + 1
+	if id != "" and not state.collected_ids.has(id):
+		state.collected_ids.append(id)
 
 
 func height_at(x: float, z: float) -> float:
@@ -291,6 +299,8 @@ func _on_sim_event(event: Dictionary) -> void:
 	var kind := str(event.get("type", ""))
 	if kind in ["site_stage", "building_built", "building_repaired", "site_staked", "tree_felled", "tree_planted"]:
 		_progress_save = PROGRESS_SAVE_DELAY
+	if kind == "village_request" and str(event.get("state","")) == "done":
+		Powers.earn(12,"Estate request fulfilled")
 	if kind != "building_built":
 		return
 	var design := Defs.design_id(str(event.get("design", "")))
@@ -353,32 +363,6 @@ func grant_items(items: Dictionary) -> void:
 			var at := kingdom_centre() if stockpile != 0 else (player.global_position if player else Vector3.ZERO)
 			_cmd("spawn_item", {"def": def_id, "count": count, "pos": Items.arr(at)})
 	Events.resources_changed.emit()
-
-
-func has_organ(id: String) -> bool:
-	return Array(state.get("organs", [])).has(id)
-
-
-## Grow an organ: remember it, then unlock whatever skill or form it carries.
-## Returns false when Ethan already has it.
-func grant_organ(id: String) -> bool:
-	if id == "" or has_organ(id):
-		return false
-	if not state.has("organs"):
-		state["organs"] = []
-	(state.organs as Array).append(id)
-	var info: Dictionary = Data.organ(id)
-	Events.organ_gained.emit(id)
-	Events.toast.emit("New organ: " + str(info.get("name", id)))
-	var skill_id := str(info.get("skill", ""))
-	if skill_id != "":
-		unlock_skill(skill_id)
-		Events.toast.emit("New skill: " + str(Data.skill(skill_id).get("name", skill_id)))
-	var form_id := str(info.get("form", ""))
-	if form_id != "":
-		unlock_form(form_id)
-		Events.toast.emit("New form: " + str(Data.form(form_id).get("name", form_id)))
-	return true
 
 
 func can_afford(cost: Dictionary) -> bool:
@@ -492,12 +476,12 @@ func ensure_settlement(force := false) -> void:
 func found_settlement(pos: Vector3) -> void:
 	if Sim.world != null and not Sim.world.flags.has("settlement"):
 		_cmd("found_settlement", {"pos": Items.arr(pos)})
-		# The new village learns which buildings the story keeps for Ethan.
+		# The new village learns which buildings the story keeps for Lloyd.
 		if story != null and is_instance_valid(story) and story.has_method("_village_policy"):
 			story.call("_village_policy", story.call("current"))
 
 
-## Raise (or lower) the village's trust in Ethan. kind groups gains that share
+## Raise (or lower) the village's trust in Lloyd. kind groups gains that share
 ## a daily cap ("hauling"); see VillageSystem.
 func earn_trust(delta: float, reason: String, kind := "default") -> void:
 	if Sim.world != null and Sim.world.flags.has("settlement"):
@@ -514,7 +498,23 @@ func unlock_skill(id: String) -> void:
 		Events.skill_unlocked.emit(id)
 
 
-func unlock_form(id: String) -> void:
-	if not state.forms.has(id):
-		state.forms.append(id)
-		Events.form_unlocked.emit(id)
+# Preserve numerical entity IDs, jobs and inventories in existing estate saves.
+func _migrate_workforce() -> void:
+	var ids := {"mira": "steward", "garth": "excavator", "ben": "porter", "elsie": "farmer", "nina": "apprentice", "clara": "mason", "tom": "sawyer", "ivy": "clerk", "wen": "physician", "rowan": "guard", "hana": "cook", "fennick": "porter"}
+	if Sim.world.flags.has("ethan"):
+		Sim.world.flags.lloyd = Sim.world.flags.ethan
+		Sim.world.flags.erase("ethan")
+	for person in Sim.world.store("citizens").values():
+		for old_key in ["ethan","with_ethan"]:
+			if person.has(old_key):
+				person[old_key.replace("ethan","lloyd")] = person[old_key]
+				person.erase(old_key)
+		var key := str(person.get("key", ""))
+		if ids.has(key):
+			person.key = ids[key]
+			var definition: Dictionary = Defs.citizens[person.key]
+			for field in ["name", "role", "people", "line"]:
+				person[field] = definition[field]
+	var request := VillageSystem.request(Sim.world)
+	if ids.has(request.get("asker", "")):
+		request.asker = ids[request.asker]

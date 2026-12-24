@@ -11,6 +11,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import bpy  # noqa: E402
 import lowpoly as lp  # noqa: E402
@@ -69,8 +70,15 @@ for s, x in (("L", 1), ("R", -1)):
         ("shin_" + s, (0.09 * x, 0, 0.52), (0.09 * x, 0.008, 0.12), "thigh_" + s),
         ("foot_" + s, (0.09 * x, 0.008, 0.12), (0.09 * x, -0.17, 0.035), "shin_" + s),
     ]
+role = os.path.splitext(os.path.basename(OUT))[0]
+if role in ("lloyd", "javier"):
+    from estate_kit import equip, finish
+    equip(lp, role)
+
 arm = lp.rig(B, "CitizenHuman")
-lp.bind(arm, "CitizenHumanBody")
+body = lp.bind(arm, "CitizenHumanBody")
+if role in ("lloyd", "javier"):
+    finish(body, role == "javier")
 
 # --- animation --------------------------------------------------------------
 # Up-pointing bones (spine/chest/head): +X leans forward. Down-pointing limbs:
@@ -202,6 +210,19 @@ lp.anim(arm, "Death", 36, {
 
 
 # --- triangle count of the evaluated meshes ------------------------------------
+if role == "lloyd":
+    # Wind up, drive the right shoulder through contact at frame seven, recover.
+    lp.anim(arm, "ShovelStrike", 16, {
+        0: pose(upper_arm_R=(-24,0,-12),forearm_R=(-32,0,0)),
+        4: pose(chest=(-9,28,6),head=(6,-20,0),upper_arm_R=(-119,0,-30),
+                forearm_R=(-42,0,0),upper_arm_L=(-33,0,21)),
+        7: pose(chest=(20,-24,-6),head=(-15,18,0),upper_arm_R=(-66,0,-5),
+                forearm_R=(-12,0,0),upper_arm_L=(32,0,17),thigh_L=(-14,0,0),shin_L=(18,0,0)),
+        10: pose(chest=(24,-34,-5),head=(-14,24,0),upper_arm_R=(-33,0,12),
+                 forearm_R=(-10,0,0),upper_arm_L=(30,0,14)),
+        16: pose(),
+    }, loop=False)
+
 def triangle_count():
     depsgraph = bpy.context.evaluated_depsgraph_get()
     total = 0
@@ -218,7 +239,12 @@ def triangle_count():
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 lp.save_blend(BLEND_PATH)
-lp.export_glb(OUT)
+if role in ("lloyd", "javier"):
+    bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_animation_mode="NLA_TRACKS",
+                              export_apply=False, export_skins=True, export_morph=True,
+                              export_morph_normal=False)
+else:
+    lp.export_glb(OUT)
 print("EXPORTED", OUT, "tris=%d" % triangle_count())
 if PREVIEW:
     if os.environ.get("POSE"):
@@ -229,3 +255,13 @@ if PREVIEW:
         for name, frame in (("Idle", 0), ("Walk", 7), ("Work", 14), ("Sleep", 0)):
             lp.preview(PREVIEW.replace(".png", "_%s.png" % name), name, frame)
     print("PREVIEW", PREVIEW)
+
+if role == "lloyd":
+    import estate_kit
+    before = set(bpy.context.scene.objects)
+    estate_kit.shovel()
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in set(bpy.context.scene.objects) - before:
+        obj.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(os.path.dirname(OUT),"shovel.glb"),
+                              use_selection=True, export_format="GLB", export_animations=False)

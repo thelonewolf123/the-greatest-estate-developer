@@ -41,7 +41,7 @@ func _ready() -> void:
 	check(w.flags.has("settlement"), "A the camp is founded")
 	check(w.flags.has("village"), "A the village has a record")
 	var reserved: Array = w.flags.village.get("reserved", [])
-	check(reserved.has("storage_shed"), "A the story keeps the storehouse for Ethan to stake (%s)" % str(reserved))
+	check(reserved.has("storage_shed"), "A the story keeps the storehouse for Lloyd to stake (%s)" % str(reserved))
 	check(VillageSystem.tier(w) == "wary", "A the village starts wary (trust %.1f)" % VillageSystem.trust(w))
 
 	# --- B ---
@@ -101,7 +101,7 @@ func _ready() -> void:
 		if str(site.get("design")) in ["lean_to", "longhouse"] and str(site.get("state")) != "complete": shelter_site = true
 		if str(site.get("design")) == "storage_shed": reserved_site = true
 	check(shelter_site, "G short of beds, they stake a shelter")
-	check(not reserved_site or not reserved.has("storage_shed"), "G they did not stake the storehouse while it was Ethan's to build")
+	check(not reserved_site or not reserved.has("storage_shed"), "G they did not stake the storehouse while it was Lloyd's to build")
 	check(w.store("fields").size() > 0, "G with nothing planted, they lay out a field")
 	var fell_jobs := 0
 	for k in w.store("jobs"):
@@ -111,7 +111,7 @@ func _ready() -> void:
 	check(main.menus._journal_village.text.contains("Working on by themselves"), "G the journal lists their own plans")
 	main.menus.close_journal(); await f(3)
 
-	# --- H: the village brings its problems to Ethan ---
+	# --- H: the village brings its problems to Lloyd ---
 	# Roof everyone and fill the larder, so firewood is the one burning need.
 	var cpos := CitizenSystem.settlement_pos(w)
 	Sim.execute(SimCommand.new("place_complete", {"design": "longhouse", "pos": Items.arr(cpos + Vector3(-30, 0, -30))}, 0))
@@ -123,12 +123,12 @@ func _ready() -> void:
 	Sim.step(VillageSystem.HOUR)
 	var req: Dictionary = VillageSystem.request(w)
 	print("  needs now: ", VillageSystem.need_lines(w))
-	check(str(req.get("need")) == "firewood" and str(req.get("asker")) == "ben" and str(req.get("state")) == "asking", "H Ben asks about firewood (%s)" % str(req))
+	check(str(req.get("need")) == "firewood" and str(req.get("asker")) == "porter" and str(req.get("state")) == "asking", "H Ben asks about firewood (%s)" % str(req))
 	await f(40)
 	var ben: Node3D = null
 	for each in get_tree().get_nodes_in_group("npcs"):
-		if each.npc_id == "ben": ben = each
-	check(ben != null and ben.has_story_cue(), "H Ben has the \"!\" and calls Ethan over")
+		if each.npc_id == "porter": ben = each
+	check(ben != null and ben.has_story_cue(), "H Ben has the \"!\" and calls Lloyd over")
 	check(main.hud._village_line.visible and main.hud._village_line.text.contains("Ben"), "H the HUD says Ben wants a word: %s" % main.hud._village_line.text)
 	var asked_lines := []
 	get_tree().root.get_node("Events").dialogue_requested.connect(func(lines, _src): asked_lines.append(lines))
@@ -141,7 +141,7 @@ func _ready() -> void:
 	print("  dialogue requests: ", asked_lines.size(), " first: ", asked_lines[0][0] if asked_lines.size() > 0 else "-", " story playing=", main.story._playing)
 	check(opened and asked_lines.any(func(l): return str(l[0].get("speaker")) == "Ben"), "H talking to Ben plays his ask")
 	await skip_dialogue(); await f(10)
-	check(str(VillageSystem.request(w).get("state")) == "active", "H Ethan has taken the request on")
+	check(str(VillageSystem.request(w).get("state")) == "active", "H Lloyd has taken the request on")
 	check(not ben.has_story_cue(), "H Ben's \"!\" is gone")
 	await f(40)
 	check(main.hud._village_line.text.contains("firewood"), "H the HUD tracks it: %s" % main.hud._village_line.text)
@@ -156,7 +156,7 @@ func _ready() -> void:
 	if VillageSystem.trust(w) < 26.0: G.earn_trust(26.0 - VillageSystem.trust(w), "test")
 	Sim.step(1); await f(3)
 	check(VillageSystem.party_room(w) == 1, "I Accepted: the village spares one gatherer")
-	var bid := CitizenSystem.by_key(w, "ben")
+	var bid := CitizenSystem.by_key(w, "porter")
 	main.player.teleport(ben.global_position + Vector3(1.5, 0.5, 1.5)); await f(5)
 	ben._on_interacted(main.player)
 	var chose := false
@@ -173,17 +173,17 @@ func _ready() -> void:
 		if main.hud._village_line.text.contains("Gathering with you: Ben"): break
 		await f(1)
 	check(main.hud._village_line.text.contains("Gathering with you: Ben"), "I the HUD lists the party: %s" % main.hud._village_line.text)
-	var clara_id := CitizenSystem.by_key(w, "clara")
+	var clara_id := CitizenSystem.by_key(w, "mason")
 	check(Sim.validate(SimCommand.new("village_party", {"action": "join", "citizen": clara_id}, 0)) != "", "I no room for a second gatherer at Accepted")
-	# Ethan heads out of camp; Ben keeps up.
+	# Lloyd heads out of camp; Ben keeps up.
 	var out := cpos + Vector3(70, 0, 10)
 	out.y = G.height_at(out.x, out.z)
 	main.player.teleport(out + Vector3.UP); await f(30)
 	for i in 90:   # ~70 m at a walk
 		Sim.step(10); await f(1)
 	var bpos := Items.vec(w.store("citizens")[bid].get("pos", []))
-	check(Vector2(bpos.x - out.x, bpos.z - out.z).length() < 6.0, "I Ben follows Ethan out (%.1f m away)" % Vector2(bpos.x - out.x, bpos.z - out.z).length())
-	# Ethan soaks up deadwood out here; Ben carries the firewood home.
+	check(Vector2(bpos.x - out.x, bpos.z - out.z).length() < 6.0, "I Ben follows Lloyd out (%.1f m away)" % Vector2(bpos.x - out.x, bpos.z - out.z).length())
+	# Lloyd soaks up deadwood out here; Ben carries the firewood home.
 	var before_fw := int(Items.stockpile_totals(w).get("firewood", 0))
 	G.add_resources({"firewood": 4}, out)
 	var hauled := false
@@ -191,13 +191,13 @@ func _ready() -> void:
 		Sim.step(10)
 		if i % 10 == 0: await f(1)
 		if int(Items.stockpile_totals(w).get("firewood", 0)) > before_fw: hauled = true; break
-	check(hauled, "I Ben carries Ethan's firewood back to the stores")
+	check(hauled, "I Ben carries Lloyd's firewood back to the stores")
 	Sim.world.clock.set_hour(19.2)
 	Sim.step(VillageSystem.HOUR); await f(5)
 	check(not VillageSystem.in_party(w, bid), "I Ben heads home at dusk")
 
 	# --- J: big ideas need trust ---
-	var garth := CitizenSystem.by_key(w, "garth")
+	var garth := CitizenSystem.by_key(w, "excavator")
 	KnowledgeSystem.concept(w, "concept_irrigation")["state"] = "remembered"
 	var pitch := SimCommand.new("pitch_concept", {"concept": "concept_irrigation", "citizen": garth, "approach": "puzzle"}, -1)
 	var why_not: String = Sim.validate(pitch)

@@ -60,7 +60,7 @@ func _validate_pickup(world: SimWorld, cmd: SimCommand) -> String:
 	var record: Dictionary = items[item_id]
 	if str(record.get("loc", "")) != "ground":
 		return "item is not on the ground"
-	# A villager's claim on loose ground items yields to Ethan (_apply_pickup
+	# A villager's claim on loose ground items yields to Lloyd (_apply_pickup
 	# calls their job off), so the pick-up hint never lies.
 	var from := Items.vec(cmd.args.get("from", []))
 	var at := Items.vec(record.get("pos", []))
@@ -117,7 +117,7 @@ func _apply_drop(world: SimWorld, cmd: SimCommand) -> void:
 	if world.store("items").has(item_id):
 		Items.move_to_ground(world, item_id, pos)
 	if stored > 0:
-		# Ethan giving to the village eases suspicion (CrimeSystem atonement).
+		# Lloyd giving to the village eases suspicion (CrimeSystem atonement).
 		var food := stored if str((Defs.items.get(def_id, {}) as Dictionary).get("category", "")) == "food" else 0
 		CrimeSystem.atone(world, 1.0, food)
 

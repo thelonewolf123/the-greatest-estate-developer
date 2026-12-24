@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// GOD'S HEIR — story, cast and content data. Adapted from STORY.md (repo root):
-// the Prologue and Act I up to the first great battle, Stoneback at the dam.
+// The Greatest Estate Developer — Season 1. Cue IDs are from the supplied SRT.
+// See docs/frontera.md for the quest timeline and world layout.
 // Build: node godot/story-src/build.mjs  ->  godot/data/story/story.json
 //
 // Line:   { s: speaker, t: text, choices?: [{ text, id }], if?: flag, unless?: flag,
@@ -16,438 +16,263 @@
 //         enemies stay dormant through the intro),
 //         reward { skills: [], form, resources: {}, items: {}, flag, hp_max, mana_max },
 //         skip_if (flag: quest is skipped when set), card (chapter title card on start)
-// Types:  talk (target npc) · reach (at + radius) · devour (target kind, count)
+// Types:  talk (target npc) · reach (at + radius) · collect (target kind, count)
 //         kill (target enemy kind, count) · build (target design) · choice
-// Organs: absorbing a creature's remains grows the organs listed on the
-//         collectible (ORGANS below); an organ can grant a skill or a form.
 // ---------------------------------------------------------------------------
 
-const C = 'res://assets/models/characters/'
 const CIT = 'res://assets/models/citizens/'
 
-export const TITLE = "God's Heir"
+export const TITLE = "The Greatest Estate Developer"
 
 export const SPEAKERS = {
-  Narrator: '#d8d8e0', Ethan: '#9fe3d0', 'Ethan (thought)': '#7fb8aa', 'Unknown Voice': '#c9a8ff',
-  'Rescue Worker': '#ffb38a', Refugee: '#d9c7a8', 'Another Refugee': '#c7b48f',
-  Mira: '#ffc98a', Ben: '#ffe08a', Elsie: '#c8e6a0', 'Old Tom': '#e3d2ff', Clara: '#9fd8ff', Nina: '#ffb0c8',
-  Stoneback: '#c9ccd2',
+  System: '#9cecff', Baron: '#ebc38b', Newman: '#f89687', Arash: '#c4db8c', Chief: '#eabc8b', Ppodong: '#ffcf96', Narrator: '#d8d8e0', Lloyd: '#9fe3d0', 'Lloyd (thought)': '#7fb8aa',
+  Javier: '#b5d6ff',
 }
 
-// --- skills -------------------------------------------------------------------
-// action: which button. kind 'lash' is a short-range whip (no projectile).
 export const SKILLS = {
-  tendril_lash: { name: 'Jelly Lash', action: 'attack', kind: 'lash', mana: 0, cooldown: 0.42, damage: 16, range: 4.4, arc: 75, element: 'physical', desc: 'Lash out a whip of jelly at whatever is in front of you.' },
-  scurry: { name: 'Scurry', action: 'dash', mana: 8, cooldown: 0.9, damage: 0, element: 'physical', desc: 'A scavenger’s sprint. Dart out of the way.' },
-  thorn_burst: { name: 'Thorn Burst', action: 'skill', mana: 16, cooldown: 4, damage: 38, element: 'thorn', radius: 5, desc: 'Thorns burst from your hide in a ring.' },
-  stone_surge: { name: 'Stone Surge', action: 'burst', mana: 35, cooldown: 10, damage: 85, element: 'earth', radius: 8, desc: 'Stone rises from the ground at your call.' },
-  // Legacy: not granted by the story (kept for the combat regression tests).
-  water_bolt: { name: 'Lifeblood Spit', action: 'attack', mana: 6, cooldown: 0.35, damage: 18, element: 'water', desc: 'A pressurised orb of lifeblood.' },
+  shovel: {name:'Shovel Strike', action:'attack', cooldown:.42, damage:16, range:3.5, arc:76},
+  survey: {name:'Survey', action:'skill', cooldown:4, mana:6},
+  summon: {name:'Summon', action:'burst', cooldown:8},
+  footwork: {name:'Footwork', action:'dash', cooldown:.9, mana:8},
 }
 
-// --- organs (grown by absorbing remains) ----------------------------------------
-export const ORGANS = {
-  voice: { name: 'Clicking Throat', desc: 'A scavenger’s voice box, rebuilt. You can speak.' },
-  scurry_legs: { name: 'Scurrier Legs', skill: 'scurry', desc: 'Quick, wiry legs folded under your body. Dash with them.' },
-  thorn_hide: { name: 'Thorn Hide', skill: 'thorn_burst', desc: 'Your skin remembers the hounds’ thorns and can throw them.' },
-  stone_marrow: { name: 'Stone Marrow', skill: 'stone_surge', form: 'stoneback', desc: 'Stoneback’s strength. Command the ground; wear its shape.' },
-}
-
-// --- forms ----------------------------------------------------------------------
-// 'slime' is the id of Ethan's own body (kept for save compatibility).
-export const FORMS = {
-  slime: { name: 'Little One', model: null, speed: 7.5, jump: 10.5, hp_mult: 1, damage_taken: 1, attack: null, desc: 'Your own body. The only shape that can talk, absorb and build.' },
-  stoneback: { name: 'Stoneback', model: C + 'stoneback.glb', height: 2.8, speed: 4.8, jump: 0, damage_taken: 0.45,
-    attack: { name: 'Stone Maul', kind: 'melee', range: 4.5, arc: 70, damage: 45, cooldown: 0.9 }, skill: { name: 'Quake', kind: 'nova', radius: 9, damage: 90, cooldown: 8 },
-    desc: 'A walking mountain. Slow, heavy, nearly unbreakable. Cannot jump.' },
-}
-export const FORM_RULES = { switch_time: 0.6, cooldown: 3, essence_max: 100, essence_drain: 4, essence_regen: 8, overheat: 20 }
-
-// --- enemies -------------------------------------------------------------------
-// archetype: pack (flanks, howls for help) · charger (telegraphed rush) · brute (slow, slam AoE)
-//            caster (keeps distance, fires bolts) · thief (goes for the camp stores, flees
-//            with what it grabs) · boss (phases at 66% / 33%)
-// script: optional subclass of Enemy (Stoneback's armour and ground control).
-const SCAV_TINT = { Main: '=#5e5040', Main_Light: '=#a8957a' }
 export const ENEMIES = {
-  scavenger: { name: 'Scavenger', model: C + 'thornwolf.glb', height: 0.8, tint: SCAV_TINT, archetype: 'pack', hp: 34, damage: 6, speed: 6.4, drops: 'scavenger_remains' },
-  raider: { name: 'Scavenger', model: C + 'thornwolf.glb', height: 0.8, tint: SCAV_TINT, archetype: 'thief', hp: 30, damage: 5, speed: 7.0, drops: 'scavenger_remains' },
-  thornhound: { name: 'Thornhound', model: C + 'thornwolf.glb', height: 1.4, tint: { Main: '=#46552f', Main_Light: '=#a3915e' }, archetype: 'pack', hp: 58, damage: 9, speed: 6.9, resist: 'thorn', drops: 'thornhound_remains' },
-  // boss
-  stoneback: { name: 'Stoneback, the Dam-King', model: C + 'stoneback.glb', height: 4.6,
-    archetype: 'boss', base: 'brute', hp: 1000, damage: 24, speed: 3.4, resist: 'earth', drops: '', boss: true, script: 'res://scripts/enemy/stoneback.gd' },
+  newman: {name:'Sir Newman',model:CIT+'citizen_human.glb',height:1.9,archetype:'duelist',hp:48,damage:14,speed:4.4,drops:'',tint:{Tunic:'=#7d2731',Hair:'=#373038',Trousers:'=#232333'}},
+  wild_ant: {name:'Wild Ant', model:'', height:1.15, archetype:'pack', hp:54, damage:9, speed:4.8, drops:''},
 }
 
-// --- absorbables ------------------------------------------------------------------
-// organs: grown the first time one is absorbed. resources: physical items
-// (legacy keys wood/stone/food/essence, or item ids such as firewood) dropped
-// where it was absorbed, for the camp to haul.
 export const COLLECTIBLES = {
-  scavenger_remains: { name: 'Scavenger Remains', look: 'core', color: '#d9a27a', heal: 8, mana: 6, organs: ['voice', 'scurry_legs'] },
-  thornhound_remains: { name: 'Thornhound Remains', look: 'core', color: '#a7c46a', heal: 12, mana: 8, organs: ['thorn_hide'] },
-  stoneback_core: { name: "Stoneback's Heart-Stone", look: 'ore', color: '#c9ccd2', mana: 60, organs: ['stone_marrow'] },
-  lifeblood_seep: { name: 'Lifeblood Seep', look: 'moss', color: '#ff7a8a', mana: 14 },
-  wet_silt: { name: 'Damp Silt', look: 'moss', color: '#7fb6c9', mana: 10 },
-  deadwood: { name: 'Deadwood', look: 'log', color: '#8a6a4a', resources: { firewood: 4 } },
-  stone_chunk: { name: 'Loose Stone', look: 'ore', color: '#a9a49c', resources: { stone: 3 } },
-  wild_berries: { name: 'Wild Berries', look: 'herb', color: '#d6406a', heal: 8, resources: { berries: 8 } },
+  clay: { name: 'Clay sample', look: 'ore', color: '#b06146' },
+  coal: { name: 'Coal seam', look: 'ore', color: '#423d48' },
 }
-export const KILL_RESOURCES = { thornhound: { food: 2 } }
-// Respawning resource pickups scattered through the world (count per biome).
-// Wild finds live in the sim (ForageSystem): regrow_days 0 = never comes back.
-export const RESOURCE_NODES = { deadwood: { biome: ['forest', 'grass', 'soil'], count: 90, regrow_days: 3 }, stone_chunk: { biome: ['grass', 'rock', 'soil'], count: 70, regrow_days: 0 }, wild_berries: { biome: ['grass', 'forest'], count: 60, regrow_days: 4 } }
+export const KILL_RESOURCES = {  }
+export const RESOURCE_NODES = {}
 // Roaming creatures (respawn when far away). `from`: they appear once that quest starts.
-export const ROAMERS = [
-  { enemy: 'scavenger', at: 'riverbed', offset: [6, 40], count: 2, from: 'c1_refugees' },
-  { enemy: 'scavenger', at: 'waterTrace', offset: [0, 26], count: 3, from: 'c2_camp' },
-  { enemy: 'thornhound', at: 'crossing', offset: [-10, 50], count: 2, from: 'c2_camp' },
-  { enemy: 'thornhound', at: 'meadow', offset: [0, 0], count: 2, from: 'c2_camp' },
-  { enemy: 'scavenger', at: 'dam', offset: [0, 40], count: 2, from: 'c3_trace' },
-]
+export const ROAMERS = []
 
 // --- the settlement ------------------------------------------------------------------
-// Where a new game begins (the bottom of the sinkhole) and at what hour.
-export const START = { place: 'sinkhole', offset: [-3, 0], hour: 7.2 }
-export const RESOURCES = { wood: 'Timber', stone: 'Stone', food: 'Food', essence: 'Lifeblood' }
-// No hand-built villages in Act I: the valley is empty until the refugees come.
+// Where a new game begins (the road into the estate) and at what hour.
+export const START = { place: 'road', offset: [-3, 0], hour: 7.2 }
+export const RESOURCES = {}
 export const VILLAGES = {}
-// founded_after: the refugees (and the colony sim) settle once this quest is done.
-export const KINGDOM = { name: 'The Camp', place: 'spawn', founded_after: 'c1_thorns' }
-// Build-quest targets (the designs themselves live in defs-src/designs.mjs).
-export const BUILDINGS = {
-  hearth: { name: 'Hearth', desc: 'The first fire in the valley in years.' },
-  longhouse: { name: 'Great Hall', desc: 'Uneven walls, a leaky roof. Theirs.' },
-  storage_shed: { name: 'Storehouse', desc: 'Somewhere the scavengers cannot reach the food.' },
-}
+export const KINGDOM = { name:'Frontera Estate',place:'manor' }
+export const BUILDINGS = {}
 
 // --- set pieces (built in code by scripts/world/setpieces.gd) ----------------------
-// bones: the First God's remains breaking the surface. [place, dx, dz, yaw°, scale]
-// dam: Stoneback's dam across the gorge, with its reservoir behind it.
-export const SETPIECES = {
-  ribs: [['sinkhole', 0, 0, 20, 1.0], ['dam', -34, 6, 70, 1.6], ['crossing', 26, -18, 140, 1.3]],
-  vertebrae: [['riverbed', 16, -20, 95, 1.2], ['crossing', -24, 8, 80, 1.4], ['dam', 28, 8, 110, 1.5]],
-  dam: { place: 'dam', dz: -20, width: 26, height: 8.5, thickness: 5, water: 15.6, reservoir: [[40, -262], [70, -192]] },
-}
+export const SETPIECES = {}
 
 // --- cast ------------------------------------------------------------------------
 // appears: [{ from: questId, at: place, offset: [dx,dz], line?, routine? }]
 // routine: [[hour, place, dx, dz, activity], ...] activity: wander|work|stand|sit|sleep|patrol
-const camp = (dx, dz, work = [dx, dz]) => [[6, 'spawn', dx, dz, 'wander'], [8, 'spawn', work[0], work[1], 'work'], [19, 'spawn', 2, 4, 'sit'], [23, 'spawn', dx, dz, 'sleep']]
 export const NPCS = {
-  mira: { name: 'Mira', model: CIT + 'citizen_human.glb', height: 1.72, color: '#ffc98a', greet: 'Talk',
-    tint: { Hair: '=#2a1a12', Tunic: '=#5a6b8a', Trousers: '=#3a3a44' },
-    line: { s: 'Mira', t: 'Walls, stores, guards. In that order, if you want my opinion. You always get it.' },
-    appears: [
-      { from: 'c1_refugees', at: 'crossing', offset: [-4, 6] },
-      { from: 'c2_camp', at: 'spawn', offset: [4, 6], routine: camp(4, 6, [-8, 10]) },
-    ] },
-  ben: { name: 'Ben', model: CIT + 'citizen_human.glb', height: 1.9, color: '#ffe08a', greet: 'Talk',
-    tint: { Hair: '=#8a5a2a', Tunic: '=#7a4a2a', Trousers: '=#4a3a2a' },
-    line: { s: 'Ben', t: 'I carried the big log. Make sure the story says I carried the big log.' },
-    appears: [
-      { from: 'c1_refugees', at: 'crossing', offset: [3, 7] },
-      { from: 'c2_camp', at: 'spawn', offset: [-6, 4], routine: camp(-6, 4, [10, -8]) },
-    ] },
-  elsie: { name: 'Elsie', model: CIT + 'citizen_human.glb', height: 1.66, color: '#c8e6a0', greet: 'Talk',
-    tint: { Hair: '=#c9a060', Tunic: '=#6b8a4a', Trousers: '=#4a5a36' },
-    line: { s: 'Elsie', t: 'Seeds want three things. Sun, soil and water. We have two.' },
-    appears: [
-      { from: 'c1_refugees', at: 'crossing', offset: [7, 3] },
-      { from: 'c2_camp', at: 'terraces', offset: [0, 0], routine: [[6, 'terraces', 0, 0, 'work'], [18, 'spawn', -3, 6, 'sit'], [22, 'spawn', -10, 8, 'sleep']] },
-    ] },
-  tom: { name: 'Old Tom', model: CIT + 'citizen_human.glb', height: 1.7, color: '#e3d2ff', greet: 'Talk',
-    tint: { Hair: '=#d8d4cc', Tunic: '=#5a4a3a', Trousers: '=#3a3028' },
-    line: { s: 'Old Tom', t: 'Cut with the grain, lad. Everything goes easier with the grain. Even people.' },
-    appears: [
-      { from: 'c1_refugees', at: 'crossing', offset: [-8, 2] },
-      { from: 'c2_camp', at: 'spawn', offset: [-12, -6], routine: camp(-12, -6, [14, 10]) },
-    ] },
-  clara: { name: 'Clara', model: CIT + 'citizen_human.glb', height: 1.68, color: '#9fd8ff', greet: 'Talk',
-    tint: { Hair: '=#1a1a1a', Tunic: '=#3a6a7a', Trousers: '=#2a3a44' },
-    line: { s: 'Clara', t: 'A wall is just a promise made of stone. Make it level and it keeps the promise.' },
-    appears: [
-      { from: 'c1_refugees', at: 'crossing', offset: [0, 10] },
-      { from: 'c2_camp', at: 'spawn', offset: [10, 2], routine: camp(10, 2, [-14, 12]) },
-    ] },
-  nina: { name: 'Nina', model: CIT + 'citizen_human.glb', height: 1.3, color: '#ffb0c8', greet: 'Talk',
-    tint: { Hair: '=#6a3a1a', Tunic: '=#a05a6a', Trousers: '=#5a3a44' },
-    line: { s: 'Nina', t: 'You saved me from the thorn dogs. I am going to keep watch for you now. Forever.' },
-    appears: [
-      { from: 'c1_refugees', at: 'crossing', offset: [2, -3] },
-      { from: 'c2_camp', at: 'spawn', offset: [6, 10], routine: [[7, 'spawn', 6, 10, 'wander'], [12, 'spawn', 14, -14, 'wander'], [20, 'spawn', 3, 5, 'sit'], [22, 'spawn', 8, 12, 'sleep']] },
-    ] },
+  javier: { name: 'Javier', model: CIT + 'javier.glb', height: 1.92, color: '#b5d6ff', greet: 'Talk',
+    line: { s: 'Javier', t: 'Young Master Lloyd, what exactly are you planning this time?' },
+    appears: [] },
 }
 
-// --- chapters ------------------------------------------------------------------------
-const N = (t, bg) => (bg ? { s: 'Narrator', t, bg } : { s: 'Narrator', t })
-const E = (t) => ({ s: 'Ethan', t })
-const T = (t, bg) => (bg ? { s: 'Ethan (thought)', t, bg } : { s: 'Ethan (thought)', t })
-const V = (t, bg) => (bg ? { s: 'Unknown Voice', t, bg } : { s: 'Unknown Voice', t })
-const M = (t) => ({ s: 'Mira', t })
-const B = (t) => ({ s: 'Ben', t })
-const O = (t) => ({ s: 'Old Tom', t })
-const S = (t) => ({ s: 'Stoneback', t })
-const F = (s, t) => ({ s, t, bg: 'flood' })
-// Pickup rings for gathering quests.
-const ring = (cx, cz, n, r, a0 = 0.4) => Array.from({ length: n }, (_, i) => [Math.round(cx + Math.cos((i / n) * 6.283 + a0) * r), Math.round(cz + Math.sin((i / n) * 6.283 + a0) * r)])
-
+// Cue numbers refer to the supplied English auto-caption SRT, not episode numbers.
+// Javier's placements are generated from the same route as the journal.
+// Each run of shots shares a skip boundary. Captions stay in the banter
+// queue so Continue, voice lookup and the walking dialogue keep their order.
+const shot = (id,pose,line,impact='') => ({...line,cut:{id,pose,impact}})
+const say = s => t => ({s,t})
+const L = say('Lloyd'), J = say('Javier'), T = say('Lloyd (thought)')
+const N = say('Narrator'), alert = say('System'), baron = say('Baron')
+const arash = say('Arash'), chief = say('Chief')
+function stop(cue,id,title,at,objective,outro,extra={}) {
+  NPCS.javier.appears.push({from:id,at,offset:[2,1]})
+  return {cue,id,title,at,objective,type:['contract','ondol','avenue','crew','shield'].includes(id)?'project':'reach',radius:['pub','manor'].includes(at)?3.5:7,intro:[],outro,outro_scene:id==='protein'?'wait':'ambient',outro_with:'none',...extra}
+}
+function chapter(i,title,quests) {
+  // Keep the road open across chapter boundaries.
+  return {id:'season_'+i,title,subtitle:i?'Chapter '+i:'Prologue',quests}
+}
 export const CHAPTERS = [
-  {
-    id: 'p', title: 'The Last Drop', subtitle: 'Prologue',
-    quests: [
-      { id: 'p_flood', title: 'The Flood', type: 'reach', at: 'sinkhole', radius: 999, card: true,
-        objective: 'Remember',
-        intro: [
-          N('Three days of rain, and a town between two rivers was drowning.', 'flood'),
-          N('Ethan built flood barriers for a living. He understood how water moved. The water did not care.', 'flood'),
-          F('Rescue Worker', 'Ethan! The eastern barrier is giving way! We need to get out!'),
-          F('Ethan', "There's still a family in that house. Give me five minutes!"),
-          F('Rescue Worker', "There's no five minutes! Look at the water!"),
-          N('The family made it out. Ethan did not.', 'flood'),
-          T('There had to be a better way to stop it.', 'flood'),
-          N('Darkness. Then a heartbeat. Slow, distant, almost forgotten.', 'black'),
-          N('He woke as something no bigger than a fist. Above him, pale arches curved into the dark. Not stone. Bones.'),
-          T('What... happened to me?'),
-          V('Wake... little one.'),
-        ],
-        outro: [] },
-      { id: 'p_crawl', title: 'Something Wakes Up', type: 'reach', at: 'sinkholeMouth', radius: 4,
-        objective: 'Move your new body (lean the way you want to go)',
-        intro: [
-          N('His new body obeyed him, more or less. In the earth beneath him, something liquid pulsed as he moved.'),
-        ],
-        outro: [
-          N('Far above, the world was dying. Beneath its bones, something had begun to grow.'),
-        ] },
-    ],
-  },
-  {
-    id: 'c1', title: 'The Little One', subtitle: 'Chapter 1',
-    quests: [
-      { id: 'c1_emerge', title: 'The Sinkhole', type: 'reach', at: 'riverbed', radius: 16, card: true,
-        objective: 'Climb out of the sinkhole and follow the dry riverbed',
-        intro: [
-          T('A sinkhole. Under a riverbed... a dry one.'),
-        ],
-        outro: [
-          N('The river was a long scar through a dead valley. Small creatures moved nearby, full of the liquid he had felt underground.'),
-          T('Lifeblood. I can smell it in them.'),
-        ] },
-      { id: 'c1_scavenger', title: 'Too Many Teeth', type: 'kill', target: 'scavenger', count: 1, at: 'riverbed',
-        objective: 'Defend yourself (attack: Jelly Lash)',
-        spawns: [{ enemy: 'scavenger', at: 'riverbed', offset: [4, 10], count: 1 }],
-        intro: [
-          N('A scavenger: a rat with too many teeth and a clicking throat.'),
-          T('I can stretch. I can lash out. Okay. Okay!'),
-        ],
-        outro: [] },
-      { id: 'c1_absorb', title: 'A New Organ', type: 'devour', target: 'scavenger_remains', count: 1,
-        objective: 'Absorb the scavenger’s remains (hold interact)',
-        pickups: [{ kind: 'scavenger_remains', spots: [[73, 72]] }], pickups_if_missing: true,
-        intro: [N('After the creature fell, something inside him pulled at its remains.')],
-        outro: [
-          N('Its body dissolved into light, and something new took shape inside him. A voice.'),
-          E('...Hello?'),
-          E('Oh. I can talk.'),
-          T('Its legs are in me too, quick ones. Dash to scurry.'),
-        ] },
-      // Three, not four: four hounds at once killed Ethan 2-3 times in every
-      // playtest run of this, the game's first real fight (2026-12-12).
-      { id: 'c1_refugees', title: 'The Refugees', type: 'kill', target: 'thornhound', count: 3, at: 'crossing',
-        objective: 'Someone is shouting downriver. Protect the refugees',
-        spawns: [{ enemy: 'thornhound', at: 'crossing', offset: [0, -16], count: 3, spread: 9 }],
-        intro: [
-          N('Refugees with a broken wagon, and behind them a pack of hounds grown over with thorns.'),
-          N('A child fell. Ethan moved between her and the beasts.'),
-          { s: 'Refugee', t: 'What is that thing?!' },
-        ],
-        outro: [
-          M('Stay back!'),
-          E("You're welcome."),
-          B('Did... did that thing just speak?'),
-          E("Yes. And I'd appreciate it if someone told me where I am."),
-          M('What are you?'),
-          E("That's a very good question."),
-          M('Are you dangerous?'),
-          E('I just saved your lives.'),
-          B("That doesn't answer her question."),
-          N('They had fled a border war, and their food was nearly gone. Mira let them rest here for the night.'),
-          M("We can't keep calling you 'that thing'."),
-          B('Little One?'),
-          M("That's ridiculous."),
-          E("I've been called worse."),
-        ] },
-      { id: 'c1_thorns', title: 'What the Thorns Remember', type: 'devour', target: 'thornhound_remains', count: 1,
-        objective: 'Absorb a thornhound’s remains',
-        pickups: [{ kind: 'thornhound_remains', spots: [[60, 116]] }], pickups_if_missing: true,
-        intro: [
-          T('The hounds left something behind. The pull again. It is like hunger, but it is not hunger.'),
-          { s: 'Nina', t: 'Is it going to eat them? Mira, is it going to eat them?' },
-          M('Nina. Come here.'),
-        ],
-        outro: [
-          T('Every creature I absorb, I keep something. Skill, and the thorns come out.'),
-          T('I should be more worried about that than I am.'),
-        ] },
-    ],
-  },
-  {
-    id: 'c2', title: 'A Place to Call Home', subtitle: 'Chapter 2',
-    quests: [
-      { id: 'c2_camp', title: 'The First Fire', type: 'reach', at: 'spawn', radius: 14, card: true,
-        objective: 'Follow the refugees to their camp near the sinkhole',
-        intro: [N('The refugees made camp by the sinkhole, with little food and no shelter.')],
-        outro: [
-          T('They need a permanent place to live. But first, they need a fire.'),
-        ] },
-      { id: 'c2_wood', title: 'Dry Branches', type: 'devour', target: 'deadwood', count: 3,
-        objective: 'Gather deadwood around the camp (absorb it; the refugees haul it to the stores)',
-        pickups: [{ kind: 'deadwood', spots: ring(0, 0, 5, 30) }],
-        intro: [
-          { s: 'Elsie', t: "There's deadwood all over this valley. Nothing here has had a leaf in years." },
-          E("I'll bring it in. I can carry more than it looks like."),
-        ],
-        outro: [] },
-      { id: 'c2_stone', title: 'A Ring of Stones', type: 'devour', target: 'stone_chunk', count: 3,
-        objective: 'Gather loose stones for the hearth ring',
-        pickups: [{ kind: 'stone_chunk', spots: ring(0, 0, 5, 34, 1.1) }],
-        intro: [B('Stones for the ring. Big ones, Little One. I carry the logs, you carry the rocks.')],
-        outro: [] },
-      { id: 'c2_hearth', title: 'The Hearth', type: 'build', target: 'hearth',
-        objective: 'Stake a hearth by the camp stores (stake key); the refugees build it',
-        intro: [
-          M('Pick the spot. Close to the stores, away from the tents.'),
-        ],
-        outro: [
-          N('The first fire in the valley in years.'),
-          B("Well, that's something."),
-          M('Something isn\'t enough. We need walls before the rain comes.'),
-          E("Then we'll build walls."),
-          M('With what?'),
-          E('Wood. Stone. A little planning.'),
-          B('And a lot of work.'),
-          E("That's usually how building things works."),
-        ],
-        reward: { items: { log: 6, plank: 40, stone: 10 } } },
-      { id: 'c2_hall', title: 'The Great Hall', type: 'build', target: 'longhouse',
-        objective: 'Stake the Great Hall; Old Tom, Clara and Ben will raise it',
-        intro: [
-          N('Old Tom could cut timber, Clara knew how to build, and Ben could carry the biggest logs.'),
-          { s: 'Clara', t: 'Nine paces by six. Footings first, then the frame. If you stake it, we will build it.' },
-        ],
-        outro: [
-          N('Uneven walls, a leaky roof, a floor of packed earth. But it was theirs.'),
-          O("I've built better."),
-          B("Then why didn't you build one?"),
-          O('Because my back hurts.'),
-        ] },
-      { id: 'c2_raid', title: 'The Night Raid', type: 'kill', target: 'raider', count: 6, at: 'spawn', hour: 22.5,
-        objective: 'Scavengers are raiding the camp stores. Drive them off',
-        spawns: [{ enemy: 'raider', at: 'spawn', offset: [-20, 26], count: 6, spread: 10 }],
-        intro: [
-          N('Scavengers had been stealing from the stores for days. Tonight they came in numbers.'),
-          { s: 'Nina', t: "Wake up! They're taking the food!" },
-          B('Get the children inside!'),
-        ],
-        outro: [
-          M('We cannot depend on you to protect everything.'),
-          E('I know.'),
-          M('Then we need walls. Guards. Somewhere to store our food.'),
-          E('Agreed.'),
-          M('You really think this place can become a proper settlement?'),
-          E('I think it already has.'),
-        ] },
-      { id: 'c2_store', title: 'Somewhere to Store Our Food', type: 'build', target: 'storage_shed',
-        objective: 'Stake a storehouse so the food is off the ground',
-        intro: [M("A storehouse first. Walls take a season. Scavengers don't wait a season.")],
-        outro: [
-          N('A raised floor and a door that latched. The scavengers came back twice and left with nothing.'),
-          M('Guards next. Then walls. Then... we will see.'),
-        ],
-        reward: { flag: 'chapter2_done' } },
-    ],
-  },
-  {
-    id: 'c3', title: 'The River That Disappeared', subtitle: 'Chapter 3',
-    quests: [
-      { id: 'c3_fields', title: 'The Dying Fields', type: 'talk', target: 'elsie', card: true,
-        objective: 'Elsie is worried about the terraces. Talk to her',
-        intro: [N('Weeks passed. The settlement grew, but the fields were dying.')],
-        outro: [
-          { s: 'Elsie', t: "The terraces are bone dry. We're losing everything." },
-          E('How long since the river dried up?'),
-          O('About a hundred years. Maybe more.'),
-          E("Rivers don't simply disappear."),
-          B('Tell that to the river.'),
-        ] },
-      { id: 'c3_trace', title: 'Traces of Water', type: 'devour', target: 'wet_silt', count: 3,
-        objective: 'Follow the old riverbed upstream and taste the silt for water',
-        pickups: [{ kind: 'wet_silt', spots: [[57, -52], [48, -96], [52, -134]] }],
-        intro: [
-          T('Water does not vanish. It goes somewhere, or something stops it.'),
-          T('The bed is sand on top. Underneath... the lifeblood in me can feel damp.'),
-        ],
-        outro: [
-          N('Water, under the stones, held back by something upstream: a dam between the cliffs. And something lived there.'),
-        ] },
-      { id: 'c3_dam', title: 'The Dam', type: 'reach', at: 'dam', radius: 34,
-        objective: 'Go upstream to the dam',
-        intro: [], outro: [] },
-      { id: 'c3_stoneback', title: 'The Dam-King', type: 'kill', target: 'stoneback', count: 1, at: 'dam', wake_after_intro: true,
-        objective: 'Break through Stoneback’s armour (strike the glowing roots on its back)',
-        spawns: [{ enemy: 'stoneback', at: 'dam', offset: [0, -8], count: 1 }],
-        intro: [
-          N('A walking mountain stood guard before the dam, roots grown thick between its stone plates.'),
-          S('Another little thing comes to challenge me.'),
-          E('You understand me?'),
-          S('I understand the language of things that live.'),
-          E('Then perhaps we can talk.'),
-          S('Talk? You have come to take what is mine.'),
-          E('The river belongs to everyone downstream.'),
-          S('The river is dangerous. I stopped it.'),
-          E('You dried an entire valley.'),
-          S('Better a dry valley than a drowned one.'),
-          T('It isn\'t simply evil. It built the dam to control the river. But its solution is killing the land.'),
-          E('Let the water flow. We can build channels to control it.'),
-          S('Little one, you speak as though the world listens to you.'),
-        ],
-        outro: [
-          N('Stoneback fell, and its memories reached Ethan: a hundred years of fearing the river.'),
-          S('Finish it, then.'),
-          E('Why did you really build this dam?'),
-          S('I watched the old settlements drown. I watched children disappear beneath the water.'),
-          E('So you stopped the river.'),
-          S('I thought I was saving them.'),
-          E('You were. For a while.'),
-          { s: 'Narrator', t: "The choice was Ethan's.", choices: [{ text: 'Absorb Stoneback. Take its strength.', id: 'absorb' }, { text: 'Spare Stoneback. Build the water system together.', id: 'spare' }] },
-        ] },
-      { id: 'c3_absorb', title: 'Strength Alone', type: 'devour', target: 'stoneback_core', count: 1, skip_if: 'choice_spare',
-        objective: "Absorb Stoneback's heart-stone",
-        pickups: [{ kind: 'stoneback_core', spots: [[55, -172]] }],
-        intro: [S('Then take my strength. But remember... strength alone does not make a guardian.')],
-        outro: [
-          N('Stone and root unravelled into light, and the weight of a mountain settled into him.'),
-          T('Stone Surge, on burst. And its shape is mine now: form cycle to wear it.'),
-        ],
-        reward: { flag: 'stoneback_absorbed', hp_max: 25 } },
-      { id: 'c3_spare', title: 'An Ally at the Dam', type: 'reach', at: 'dam', radius: 999, skip_if: 'choice_absorb',
-        objective: 'Make terms with Stoneback',
-        intro: [
-          S('You would trust me after all this?'),
-          E("I'd rather have an ally than another dead monster."),
-          N('Stoneback would open the sluice, in exchange for protection from the scavengers.'),
-          S('Then I will open the gate a hand\'s width. No more, until I see your channels hold.'),
-          E("That's fair. That's actually how I'd do it."),
-        ],
-        outro: [], reward: { flag: 'stoneback_ally', hp_max: 25, mana_max: 20 } },
-      { id: 'c3_end', title: 'The Return of Water', type: 'reach', at: 'dam', radius: 999,
-        objective: 'To be continued',
-        intro: [
-          N('The river would return, but not evenly to every field.'),
-          T('Channels. Gates. A survey first. I know how to do this part.'),
-          N('End of the first draft: Prologue to the battle at the dam. Act I continues in Chapter 4, The Return of Water.'),
-        ],
-        outro: [], reward: { flag: 'chapter3_done' } },
-    ],
-  },
+ chapter(0,'Knight of Blood and Iron',[
+  stop(1,'road','The Wrong Wish','road','Wake on the dirt road',[],{radius:999,intro_scene:'ambient',intro:[
+   T('My name is Suho Kim. No, in this world, my name is Lloyd Frontera.'),
+   L('Javier. This is all money.'),J('Have you finally lost it, sir?'),
+   alert('Wish granted. Clap, clap, clap. Welcome to Knight of Blood and Iron.'),
+   T('The book I read last night? Then why am I face down on a dirt road?'),
+   alert('Health alert. Your jaw is out of place from sleeping on the ground.'),
+   J('Master Lloyd! There you are. Let us return to the manor.'),
+   T('Javier Asrahan. The hero of the novel. And the eldest son of the baron he serves is…'),
+   L('I’m the hooligan Lloyd Frontera!'),J('I called your name. I never called you a hooligan.'),
+   T('The baron loses everything to a swindler. His wife and he die. Lloyd dies penniless. I finished that book last night.'),
+  ]}),
+  stop(114,'pub','An Unwelcome Apology','pub','Enter the Copper Stag beyond the south gate',[
+   shot('escort','market',L('Why are you following me?')),shot('escort','javier',J('His lordship ordered me to escort you. I’m protecting the villagers from you.')),
+   shot('escort','lloyd',alert('Passive skill • Human Scum. Causes others to furrow their brows.'),'PASSIVE SKILL'),
+   L('I came to apologize.'),J('The pub is the other way, sir.'),L('I knew that.'),
+   J('His mother fell ill in the cold. Now he must replace everything you broke.'),
+   T('One fireplace can’t heat this whole building. But a heated floor could. I studied civil engineering. I’ve built houses.'),
+   L('Javier, let’s go back inside.'),J('Why?'),L('To get my first order.'),
+  ]),
+ ]),
+ chapter(1,'The First Heated Floor',[
+  stop(221,'contract','The First Order','pub','Sign the contract inside the Copper Stag',[
+   alert('Improve relationships to earn RP. Current total 0.'),
+   shot('flattery','grin',L('Javier, I really think you’re very good-looking.')),
+   shot('flattery','deadpan',J('I know that already.')),
+   shot('flattery','lloyd',alert('Javier’s approval fell by one point.'),'−1'),
+   shot('flattery','lloyd',T('Wait. How did I lose a point?')),
+   J('You threatened the pub owner into signing that contract.'),L('Then stay and watch me work.'),
+   N('Lloyd marks the flue channels. Javier cuts thin lengths of wood with his sword.'),
+   L('While you’re here, could you help me dig?'),
+  ]),
+  stop(337,'ondol','Warmth Underfoot','pub','Install the Ondol inside the Copper Stag',[
+   shot('warmth','inn',N('Heat travels beneath the floor. For the first time all winter the publican’s mother can sleep in a warm room.')),
+   J('He kept his promise. Those two people are smiling.'),
+   alert('Javier’s approval rose by two. You earned 36 RP.'),
+   shot('verdict','grin',L('You’re thinking I’m not total garbage after all.')),shot('verdict','deadpan',J('No. I think you are.')),
+   T('The timber alone cost more than I charged. That’s fine. This is my model house.'),
+  ],{reward:{flag:'ondol'}}),
+  stop(390,'orders','Half in Advance','manor','Bring the new orders to Baron Frontera',[
+   N('Visitors try the warm floor. Lloyd collects half the price of each new installation in advance.'),
+   baron('Don’t worry. I can get us out of this trouble. Just don’t get too involved.'),
+   T('My father in Korea said that too. I thought everything would be okay.'),
+   shot('promise','quiet',L('Please don’t give up. I won’t either.')),
+  ]),
+  stop(443,'warrant','Show Me Your Warrant','manor','Intervene at the manor',[
+   shot('debt','court',N('Two moneylenders have come for overdue interest. Lloyd spends RP on surveying and discovers the summon menu.')),
+   L('Show me your warrant. Article three, clause six. Entering a noble residence without one is trespassing.'),
+   shot('warrant','deadpan',J('Yes, Master Lloyd?')),shot('warrant','grin',L('Cut off the trespasser’s arm.')),
+   N('The lenders retreat. Lloyd gives the baron the deposits to cover much of the interest.'),
+   J('I will see that Master Lloyd fulfills the orders.'),T('I learned that law from you, Javier. In the book you used it far too late.'),
+  ]),
+  stop(593,'summon','A Packet of Seeds','clay','Survey the clay bank west of the pub',[
+   N('The summoning circle produces a hamster. He offers to shoot acorns.'),
+   alert('Ppodong • Red sunflower seeds enlarge him. Blue seeds shrink him. A pair costs one RP.'),
+   T('Hamsters can dig. Even one the size of a man would be useful.'),shot('growth','giant',L('Wait. He’s over thirty feet tall!'),'?!'),
+  ]),
+  stop(635,'earth','A Night’s Work','clay','Collect three samples from Ppodong’s clay pile',[
+   T('A whole night’s digging. Well, half an hour of Ppodong’s time.'),
+  ],{type:'collect',target:'clay',count:3,pickups:[{kind:'clay',spots:[[-110,-22],[-106,-26],[-102,-21]]}]}),
+ ]),
+ chapter(2,'A Knight’s Honor',[
+  stop(665,'challenge','Thirty Soldiers','yard','Assemble the soldiers at the training yard',[
+   L('Move that clay to the construction site. We have heated floors to build.'),
+   say('Newman')('You’re using my men for personal gain!'),shot('honesty','grin',L('That sounds right.'),'GUILTY'),
+   T('Newman. The first knight to abandon my father in the novel.'),
+   say('Newman')('You insult a knight’s honor? Then let’s settle this in a duel!'),
+   N('They agree to meet in one month.'),
+  ]),
+  stop(752,'sleep','A Cure for Insomnia','manor','Ask Javier for sword lessons at the manor',[
+   L('Teach me how to use a sword.'),J('I refuse. You would be an even greater danger to the people around you.'),
+   L('Even if I cure your insomnia?'),
+   shot('remedy','javier',J('I’ve tried herbs, exercise, aromatherapy. There’s nothing left to try.')),
+   shot('remedy','lloyd',L('Chapter one. Principles of reinforced concrete.')),
+   shot('remedy','sleep',N('Javier falls asleep before the first equation.'),'Z Z Z'),
+   shot('remedy','grin',L('Your swordsmanship is mine!')),
+   shot('remedy','deadpan',J('Fifty laps around the perimeter. Go.'),'50 LAPS'),
+   L('You thought I’d quit, didn’t you?'),alert('Passive skill • Annoying Brat reached level four.'),T('You just made that one up.'),
+   T('Back in Korea I kept telling myself to hold on one more day. Compared to that, fifty laps is nothing.'),
+  ],{reward:{skills:['footwork']}}),
+  stop(809,'drill','One Month Later','works','Run the eastern training route',[
+   N('For a month Lloyd runs, teaches the village engineers, then practices sword work until bedtime.'),
+   J('He has done it all without complaint. Master Lloyd is serious.'),
+   N('The baron asks Newman to spare his son. Newman privately plans to kill them both.'),
+  ]),
+  stop(901,'duel','Four Weapons','yard','Disarm Sir Newman in the training yard [LMB]',[
+   say('Newman')('Are you playing with me?'),T('My first weapon is this shovel. My second is Javier’s footwork.'),
+   alert('Shoveling • 40 RP. Physical abilities increase while holding a shovel.'),
+   T('That’s three. Now he’s putting mana into his blade. Time for the fourth.'),
+   say('Newman')('You absorbed my mana? Is that my tooth?'),
+   N('Lloyd wins. Javier recognizes the Asrahan Core Technique.'),
+   N('Earlier, during training…'),L('Don’t force outside mana into your mana heart. Condense it beside the heart. Like an auxiliary engine.'),
+   J('That was how I perfected the technique I had struggled with for so long.'),
+  ],{type:'kill',target:'newman',count:1,spawns:[{enemy:'newman',at:'yard',offset:[-2,0]}],reward:{flag:'asrahan_core',mana_max:20}}),
+  stop(1070,'letters','Letters in the Wall','manor','Present the hidden letters to the baron',[
+   L('Look under the tablecloth before you speak of his honor.'),
+   N('Ppodong recovered letters from inside a wall. Newman helped the swindler forge the papers that cost the baron his fortune.'),
+   L('Drop a mouse on him. If it hurts him, exile him. Otherwise let him repent as a foot soldier.'),
+   shot('mouse','grin',baron('A mouse? How could a mouse possibly hurt a knight?')),
+   shot('mouse','giant',N('The mouse is Ppodong. Lloyd feeds him a red seed.')),
+   shot('mouse','deadpan',baron('Exile.')),
+  ]),
+ ]),
+ chapter(3,'The Eastern Road',[
+  stop(1139,'avenue','A Road to the Mountain','works','Build the eastern road',[
+   shot('mountain','pass',N('Ppodong cuts a route toward the mountain. The soldiers lay a road inspired by ancient Rome.')),
+   shot('genius','javier',J('You never had a teacher. How did you learn summoning magic?')),
+   shot('genius','grin',L('You can be a genius but I can’t? Come on. We’re going to get our money back.')),
+  ]),
+  stop(1206,'debtor','The Back Window','west','Find the swindler in the western town',[
+   L('Wait at the back window, Javier.'),
+   N('Javier intercepts the fleeing swindler and his guard. Lloyd stops Javier from dragging the man to court.'),
+   L('Return the baron’s assets. Then sign this employment contract. We’ll withhold eighty percent of your salary for repayment.'),
+   shot('terms','grin',L('You’ll be all paid up in just five hundred and twenty years.'),'520 YEARS'),
+   shot('terms','grin',T('Why kill the man who owes me money?')),
+  ]),
+  stop(1308,'crew','The Hiring Line','yard','Hire the crew at the training yard',[
+   J('That money would cover several months of interest.'),L('I’m hiring more men. Thirty soldiers aren’t enough.'),
+   L('There’s a queue? I thought everyone here hated me.'),
+   J('They did. Then you charged a fair price and finished on time.'),
+   shot('queue','lloyd',L('That’s all it took?')),
+   shot('queue','deadpan',J('You might have tried it sooner.')),
+   T('Outside the estate I can charge extra for travel.'),
+  ]),
+  stop(1355,'fuel','The Price of Warmth','mine','Follow the eastern road to the coal mine',[
+   shot('markup','tunnel',L('These hills will be bare if everyone keeps burning wood. That’s why the road ends here. We’ll mine coal.')),
+   shot('markup','javier',J('And sell it at a huge markup?')),shot('markup','grin',L('Locals get a discount. A very small one.')),T('A hundred undead workers. Imagine the savings on wages.'),J('You could always draw the plans by hand again.'),L('No, thank you. I love this skill.'),
+   alert('Intermediate surveying • Scan five metres into the ground.'),
+   T('Ppodong is sick from overwork. I need another summon.'),
+  ]),
+ ]),
+ chapter(4,'Beneath the Mountain',[
+  stop(1427,'shield','Shield Tunneling','seam','Reinforce the coal seam',[
+   N('The new summon is a snake. She eats the earth ahead of the shield and passes steel behind it.'),
+   shot('steel','snake',N('Step two. Bangul produces steel. Step three. Cut it to length.')),
+   shot('steel','grin',L('Step four. Assemble the supports.')),
+   shot('steel','deadpan',J('I am a knight. Why am I underground slicing a giant snake’s droppings?'),'STEP FIVE'),
+   shot('steel','lloyd',L('Uniform lengths, Javier. We need those segments to support the tunnel.')),
+   J('You should go outside and rest.'),L('I’m in charge. That means I stay on site.'),
+  ]),
+  stop(1466,'scan','An Uncharted Void','seam','Inspect three coal deposits along the shaft',[
+   alert('Survey scan • A new cavity has opened ahead.'),T('This wasn’t in the novel. Ants live in colonies…'),
+   L('Everyone out! Now!'),
+  ],{type:'collect',target:'coal',count:3,pickups:[{kind:'coal',spots:[[300,-71],[310,-73],[320,-71]]}]}),
+  stop(1491,'queen','The Queen','nest','Defeat three wild ants with Javier in the mine',[
+   N('Workers flee. Lloyd and Javier move deeper to keep the colony from reaching the surface.'),
+   T('Javier is running out of air. There must be a methane pocket somewhere in the coal.'),
+   shot('queen','lloyd',L('You can hold the queen back, right?')),shot('queen','deadpan',J('No.')),
+   shot('queen','lloyd',L('Why don’t you tell me after you try?')),
+   shot('queen','javier',J('There are things you know without trying.')),
+   N('The blast destroys the colony. Javier shields Lloyd. The way back has collapsed.'),
+  ],{type:'kill',target:'wild_ant',count:3,spawns:[{enemy:'wild_ant',at:'nest',offset:[-9,0],count:3,spread:2}]}),
+  stop(1563,'escape','One Breath Left','mine','Carry Javier back toward daylight at the mine entrance',[
+   alert('Warning • Oxygen running low.'),L('We’re getting out together. I’m responsible for you both.'),
+   alert('Asrahan Core Technique • Double circle. Mana amplification 200%.'),
+   N('Ten minutes of Energizer. Twenty seconds of Latent Power Surge. Lloyd digs until a pinhole of light appears.'),
+   shot('oxygen','quiet',T('Oxygen. Come on, Suho. The sweet life of a nobleman’s son awaits you.')),
+   N('The baron presses on with the search. Lloyd emerges with Javier on his back.'),
+   alert('Power Saving Mode unlocked. Bonus award • 500 RP.'),
+  ],{reward:{flag:'mine_rescue',hp_max:25}}),
+ ]),
+ chapter(5,'Sand and Steel',[
+  stop(1684,'return','Two Weeks Later','nest','Inspect the abandoned ant chambers',[
+   J('Why risk your life inspecting the tunnels yourself?'),
+   L('The greater the risk, the more reason the man in charge should be out front. Then nobody complains when I get the most money.'),
+   shot('approval','javier',J('I cannot tell if he is good or bad.')),shot('approval','grin',alert('Javier’s approval almost increased.'),'ALMOST'),
+   N('Behind the last wall they find a young orc. The ants have paralyzed him and stored him for food.'),
+  ]),
+  stop(1741,'arash','A Life Debt','manor','Take the young orc to the baron’s physician',[
+   arash('My name is Arash. You saved my life. Oink.'),
+   L('You’re saying that on purpose, right?'),arash('I have no idea what you mean. Oink.'),
+   N('The chief’s son offers to repay the debt.'),L('Then give me a hundred and twenty orcs to work the mine.'),
+   arash('Impossible. Oink.'),L('Why?'),arash('You clicked your tongue like a bad man. Oink.'),shot('oink','grin',L('It’s a habit. Like your oink.')),arash('Warriors only follow a warrior. You are not a warrior.'),
+   T('His coming-of-age trial was to bring home a wild ant’s head.'),
+   L('We caught the queen together. You weakened her before I arrived!'),
+   shot('ants','lloyd',arash('Can wild ants talk?')),shot('ants','grin',L('Very well, actually.')),
+  ]),
+  stop(1813,'protein','Three Hunting Shifts','orcs','Meet the chief of the Sand and Steel tribe',[
+   N('One week later, Lloyd and Javier reach the tribe. The chief refuses to spare the workers.'),
+   chief('We hunt in three shifts every day. Meat spoils after a day. Without meat we lose muscle.'),
+   T('Does this man think about anything except muscle loss?'),J('I suggest we give up.'),
+   L('What if your meat could last several days? You wouldn’t need three hunting shifts. You could lend us the workers.'),
+   chief('We cannot risk muscle loss. Oink.'),
+   L('I’m saying I can make the meat last for days without spoiling.'),
+   chief('Is that so?'),
+  ],{reward:{flag:'season_one'}}),
+ ]),
 ]

@@ -18,7 +18,7 @@ const SOCIAL_DIST := 2.0
 const STOCKPILE_RADIUS := 4.0
 
 
-const PARTY_FOLLOW := 2.5   ## how close party members keep to Ethan
+const PARTY_FOLLOW := 2.5   ## how close party members keep to Lloyd
 const NAP_REST := 35.0     ## below this rest a daytime nap starts to win
 const WORK_BASE := 0.35    ## a waiting job's pull before purpose and village need
 const ADULT_AGE := 14
@@ -44,7 +44,7 @@ static func present(world: SimWorld) -> Array[int]:
 	return out
 
 
-## The id of the citizen with def key (e.g. "mira"), or 0 when absent.
+## The id of the citizen with def key (e.g. "steward"), or 0 when absent.
 static func by_key(world: SimWorld, key: String) -> int:
 	var citizens := world.store("citizens")
 	for id in citizens:
@@ -94,7 +94,7 @@ func register_commands(registry: CommandRegistry) -> void:
 	registry.register("citizen_hold", _validate_hold, _apply_hold)
 
 
-## Story moments (someone calling Ethan over, a conversation) hold a villager
+## Story moments (someone calling Lloyd over, a conversation) hold a villager
 ## in place for a few ticks; the presentation refreshes the hold while it lasts.
 func _validate_hold(world: SimWorld, cmd: SimCommand) -> String:
 	var citizens := world.store("citizens")
@@ -257,12 +257,12 @@ func tick(world: SimWorld) -> void:
 		if str(record.get("activity", "")) == "down":
 			continue   # knocked down (CrimeSystem): lies there until they come round
 		if world.clock.tick < int(record.get("hold_until", 0)):
-			continue   # talking with Ethan: needs tick on, feet and plans wait
+			continue   # talking with Lloyd: needs tick on, feet and plans wait
 		if _to_funeral(record, world, id):
 			_move(record, world, id)
 			continue
 		if VillageSystem.in_party(world, id):
-			record["with_ethan"] = world.clock.tick   # evidence if they never come back
+			record["with_lloyd"] = world.clock.tick   # evidence if they never come back
 			_party_tick(record, world, id, tph)
 			continue
 		var job_id := int(record.get("job", 0))
@@ -569,7 +569,7 @@ func _decide(record: Dictionary, world: SimWorld, citizens: Dictionary, id: int,
 
 	var key := str(record.get("key", ""))
 	var night := hour >= 21.0 or hour < 5.5   # early risers are up from 5:30 (_wake_tick)
-	if key == "rowan":
+	if key == "guard":
 		night = hour >= 2.0 and hour < 9.5     # the night watch sleeps late
 	var sleep_score := 0.0
 	if night:
@@ -609,7 +609,7 @@ func _decide(record: Dictionary, world: SimWorld, citizens: Dictionary, id: int,
 
 	var routine := _routine(record, world, id, hour)
 	var routine_score := 0.0
-	if not routine.is_empty() and food > 25.0 and (rest > 20.0 or key == "rowan") and not bool(record.get("injured", false)):
+	if not routine.is_empty() and food > 25.0 and (rest > 20.0 or key == "guard") and not bool(record.get("injured", false)):
 		routine_score = ROUTINE_SCORE
 
 	var rng := world.rng("citizens")
@@ -745,24 +745,24 @@ func _routine(record: Dictionary, world: SimWorld, id: int, hour: float) -> Dict
 	var a := _spot_angle(key)
 	var short := now + int(ceil(0.25 * tph))
 	match key:
-		"mira":
+		"steward":
 			if hour >= 18.0 and hour < 19.0:   # walks the camp before dark
 				var leg := int(floor(hour * 4.0)) % 4
 				var ang := float(leg) * PI * 0.5 + 0.4
 				return {"activity": "patrol", "pos": centre + Vector3(cos(ang), 0.0, sin(ang)) * 12.0, "until": short}
-		"wen":
+		"physician":
 			if hour >= 20.0 and hour < 21.0 and hearth != Vector3.INF:   # stories by the fire
 				return {"activity": "storytell", "pos": hearth + Vector3(2.4, 0.0, 0.0),
 					"until": now + int(ceil((21.0 - hour) * tph))}
-		"tom":
+		"sawyer":
 			if hour >= 15.0 and hour < 17.0:   # whittling on his log
 				return {"activity": "whittle", "pos": centre + Vector3(cos(a), 0.0, sin(a)) * 6.0,
 					"until": now + int(ceil((17.0 - hour) * tph))}
-		"hana":
+		"cook":
 			if hearth != Vector3.INF and ((hour >= 11.0 and hour < 12.0) or (hour >= 17.0 and hour < 18.0)):
 				return {"activity": "cook", "pos": hearth + Vector3(0.0, 0.0, 1.9), "until": short}
-		"rowan":
-			var shadow := SocialSystem.ethan_pos(world)
+		"guard":
+			var shadow := SocialSystem.lloyd_pos(world)
 			if hour >= 9.5 and hour < 21.0 and shadow != Vector3.INF and _flat_dist(shadow, centre) < 40.0 \
 					and CrimeSystem.state_at_least(world, "suspicious"):
 				# The watch keeps a suspect in sight: a few paces behind, never close.
@@ -772,28 +772,28 @@ func _routine(record: Dictionary, world: SimWorld, id: int, hour: float) -> Dict
 				var ang := fposmod(hour, 24.0) * 0.6
 				return {"activity": "watch", "pos": centre + Vector3(cos(ang), 0.0, sin(ang)) * 16.0,
 					"until": now + int(ceil(0.5 * tph))}
-		"nina":
+		"apprentice":
 			if hour >= 8.0 and hour < 18.0:
-				var ethan := SocialSystem.ethan_pos(world)
-				if ethan != Vector3.INF and _flat_dist(ethan, centre) < 30.0 \
+				var lloyd := SocialSystem.lloyd_pos(world)
+				if lloyd != Vector3.INF and _flat_dist(lloyd, centre) < 30.0 \
 						and not CrimeSystem.state_at_least(world, "uneasy"):
-					# The curious child trails after the strange slime.
-					var back := ethan + Vector3(cos(a), 0.0, sin(a)) * 3.0
+					# The curious child trails after Lloyd.
+					var back := lloyd + Vector3(cos(a), 0.0, sin(a)) * 3.0
 					return {"activity": "tag_along", "pos": back, "until": now + int(ceil(0.08 * tph))}
 				var rng := world.rng("citizens")
 				var ang := rng.randf_range(0.0, TAU)
 				return {"activity": "play", "pos": centre + Vector3(cos(ang), 0.0, sin(ang)) * rng.randf_range(3.0, 10.0),
 					"until": now + int(ceil(0.3 * tph))}
 	# Everyone gathers for Granny Wen's stories.
-	if hour >= 20.0 and hour < 21.0 and hearth != Vector3.INF and key != "wen" and key != "rowan":
-		var wen: Dictionary = world.store("citizens").get(by_key(world, "wen"), {})
+	if hour >= 20.0 and hour < 21.0 and hearth != Vector3.INF and key != "physician" and key != "guard":
+		var wen: Dictionary = world.store("citizens").get(by_key(world, "physician"), {})
 		if str(wen.get("activity", "")) == "storytell":
 			return {"activity": "listen", "pos": hearth + Vector3(cos(a), 0.0, sin(a)) * 3.3,
 				"until": now + int(ceil((21.0 - hour) * tph))}
 	return {}
 
 
-## A gathering party member: work near Ethan first, otherwise keep up with
+## A gathering party member: work near Lloyd first, otherwise keep up with
 ## him; head home at dusk or when hunger or exhaustion bite.
 func _party_tick(record: Dictionary, world: SimWorld, id: int, tph: float) -> void:
 	var needs: Dictionary = record.get("needs", {})
@@ -815,8 +815,8 @@ func _party_tick(record: Dictionary, world: SimWorld, id: int, tph: float) -> vo
 	if job_id != 0:
 		_move(record, world, id)
 		return
-	var ethan := VillageSystem.party_pos(world)
-	var near_job := JobSystem.best_job_near(world, id, ethan, VillageSystem.PARTY_RADIUS)
+	var lloyd := VillageSystem.party_pos(world)
+	var near_job := JobSystem.best_job_near(world, id, lloyd, VillageSystem.PARTY_RADIUS)
 	if near_job != 0 and JobSystem.claim(world, near_job, id):
 		record["job"] = near_job
 		record["target"] = []
@@ -825,7 +825,7 @@ func _party_tick(record: Dictionary, world: SimWorld, id: int, tph: float) -> vo
 		return
 	# Keep up: a couple of metres off his shoulder, each member at their own angle.
 	var angle := _spot_angle(str(record.get("key", ""))) + PI
-	var spot := ethan + Vector3(cos(angle), 0.0, sin(angle)) * PARTY_FOLLOW
+	var spot := lloyd + Vector3(cos(angle), 0.0, sin(angle)) * PARTY_FOLLOW
 	var pos := Items.vec(record.get("pos", []))
 	if _flat_dist(pos, spot) > PARTY_FOLLOW:
 		var target_arr: Array = record.get("target", [])
@@ -960,7 +960,7 @@ func _social_partners(world: SimWorld, citizens: Dictionary, id: int) -> Array[i
 		var record: Dictionary = citizens[other]
 		if str(record.get("activity", "")) in ["sleep", "down", "mourn", "storytell", "watch"]:
 			continue
-		# Someone mid-job or out with Ethan can't be pulled into a chat (it
+		# Someone mid-job or out with Lloyd can't be pulled into a chat (it
 		# left them "socialising" with a job they never went back to).
 		if int(record.get("job", 0)) != 0 or VillageSystem.in_party(world, other):
 			continue
@@ -1019,7 +1019,7 @@ func _spot_angle(key: String) -> float:
 ## person), so the camp stirs gradually instead of all at once.
 func _wake_tick(world: SimWorld, key: String) -> int:
 	var wake_hour := 5.5 + float(SimRng.hash_string(key + "|wake") % 90) / 60.0
-	if key == "rowan":
+	if key == "guard":
 		wake_hour = 9.5   # he kept the night watch
 	var tpd := float(world.clock.ticks_per_day)
 	var total := world.clock.total_hours()

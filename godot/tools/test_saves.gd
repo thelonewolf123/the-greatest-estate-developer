@@ -136,7 +136,7 @@ func check_legacy_import() -> void:
 		"quest_index": 15,
 		"quest_progress": 2,
 		"resources": {"wood": 33, "stone": 0, "food": 0, "essence": 0},
-		"devoured": {},
+		"collected": {},
 		"built": ["hearth"],
 		"forms": ["slime", "warden"],
 		"time": 14.5,

@@ -15,7 +15,7 @@ const REGEN_PER_HOUR := 1.5
 const FEAR_DECAY_PER_HOUR := 15.0
 const TREAT_WORK := 6.0               ## ~1 game hour of Wen's care
 const TREAT_HEAL := 40.0
-const HEALER := "wen"
+const HEALER := "physician"
 
 
 func _init() -> void:

@@ -1,42 +1,41 @@
 class_name Subtitles
 extends CanvasLayer
-## Non-blocking story lines: narration and Ethan's inner voice shown as film
+## Ordinary lines stay playable. Authored cuts pause the world and use a second camera.
+## Walking dialogue includes narration and Lloyd's inner voice shown as film
 ## subtitles near the bottom of the screen while the player keeps control.
 ## The story sends short scenes here (Story._stage) instead of stopping play
-## for a dialogue box when nobody in the world is talking to Ethan.
+## for a dialogue box when nobody in the world is talking to Lloyd.
 ##
 ## Lines queue up and each stays long enough to read, then moves on by itself
-## (no skip key: "advance" shares Space and the mouse with jump and attack).
+## Y advances a line without swinging the shovel or jumping.
 ## They hold while a dialogue box is open.
 
-const FADE := 0.25
-const MIN_TIME := 2.4
-const PER_CHAR := 0.055
+const FADE := 0.09
+const MIN_TIME := 1.1
+const PER_CHAR := 0.044
 const MAX_TIME := 7.5
-## A fast player outruns the narration (it fell a minute behind in playtests,
-## and closing scenes waited on it). With this many lines waiting, each is
-## shown briefly and doesn't wait for its voice...
-const BACKLOG := 3
-const BACKLOG_SCALE := 0.55
-## ...and a line that has waited this long (seconds of play, not counting a
-## dialogue box) is dropped, keeping the newest: "It attacked." after the
-## fight is over is worse than nothing.
+## Only shorten unvoiced captions when dialogue piles up.
 const STALE_AFTER := 25.0
+var _clock := 0.0
+const BACKLOG := 3
+const BACKLOG_SCALE := 0.85
 const SPEAKER_COLOR := Color("#ffd58a")
 
 var _queue: Array = []
 var _line: Dictionary = {}
 var _time := 0.0
 var _hold := 0.0
-var _clock := 0.0   ## seconds of play with the subtitles free to run
-var _hurried := false
 
+var panel := preload("res://scripts/ui/story_panels.gd").new()
+var _cut := false
 var _box: PanelContainer
 var _label: RichTextLabel
 
 
 func _ready() -> void:
 	layer = 9
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(panel)
 	add_to_group("subtitles")
 	_build()
 	Events.subtitles_requested.connect(_on_requested)
@@ -98,21 +97,49 @@ func _on_requested(lines: Array) -> void:
 			_queue.append(queued)
 	if _line.is_empty():
 		_next()
+	else:
+		_remember()
 
+
+func _remember() -> void:
+	var remaining := []
+	for row in [_line]+_queue:
+		if row.get("story",false):
+			remaining.append(row)
+	Game.state.banter = remaining
+
+
+
+func in_cutscene() -> bool:
+	return _cut
+
+func skip_scene() -> void:
+	if not _cut: return
+	var id: String = _line.cut.id
+	while not _queue.is_empty() and _queue[0].get("cut",{}).get("id","")==id:
+		_queue.pop_front()
+	_next()
 
 func _next() -> void:
+	if _cut:
+		panel.stop()
+		_cut = false
+		get_tree().paused = false
 	if _queue.is_empty():
 		var was := not _line.is_empty()
 		_line = {}
+		_remember()
 		var tw := create_tween()
 		tw.tween_property(_box, "modulate:a", 0.0, FADE)
 		tw.tween_callback(func() -> void: _box.visible = _line.size() > 0)
 		if was:
 			Events.subtitles_finished.emit()
 		return
-	while _queue.size() > 1 and _clock - float((_queue[0] as Dictionary).get("_queued", _clock)) > STALE_AFTER:
+	# Dialogue and punchlines stay in order even if the player sprints.
+	while _queue.size()>1 and not _queue[0].get("story",false) and _clock-float(_queue[0]._queued)>STALE_AFTER:
 		_queue.pop_front()
 	_line = _queue.pop_front()
+	_remember()
 	var speaker := str(_line.get("speaker", ""))
 	var text := str(_line.get("text", ""))
 	var color := Color.from_string(str(_line.get("color", "")), SPEAKER_COLOR)
@@ -124,27 +151,42 @@ func _next() -> void:
 		_label.text = "[center][color=#%s]%s:[/color] %s[/center]" % [color.to_html(false), speaker, body]
 	_time = 0.0
 	_hold = clampf(MIN_TIME + PER_CHAR * text.length(), MIN_TIME, MAX_TIME)
-	_hurried = _queue.size() >= BACKLOG
-	if _hurried:
+	if _queue.size() >= BACKLOG:
 		_hold = maxf(MIN_TIME * 0.75, _hold * BACKLOG_SCALE)
 	_box.visible = true
 	var tw := create_tween()
 	tw.tween_property(_box, "modulate:a", 1.0, FADE)
-	Events.dialogue_line_shown.emit(_line)  # voice playback, same as the dialogue box
+	Events.dialogue_line_shown.emit(_line)
+	if Audio.voice_playing():
+		_hold = maxf(MIN_TIME, Audio.voice_length())
+	elif _line.has("cut"):
+		_hold = clampf(1.15+.038*text.length(),1.55,6.0)
+	if _line.has("cut"):
+		_cut = true
+		_box.hide()
+		get_tree().paused = true
+		panel.play_line(_line,_hold)
 
 
 func _process(delta: float) -> void:
-	if _line.is_empty():
+	if _line.is_empty() or (get_tree().paused and not _cut):
 		return
+	if _cut:
+		panel.animate(delta)
+		if Input.is_action_just_pressed("advance"):
+			_next()
+			return
 	# A dialogue box takes the screen: hide and hold until it closes.
 	var ui := get_tree().get_first_node_in_group("dialogue_ui")
 	var boxed: bool = ui != null and ui.has_method("is_open") and bool(ui.call("is_open"))
-	_box.visible = not boxed
+	_box.visible = not boxed and not _cut
 	if boxed:
 		return
-	_time += delta
+	if Input.is_action_just_pressed("next_banter"):
+		_next()
+		return
 	_clock += delta
+	_time += delta
 	# Stay up for the whole spoken line, not just long enough to read it
-	# (unless lines are piling up behind it).
-	if _time >= _hold and (_hurried or not (_time < _hold + 12.0 and Audio.voice_playing())):
+	if _time >= _hold and (not Audio.voice_playing() or _time >= _hold + 12.0):
 		_next()

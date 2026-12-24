@@ -1,0 +1,110 @@
+extends SimSystem
+
+# Balances are gameplay values in silver. Contract deposits fund mandatory
+# projects even if the player has spent every available coin on debt.
+const PLANS := {
+	"contract":[["stake","Sign the publican’s order",0]],
+	"ondol":[["stake","Mark the return flue",1.5],["attack","Dig the heating channels",0],["stake","Have Javier cut the floorboards",-2],["stake","Seal the floor and light the firebox",1]],
+	"avenue":[["skill","Survey the road grade",-7],["burst","Call Ppodong to cut the roadbed",0],["stake","Assign the soldiers to lay stone",6],["stake","Inspect the drainage ditch",10]],
+	"crew":[["stake","Sign twelve workers onto the payroll",0]],
+	"shield":[["skill","Scan the rock ahead",-4],["burst","Send Bangul through the seam",0],["stake","Direct Javier to cut steel segments",3],["stake","Brace the tunnel and inspect the lining",6]]
+}
+const MATERIALS := {"ondol":"Clay, flagstones and timber","avenue":"Gravel and dressed stone","shield":"Steel lining and braces"}
+const COST := {"ondol":18,"avenue":45,"shield":60}
+
+func _init() -> void:
+	id = "estate"
+	cadence = 1
+
+static func prepare(w: SimWorld, index: int) -> void:
+	if w.flags.has("estate"):
+		w.flags.estate.merge({"floors":0,"coal":0})
+		return
+	# Import narrative progress once. Keep the clock, RNG and weather.
+	w.flags.erase("settlement")
+	# Preserve retired records for old saves, outside active simulation stores.
+	if not w.stores.is_empty():
+		var archived := {}
+		for k in w.stores.keys():
+			if k in ["citizens","items","containers","sites","fields","jobs","workshops","trees","channels","forage"]:
+				archived[k] = w.stores[k]
+				w.stores.erase(k)
+		if not archived.is_empty(): w.flags.retired_colony = archived
+	var e := {"cash":30,"debt":1200,"sales":0,"expenses":0,"wages":0,"paid":0,
+		"floors":0,"coal":0,"orders":0,"workers":0,"soldiers":0,"builders":0,"stage":0,"remaining":0,
+		"last_day":w.clock.day(),"done":{},"active":"","delivery":"","shift":""}
+	w.flags.estate = e
+	for i in mini(index,Data.quests.size()):
+		var key := str(Data.quests[i].id)
+		if COST.has(key): deliver(e,key)
+		finish(e,key)
+
+static func transact(e: Dictionary, income: int, cost: int, wage := 0) -> void:
+	e.cash += income-cost-wage
+	e.sales += income
+	e.expenses += cost
+	e.wages += wage
+
+static func deliver(e: Dictionary, key: String) -> void:
+	if e.active == key: return
+	e.active = key
+	e.delivery = MATERIALS[key]
+	transact(e,0,COST[key])
+
+static func finish(e: Dictionary, key: String) -> void:
+	if e.done.has(key): return
+	e.done[key] = true
+	e.stage = 0
+	e.remaining = 0
+	e.active = ""
+	e.delivery = ""
+	match key:
+		"contract": transact(e,12,0)
+		"ondol": transact(e,4,0)
+		"orders":
+			e.orders = 6
+			transact(e,120,0)
+		"duel": e.soldiers = 30
+		"avenue": transact(e,0,0,15)
+		"debtor":
+			e.cash += 240
+			e.recovered = 240
+		"crew":
+			e.workers = 12
+			e.builders = 6
+			transact(e,0,0,24)
+		"shield": transact(e,0,0,12)
+
+static func spendable(e: Dictionary) -> int:
+	var reserve := 0
+	for k in COST:
+		if not e.done.has(k) and e.active != k: reserve += int(COST[k])
+	if not e.done.has("crew"): reserve += 24
+	if not e.done.has("avenue"): reserve += 15
+	if not e.done.has("shield"): reserve += 12
+	return maxi(0,int(e.cash)-reserve)
+
+static func repay(e: Dictionary) -> void:
+	var amount := mini(100,mini(spendable(e),int(e.debt)))
+	e.cash -= amount
+	e.debt -= amount
+	e.paid += amount
+
+func tick(w: SimWorld) -> void:
+	var e: Dictionary = w.flags.estate
+	if e.remaining > 0: e.remaining -= 1
+	if w.clock.tick % 50 != 0: return
+	var hour := w.clock.hour()
+	e.shift = "On shift" if hour >= 7 and hour < 18 else "Off shift"
+	var day := w.clock.day()
+	if day <= e.last_day or hour < 7: return
+	e.last_day = day
+	if e.workers == 0: return
+	# The mine stays closed through the rescue. Idle miners lay floors.
+	var miners := int(e.workers-e.builders) if e.done.has("return") else 0
+	var jobs := mini(int(e.orders),int((e.workers-miners)/3))
+	e.floors += jobs
+	e.coal += miners
+	e.orders -= jobs
+	transact(e,20*jobs+5*miners,8*jobs,3*jobs+miners)
+	if e.done.has("avenue"): e.orders += 2

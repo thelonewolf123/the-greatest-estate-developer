@@ -1,6 +1,6 @@
 class_name VillageSystem
 extends SimSystem
-## The village as one mind: how far it trusts Ethan, and what it lacks.
+## The village as one mind: how far it trusts Lloyd, and what it lacks.
 ##
 ## flags.village = {
 ##   trust: 0..100, tier: "wary"|"accepted"|"trusted"|"kin",
@@ -8,7 +8,7 @@ extends SimSystem
 ##   top: [need ids, most urgent first], day: int (last dawn review),
 ##   gained_today: {reason: amount} (per-day caps), log: [{tick, delta, reason}] }
 ##
-## Trust rises when Ethan helps (quests for the camp, hauling to the stores,
+## Trust rises when Lloyd helps (quests for the camp, hauling to the stores,
 ## ideas they accept and master) and falls a little when they refuse him.
 ## Each tier unlocks more help (see TIERS). Needs are re-read every hour and
 ## reviewed at dawn; later phases turn them into requests and plans.
@@ -115,7 +115,7 @@ static func next_tier(world: SimWorld) -> Dictionary:
 	return {}
 
 
-## True once the village trusts Ethan at least this much.
+## True once the village trusts Lloyd at least this much.
 static func at_least(world: SimWorld, tier_id: String) -> bool:
 	return trust(world) >= float(tier_def(tier_id)["min"])
 
@@ -254,7 +254,7 @@ static func need_lines(world: SimWorld, limit := 4) -> Array[String]:
 # project of each kind it does not already have under way: marking trees (and
 # stone) when wood runs short, staking a shelter, laying out a field. Citizens
 # then do the work through the job board like any staked site. Designs the
-# story is about to ask Ethan for are left to him (village_policy.reserved).
+# story is about to ask Lloyd for are left to him (village_policy.reserved).
 
 const WORK_START := 7
 const WORK_END := 18
@@ -329,7 +329,7 @@ func _council(world: SimWorld, v: Dictionary) -> void:
 				_plan(world, v, "shelter", "Staked a %s for beds" % Defs.design(design).get("name", design).to_lower())
 				break
 
-	# What Ethan taught them, they put to use: a known sawpit gets built so
+	# What Lloyd taught them, they put to use: a known sawpit gets built so
 	# logs become planks (the walls and roofs everything else waits on).
 	if not _reserved(v, "sawpit") and KnowledgeSystem.can_stake(world, "sawpit") == "" \
 			and ConstructionSystem.sites_of(world, "sawpit").is_empty():
@@ -490,10 +490,10 @@ func _designate_field(world: SimWorld) -> bool:
 	return false
 
 
-# --- requests: the village brings its problems to Ethan ---------------------------
+# --- requests: the village brings its problems to Lloyd ---------------------------
 # Once an hour by day, if nobody is already asking, the most urgent need (>= 0.5)
 # that has not been asked about lately becomes a request, voiced by whoever
-# cares most (Ben for firewood, Elsie for the fields, ...). Ethan talks to them
+# cares most (Ben for firewood, Elsie for the fields, ...). Lloyd talks to them
 # to take it on; when the need eases below REQUEST_DONE the village thanks him
 # with trust. Requests left too long lapse (a taken-on one costs a little).
 
@@ -504,7 +504,7 @@ const REQUEST_LAPSE_TRUST := -2.0
 const ASK_HOURS := 24
 const ACTIVE_HOURS := 48
 const REASK_HOURS := 36
-const ASKERS := {"food": "mira", "firewood": "ben", "shelter": "clara", "fields": "elsie"}
+const ASKERS := {"food": "steward", "firewood": "porter", "shelter": "mason", "fields": "farmer"}
 
 
 static func request(world: SimWorld) -> Dictionary:
@@ -560,8 +560,8 @@ func _close_request(world: SimWorld, v: Dictionary, how: String) -> void:
 ## The asker for a need: its usual champion, else any present adult story
 ## character, else nobody.
 static func _asker_for(world: SimWorld, need: String) -> String:
-	var first := str(ASKERS.get(need, "mira"))
-	for key in [first, "mira", "ben", "clara", "elsie", "tom"]:
+	var first := str(ASKERS.get(need, "steward"))
+	for key in [first, "steward", "porter", "mason", "farmer", "sawyer"]:
 		var id_ := CitizenSystem.by_key(world, key)
 		if id_ != 0 and str((world.store("citizens")[id_] as Dictionary).get("status", "")) == "present":
 			return key
@@ -600,8 +600,8 @@ func _apply_request(world: SimWorld, cmd: SimCommand) -> void:
 	world.emit("village_request", {"state": "active", "need": str(req.get("need", "")), "asker": str(req.get("asker", ""))})
 
 
-# --- gathering party: villagers who go out with Ethan ------------------------------
-# From Accepted on, Ethan can ask villagers to come gathering. Party members
+# --- gathering party: villagers who go out with Lloyd ------------------------------
+# From Accepted on, Lloyd can ask villagers to come gathering. Party members
 # follow him and take the work near him first (felling what he marks, carrying
 # what he drops back to the stores); CitizenSystem runs their behaviour. They
 # head home at dusk, when hunger or exhaustion bite, or when he sends them.
@@ -659,7 +659,7 @@ func _validate_party(world: SimWorld, cmd: SimCommand) -> String:
 		return "already with you"
 	if CrimeSystem.state_at_least(world, "uneasy"):
 		return "nobody wants to go out alone with you right now"
-	var willing := SocialSystem.opinion_of_ethan(world, citizen)
+	var willing := SocialSystem.opinion_of_lloyd(world, citizen)
 	if willing < -20.0:
 		return "they don't trust you enough to go out with you"
 	if party_room(world) <= 0:

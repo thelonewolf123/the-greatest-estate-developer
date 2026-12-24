@@ -6,8 +6,8 @@ extends RefCounted
 ## engine time or the World node. The nav data is immutable, so the one shared
 ## instance is safe to use everywhere.
 
-const NAV_PATH := "res://data/world/nav.bin"
-const META_PATH := "res://data/world/meta.json"
+const NAV_PATH := "nav.bin"
+const META_PATH := "meta.json"
 const SNAP_RADIUS := 6
 
 static var _shared: SimNav = null
@@ -30,13 +30,13 @@ static func shared() -> SimNav:
 
 
 func _load() -> void:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(Data.world_dir() + META_PATH))
 	if typeof(parsed) == TYPE_DICTIONARY:
 		var meta: Dictionary = parsed
 		half = float(meta.get("half", 600))
 		step = float(meta.get("step", 2))
 		size = int(meta.get("size", 601))
-	nav_data = FileAccess.get_file_as_bytes(NAV_PATH)
+	nav_data = FileAccess.get_file_as_bytes(Data.world_dir() + NAV_PATH)
 	_build_astar()
 
 

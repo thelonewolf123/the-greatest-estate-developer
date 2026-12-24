@@ -1,18 +1,18 @@
 class_name SocialSystem
 extends SimSystem
-## What villagers remember, what they think of Ethan and of each other, and how
+## What villagers remember, what they think of Lloyd and of each other, and how
 ## news travels (docs/NPC_AI.md §5.2–5.3, §5.8). Deterministic and saved.
 ##
 ## Each citizen record gains:
-##   "mem":   [{t, k, a, w, s, v, sh}]  tick, kind, about (-1 = Ethan, else a
+##   "mem":   [{t, k, a, w, s, v, sh}]  tick, kind, about (-1 = Lloyd, else a
 ##            citizen id), weight, source (seen|told|found), victim id, and the
 ##            ids it has already been told to.
-##   "ethan": opinion of Ethan, -100..100 (the sum of memories, fading slowly).
+##   "lloyd": opinion of Lloyd, -100..100 (the sum of memories, fading slowly).
 ## Village trust (VillageSystem) stays the village-wide number; this is personal.
 
 const HOUR := 450
 const MEM_CAP := 24
-const DRIFT_PER_HOUR := 0.15          ## opinions of Ethan fade toward 0
+const DRIFT_PER_HOUR := 0.15          ## opinions of Lloyd fade toward 0
 const GOSSIP_MIN := 4.0               ## lighter memories are not worth retelling
 const ARGUE_OPINION := -15.0           ## below this two people argue instead of chat
 const ARGUE_MOOD := 25.0
@@ -66,12 +66,12 @@ func register_commands(registry: CommandRegistry) -> void:
 	registry.register("npc_greet", Callable(self, "_validate_npc"), Callable(self, "_apply_greet"))
 	registry.register("npc_antagonize", Callable(self, "_validate_npc"), Callable(self, "_apply_antagonize"))
 	registry.register("npc_gift", Callable(self, "_validate_gift"), Callable(self, "_apply_gift"))
-	registry.register("ethan_pos", Callable(self, "_validate_pos"), Callable(self, "_apply_pos"))
+	registry.register("lloyd_pos", Callable(self, "_validate_pos"), Callable(self, "_apply_pos"))
 
 
 # --- memory ------------------------------------------------------------------
 
-## Record that citizen `cid` lived through `kind`. about -1 = Ethan. Returns
+## Record that citizen `cid` lived through `kind`. about -1 = Lloyd. Returns
 ## false when they already hold this memory (same kind, about and victim).
 static func remember(world: SimWorld, cid: int, kind: String, about: int, weight: float,
 		source := "seen", victim := 0) -> bool:
@@ -94,7 +94,7 @@ static func remember(world: SimWorld, cid: int, kind: String, about: int, weight
 		mem.remove_at(weakest)
 	record["mem"] = mem
 	if about == -1:
-		record["ethan"] = snappedf(clampf(float(record.get("ethan", 0.0)) + weight, -100.0, 100.0), 0.01)
+		record["lloyd"] = snappedf(clampf(float(record.get("lloyd", 0.0)) + weight, -100.0, 100.0), 0.01)
 	world.emit("citizen_remembered", {"id": cid, "kind": kind, "about": about, "weight": weight})
 	return true
 
@@ -107,8 +107,8 @@ static func has_memory(world: SimWorld, cid: int, kind: String, victim := -999) 
 	return false
 
 
-static func opinion_of_ethan(world: SimWorld, cid: int) -> float:
-	return float((world.store("citizens").get(cid, {}) as Dictionary).get("ethan", 0.0))
+static func opinion_of_lloyd(world: SimWorld, cid: int) -> float:
+	return float((world.store("citizens").get(cid, {}) as Dictionary).get("lloyd", 0.0))
 
 
 ## A citizen's opinion of another (-100..100).
@@ -212,12 +212,12 @@ func tick(world: SimWorld) -> void:
 	var citizens := world.store("citizens")
 	for key in citizens:
 		var r: Dictionary = citizens[key]
-		var e := float(r.get("ethan", 0.0))
+		var e := float(r.get("lloyd", 0.0))
 		if e != 0.0:
-			r["ethan"] = snappedf(move_toward(e, 0.0, DRIFT_PER_HOUR), 0.01)
+			r["lloyd"] = snappedf(move_toward(e, 0.0, DRIFT_PER_HOUR), 0.01)
 
 
-# --- commands from Ethan ------------------------------------------------------
+# --- commands from Lloyd ------------------------------------------------------
 
 func _validate_npc(world: SimWorld, cmd: SimCommand) -> String:
 	var cid := int(cmd.args.get("citizen", 0))
@@ -252,7 +252,7 @@ func _validate_gift(world: SimWorld, cmd: SimCommand) -> String:
 	return ""
 
 
-## Ethan hands over what he carries: it goes into the village stores (or the
+## Lloyd hands over what he carries: it goes into the village stores (or the
 ## villager keeps it when there are none).
 func _apply_gift(world: SimWorld, cmd: SimCommand) -> void:
 	var cid := int(cmd.args.get("citizen", 0))
@@ -284,13 +284,13 @@ func _validate_pos(_world: SimWorld, cmd: SimCommand) -> String:
 	return "" if cmd.args.has("pos") else "pos required"
 
 
-## Where Ethan is (for Nina tagging along, funerals, Rowan's watch).
+## Where Lloyd is (for Nina tagging along, funerals, Rowan's watch).
 func _apply_pos(world: SimWorld, cmd: SimCommand) -> void:
-	world.flags["ethan"] = {"pos": cmd.args.get("pos", []), "tick": world.clock.tick}
+	world.flags["lloyd"] = {"pos": cmd.args.get("pos", []), "tick": world.clock.tick}
 
 
-static func ethan_pos(world: SimWorld) -> Vector3:
-	var e: Dictionary = world.flags.get("ethan", {})
+static func lloyd_pos(world: SimWorld) -> Vector3:
+	var e: Dictionary = world.flags.get("lloyd", {})
 	if e.is_empty() or world.clock.tick - int(e.get("tick", 0)) > 900:
 		return Vector3.INF
 	return Items.vec(e.get("pos", []))

@@ -1,6 +1,5 @@
 extends Node
-## Procedural audio. SFX, ambient wind, crickets and the music pad are all
-## synthesised at runtime; only dialogue voices are loaded from disk.
+## Stream the exploration and combat score alongside the existing world audio.
 ## Listens to Events.sfx, Events.dialogue_line_shown, Events.boss_changed and
 ## Events.paused_changed.
 
@@ -10,21 +9,6 @@ const DEFAULT_LINEAR := {"Music": 0.35, "SFX": 0.85, "Voice": 1.0, "Ambient": 0.
 const UI_SFX := ["ui_move", "ui_select"]
 const VOICE_DIR := "res://assets/voices/"
 const DUCK_DB := -8.0
-
-# D major: I - vi - IV - V
-const CALM_CHORDS := [
-	[293.66, 369.99, 440.00],
-	[246.94, 293.66, 369.99],
-	[196.00, 246.94, 293.66],
-	[220.00, 277.18, 329.63],
-]
-# D minor family for boss fights.
-const BOSS_CHORDS := [
-	[293.66, 349.23, 440.00],
-	[233.08, 293.66, 349.23],
-	[196.00, 233.08, 293.66],
-	[220.00, 277.18, 329.63],
-]
 
 var _rng := RandomNumberGenerator.new()
 var _sfx: Dictionary = {}
@@ -36,11 +20,11 @@ var _pool2d_i := 0
 var _paused := false
 
 var _music_player: AudioStreamPlayer
-var _music_time := 0.0
 var _music_linear := 0.35
 var _music_ducked := false
 var _boss: Node = null
 var _boss_active := false
+var _check_threat := 0.0
 
 var _ambient_player: AudioStreamPlayer
 var _ambient_time := 0.0
@@ -60,6 +44,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
 	_setup_buses()
+	# The headless driver has no output and cannot drain looping audio on exit.
+	if DisplayServer.get_name() == "headless":
+		_init_volumes()
+		set_process(false)
+		return
 	_synth_sfx()
 	_build_pools()
 	_init_volumes()
@@ -72,11 +61,26 @@ func _ready() -> void:
 	Events.sfx.connect(play)
 	Events.dialogue_line_shown.connect(_on_dialogue_line_shown)
 	Events.dialogue_finished.connect(_on_dialogue_finished)
+	Events.subtitles_finished.connect(_on_dialogue_finished.bind(null))
 	Events.boss_changed.connect(_on_boss_changed)
 	Events.paused_changed.connect(_on_paused_changed)
 
 
 func _process(delta: float) -> void:
+	_check_threat -= delta
+	if _check_threat <= 0 and is_instance_valid(Game.player):
+		_check_threat = .35
+		var threat: Node = null
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if enemy.hp > 0 and enemy.global_position.distance_to(Game.player.global_position)<22:
+				threat = enemy
+				break
+		if threat == null and is_instance_valid(Game.story):
+			var quest: Dictionary = Game.story.current()
+			if quest.get("id","") in ["duel","escape"]:
+				threat = Game.player
+		if threat != _boss:
+			_on_boss_changed(threat)
 	_tick_voice()
 	_tick_crickets(delta)
 	if _boss != null and not is_instance_valid(_boss):
@@ -192,7 +196,7 @@ func _synth_sfx() -> void:
 		"enemy_die": _sfx_enemy_die(),
 		"enemy_attack": _sfx_enemy_attack(),
 		"slam": _sfx_slam(),
-		"devour": _sfx_devour(),
+		"collect": _sfx_collect(),
 		"pickup": _sfx_pickup(),
 		"build": _sfx_build(),
 		"ui_move": _sfx_ui_move(),
@@ -313,7 +317,7 @@ func _sfx_slam() -> AudioStreamWAV:
 	return _to_wav(b)
 
 
-func _sfx_devour() -> AudioStreamWAV:
+func _sfx_collect() -> AudioStreamWAV:
 	var dur := 0.35
 	var b := _buffer(dur)
 	var phase := 0.0
@@ -640,37 +644,6 @@ func _crossfade(to_player: AudioStreamPlayer, from_player: AudioStreamPlayer) ->
 	_music_tween.chain().tween_callback(from_player.stop)
 
 
-## Offline synthesis used by tools/render_audio.gd to bake the music loops.
-func _music_sample() -> float:
-	_music_time += 1.0 / MIX_RATE
-	var chord_len := 2.0 if _boss_active else 8.0
-	var chords: Array = BOSS_CHORDS if _boss_active else CALM_CHORDS
-	var ci := int(_music_time / chord_len) % chords.size()
-	var local := fmod(_music_time, chord_len)
-	var attack := 0.25 if _boss_active else 1.6
-	var release := 0.35 if _boss_active else 2.0
-	var env := minf(1.0, local / attack) * minf(1.0, (chord_len - local) / release)
-	env = clampf(env, 0.0, 1.0)
-	var t := _music_time
-	var notes: Array = chords[ci]
-	var v := 0.0
-	for i in notes.size():
-		var f: float = notes[i]
-		var detune := 1.0 + 0.0015 * float(i - 1)
-		v += sin(TAU * f * detune * t) * 0.33
-		v += sin(TAU * f * 2.0 * t + 0.5) * 0.06
-	var bass: float = notes[0]
-	v += sin(TAU * bass * 0.5 * t) * 0.25
-	v *= env * (0.16 if _boss_active else 0.20)
-	if _boss_active:
-		var beat := fmod(t, 0.5)
-		v += sin(TAU * 55.0 * beat) * exp(-beat * 20.0) * 0.3
-		var tick := maxf(0.0, 1.0 - beat / 0.25)
-		v += sin(TAU * 880.0 * t) * tick * tick * 0.02
-	return clampf(v, -1.0, 1.0)
-
-
-
 # --- voices ----------------------------------------------------------------
 
 func _build_voice() -> void:
@@ -716,6 +689,10 @@ func voice_stream(speaker: String, text: String) -> AudioStream:
 	if not ResourceLoader.exists(path):
 		return null
 	return load(path) as AudioStream
+
+
+func voice_length() -> float:
+	return _voice_player.stream.get_length() if voice_playing() else 0.0
 
 
 ## True while a voice line is still being spoken (subtitles wait for it).

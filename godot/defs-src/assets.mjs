@@ -47,29 +47,8 @@ export const ASSETS = {
   drying_rack: { path: 'res://assets/models/buildings/drying_rack.glb', category: 'building', max_tris: 700, anims: [], materials: ['Timber', 'Cloth'] },
   sawpit_s0: { path: 'res://assets/models/buildings/sawpit_s0.glb', category: 'building', max_tris: 600, anims: [], materials: ['Timber', 'Soil'] },
   scaffold: { path: 'res://assets/models/buildings/scaffold.glb', category: 'building', max_tris: 400, anims: [], materials: ['Timber', 'Rope'] },
-  goblin: {
-    path: 'res://assets/models/characters/goblin.glb',
-    category: 'creature',
-    max_tris: 15000,
-    anims: ['Idle', 'Walk', 'Run', 'Attack', 'HitReact', 'Death'],
-    materials: [],
-  },
   citizen_human: {
     path: 'res://assets/models/citizens/citizen_human.glb',
-    category: 'citizen',
-    max_tris: 90000, // Sculta realistic anatomy (fingers, toes, veins); Godot mesh LOD on import
-    anims: ['Idle', 'Walk', 'Run', 'Work', 'Eat', 'Sleep', 'Talk', 'Death'],
-    materials: ['Skin', 'Hair', 'Tunic'],
-  },
-  citizen_tollen: {
-    path: 'res://assets/models/citizens/citizen_tollen.glb',
-    category: 'citizen',
-    max_tris: 90000, // Sculta realistic anatomy (fingers, toes, veins); Godot mesh LOD on import
-    anims: ['Idle', 'Walk', 'Run', 'Work', 'Eat', 'Sleep', 'Talk', 'Death'],
-    materials: ['Skin', 'Hair', 'Tunic'],
-  },
-  citizen_wed: {
-    path: 'res://assets/models/citizens/citizen_wed.glb',
     category: 'citizen',
     max_tris: 90000, // Sculta realistic anatomy (fingers, toes, veins); Godot mesh LOD on import
     anims: ['Idle', 'Walk', 'Run', 'Work', 'Eat', 'Sleep', 'Talk', 'Death'],

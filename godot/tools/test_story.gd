@@ -1,6 +1,6 @@
 extends Node
 # Plays the whole story through real game systems: start a new game from the
-# title menu, then satisfy each quest (walk/teleport, devour, kill, talk, build),
+# title menu, then satisfy each quest (walk/teleport, collect, kill, talk, build),
 # answering dialogue with the advance action and the first choice offered.
 var G; var E; var main; var log_q := []
 var choice_pick := "spare"
@@ -19,8 +19,23 @@ func _ready() -> void:
 	main.menus._start(true)
 	E.quest_started.connect(func(q): if q: log_q.append(q.id))
 	await f(30)
+	var previous: Vector3 = main.world.place_position("road")
+	var cue := 0
+	for quest in Data.quests:
+		var destination: Vector3 = main.world.place_position(quest.at)
+		if int(quest.cue) <= cue or not main.nav.is_walkable(destination) or main.nav.find_path(previous, destination).is_empty():
+			push_error("Unreachable or out-of-sequence quest " + str(quest.id))
+			get_tree().quit(1)
+			return
+		cue = int(quest.cue)
+		previous = destination
+	print("Campaign route verified for ", Data.quests.size(), " quests")
 	var last := -1; var stuck := 0
 	for step in 4000:
+		if main.subtitles.is_busy():
+			Input.action_press("next_banter")
+			await f(2)
+			Input.action_release("next_banter")
 		await _drive_dialogue()
 		var q: Dictionary = main.story.current()
 		if q.is_empty(): break
@@ -29,9 +44,17 @@ func _ready() -> void:
 		if stuck > 900: print("Q STUCK at ", q.id, " progress ", G.state.quest_progress); break
 		await _do(q)
 		await _walk_to_waiting_scene()
-	print("Q finished: complete=%s flags=%s forms=%s built=%s" % [G.flag("game_complete"), G.state.flags.keys(), G.state.forms, G.state.built])
-	print("Q skills=", G.state.skills, " hp_max=", G.state.hp_max, " organs=", G.state.get("organs", []))
-	get_tree().quit()
+	print("Q finished: complete=%s flags=%s powers=%s built=%s" % [G.flag("game_complete"), G.state.flags.keys(), G.state.powers, G.state.built])
+	print("Q skills=", G.state.skills, " hp_max=", G.state.hp_max)
+	var e: Dictionary = Sim.world.flags.estate
+	await f(2)
+	var ok: bool = e.workers==12 and e.soldiers==30 and e.cash>=0 and not Sim.world.flags.has("settlement")
+	for key in G.Estate.COST:
+		var site = main.get_node("EstateProjects").ground.get_node_or_null(NodePath(key))
+		print("Site ",key," stage ",site.get_meta("stage") if site else 0)
+		ok = ok and e.done.has(key) and site != null and site.get_meta("stage")==4
+	print("Completed estate sites and payroll: ",ok)
+	get_tree().quit(0 if ok and G.flag("game_complete") and G.flag("season_one") else 1)
 func _dlg_open() -> bool:
 	return main.dialogue and main.dialogue.is_open()
 func _drive_dialogue() -> void:
@@ -65,8 +88,8 @@ func _do(q: Dictionary) -> void:
 			await f(15)
 			Input.action_press("interact"); await f(3); Input.action_release("interact"); await f(10)
 			n.set_physics_process(true)
-		"devour":
-			var ds = get_tree().get_nodes_in_group("devourables").filter(func(d): return d.kind == q.target and d.is_visible_in_tree())
+		"collect":
+			var ds = get_tree().get_nodes_in_group("field_pickups").filter(func(d): return d.kind == q.target and d.is_visible_in_tree())
 			if ds.is_empty(): await f(10); return
 			var d = ds[0]
 			p.teleport(d.global_position + Vector3(0, 0.6, 1.0)); await f(15)
@@ -74,15 +97,30 @@ func _do(q: Dictionary) -> void:
 			if it.size() > 0: it[0].interact(p)
 			await f(40)
 		"kill":
-			if q.has("at"): p.teleport(main.world.place_position(q.at) + Vector3(0, 1, 14))
+			if q.id == "duel":
+				var knight = main.story._nearest_enemy("newman")
+				if knight == null: await f(3); return
+				p.teleport(knight.global_position + Vector3(0,.2,2))
+				main.rig.yaw = 0
+				await f(3)
+				Input.action_press("attack")
+				await f(22)
+				Input.action_release("attack")
+				return
+			if q.has("at"): p.teleport(main.world.place_position(q.at) + Vector3(-7, 1, 0))
 			await f(30)
 			var es = get_tree().get_nodes_in_group("enemies").filter(func(e): return e.kind == q.target and e.hp > 0)
 			for e in es: e.take_hit(99999.0, "physical", e.global_position)
 			await f(60)
-		"build":
-			await _build_quest(str(q.target))
-			await f(10)
-
+		"project":
+			var step: Array = main.story.project_step()
+			p.teleport(main.story.work_point()+Vector3.UP*.25)
+			await f(12)
+			if main.story.current().get("id") != q.id: return
+			Input.action_press(step[0])
+			await f(4)
+			Input.action_release(step[0])
+			await f(27)
 
 ## A scene with someone in it waits until the player is near them: walk over.
 var _walked := {}
@@ -101,94 +139,3 @@ func _walk_to_waiting_scene() -> void:
 		if e != anchor and e.hp > 0 and not e.is_boss and e.global_position.distance_to(main.player.global_position) < 25.0:
 			e.take_hit(99999.0, "physical", e.global_position)
 	await f(20)
-
-
-## Satisfy a build quest through real construction: materials into the camp
-## stockpile, stake the design at its plot, then fast-forward the simulation.
-func _build_quest(target: String) -> void:
-	var design := Defs.design_id(target)
-	var camp: Vector3 = main.world.place_position("spawn") + Vector3(-12, 0, 8)
-	# Only what the design needs (topped up below): a stockpile stuffed with
-	# everything leaves no room for the stage materials.
-	G.grant_stockpiled({"food": 20}, camp)
-	await f(3)
-	var stockpile := Items.stockpile_at(Sim.world, camp)
-	if stockpile == 0:
-		stockpile = int(Sim.world.flags.get("settlement", {}).get("stockpile", 0))
-	_top_up(stockpile, design)
-	# The story test fast-forwards weeks without farming; keep the camp fed so
-	# it tests quest flow, not famine (famine is covered by the sim tests).
-	Sim.execute(SimCommand.new("spawn_in_container", {"container": stockpile, "def": "dried_meat", "count": 150}, 0))
-	if not _stake(design, G.design_position(design)):
-		print("Q build could not stake ", design)
-		return
-
-	var done := [false]
-	var on_built := func(id: String) -> void:
-		if Defs.design_id(id) == design:
-			done[0] = true
-	E.building_built.connect(on_built)
-	var limit: int = 6 * int(Sim.world.clock.ticks_per_day)
-	var stepped := 0
-	while not done[0] and stepped < limit:
-		Sim.step(600)
-		stepped += 600
-		await get_tree().physics_frame
-	E.building_built.disconnect(on_built)
-	if not done[0]:
-		print("Q build timed out for ", design, " after ", stepped, " ticks")
-		for sid in ConstructionSystem.sites_of(Sim.world, design):
-			var site: Dictionary = Sim.world.store("sites")[sid]
-			print("Q   site ", sid, " state=", site.get("state"), " stage=", site.get("stage"), " work=", site.get("work"), " needs=", ConstructionSystem.site_needs(Sim.world, sid))
-		var kinds := {}
-		for jid in Sim.world.store("jobs"):
-			var job: Dictionary = Sim.world.store("jobs")[jid]
-			var k := "%s/%s/%s" % [job.get("kind"), job.get("status"), job.get("stage", "")]
-			kinds[k] = int(kinds.get(k, 0)) + 1
-		print("Q   jobs ", kinds)
-		var acts := {}
-		for cid in CitizenSystem.present(Sim.world):
-			var a := str(Sim.world.store("citizens")[cid].get("activity"))
-			acts[a] = int(acts.get(a, 0)) + 1
-		print("Q   citizens ", acts, " stock=", Items.stockpile_totals(Sim.world))
-
-
-## Enough of each stage material in the stockpile for this design (plus slack).
-func _top_up(stockpile: int, design: String) -> void:
-	if stockpile == 0:
-		return
-	var need: Dictionary = {}
-	for stage in Defs.design(design).get("stages", []):
-		var materials: Dictionary = stage.get("materials", {})
-		for def_id in materials:
-			need[def_id] = int(need.get(def_id, 0)) + int(materials[def_id])
-	for def_id in need:
-		var want := int(need[def_id]) + 10
-		var have := Items.total_in(Sim.world, stockpile, String(def_id))
-		if have < want:
-			Sim.execute(SimCommand.new("spawn_in_container", {
-				"container": stockpile, "def": str(def_id), "count": want - have,
-			}, 0))
-
-
-## Stake at the preferred spot, falling back to nearby walkable ground when the
-## plot is blocked (the camp stockpile sits on the lodge's legacy plot).
-func _stake(design: String, at: Vector3) -> bool:
-	var candidates: Array[Vector3] = [at]
-	for radius in [3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 22.0, 26.0]:   # the village builds round its centre too
-		for i in 8:
-			var angle := TAU * float(i) / 8.0
-			candidates.append(at + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius))
-	for spot in candidates:
-		var pos := Vector3(spot.x, main.world.height_at(spot.x, spot.z), spot.z)
-		var cmd := SimCommand.new("stake_site", {
-			"design": design, "pos": Items.arr(pos), "rot": 0.0,
-		}, -1)
-		var why := Sim.validate(cmd)
-		if why != "":
-			if spot == at:
-				print("Q stake rejected at plot for ", design, ": ", why)
-			continue
-		if Sim.execute(cmd) == "":
-			return true
-	return false

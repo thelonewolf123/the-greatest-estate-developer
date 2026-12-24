@@ -1,36 +1,36 @@
 class_name VillageRequests
 extends Node
 ## Presents the village's requests (VillageSystem): the villager who is asking
-## gets the "!" cue and calls Ethan over; talking to them plays the ask and
+## gets the "!" cue and calls Lloyd over; talking to them plays the ask and
 ## takes the request on; when it is solved they thank him. The story's own
 ## scenes always come first: a character a story scene is waiting on is left
 ## to the story.
 
 const ASK := {
 	"food": [
-		["Ethan", "You look worried."],
+		["Lloyd", "You look worried."],
 		["{asker}", "We're down to {detail}. Eleven mouths, and the children eat first."],
 		["{asker}", "Berries, roots, whatever you can find. Bring it to the stores and we'll make it last."],
-		["Ethan", "I'll find food."],
+		["Lloyd", "I'll find food."],
 	],
 	"firewood": [
 		["{asker}", "The fire's starving. {detail_cap} in the stores, and the nights out here bite."],
-		["{asker}", "Deadwood burns best. Soak it up or carry it, I don't care how. Just get it to the stores."],
-		["Ethan", "Leave it to me."],
+		["{asker}", "Deadwood burns best. Split it or carry it, I don't care how. Just get it to the stores."],
+		["Lloyd", "Leave it to me."],
 	],
 	"shelter": [
 		["{asker}", "People are sleeping on bare ground. {detail_cap}."],
 		["{asker}", "Help us get roofs up. Logs and planks to the building sites, and we'll do the rest."],
-		["Ethan", "Then let's build."],
+		["Lloyd", "Then let's build."],
 	],
 	"fields": [
 		["{asker}", "The grain won't wait. {detail_cap}."],
 		["{asker}", "Help us get the field sown and keep the soil wet. Water is everything out here."],
-		["Ethan", "Water I understand. I'll help."],
+		["Lloyd", "Water I understand. I'll help."],
 	],
 }
 const THANKS := {
-	"food": "The stores are full enough to sleep on. Thank you, little one.",
+	"food": "The stores are full enough to sleep on. Thank you, Master Lloyd.",
 	"firewood": "Listen to that fire. You did that.",
 	"shelter": "A roof. An actual roof. They'll remember who helped raise it.",
 	"fields": "Look at that soil, dark and wet. We might eat this winter after all.",
@@ -88,7 +88,7 @@ func _sync_cue() -> void:
 	var req := current()
 	var want: Node3D = null
 	var hour := Sim.world.clock.hour() if Sim.world != null else 12
-	# Nobody calls Ethan over at night: the asker goes to bed and asks tomorrow.
+	# Nobody calls Lloyd over at night: the asker goes to bed and asks tomorrow.
 	if str(req.get("state", "")) == "asking" and hour >= 7 and hour < 20:
 		want = _npc(str(req.get("asker", "")))
 	if want != null and _story_owns(want):
@@ -139,7 +139,7 @@ func _accept() -> void:
 
 func _ask_lines(req: Dictionary) -> Array:
 	var need := str(req.get("need", ""))
-	var name := str((Defs.citizens.get(str(req.get("asker", "")), {}) as Dictionary).get("name", "Mira"))
+	var name := str((Defs.citizens.get(str(req.get("asker", "")), {}) as Dictionary).get("name", "Estate Steward"))
 	var detail := str(((Sim.world.flags.get("village", {}) as Dictionary).get("needs", {}) as Dictionary).get(need, {}).get("detail", ""))
 	var out: Array = []
 	for pair in ASK.get(need, []):
@@ -163,7 +163,7 @@ func offers_party(npc_id: String) -> bool:
 		return false
 	if VillageSystem.in_party(Sim.world, cid):
 		return true
-	if CrimeSystem.state_at_least(Sim.world, "uneasy") or SocialSystem.opinion_of_ethan(Sim.world, cid) < -20.0:
+	if CrimeSystem.state_at_least(Sim.world, "uneasy") or SocialSystem.opinion_of_lloyd(Sim.world, cid) < -20.0:
 		return false
 	var age := int((Defs.citizens.get(npc_id, {}) as Dictionary).get("age", 30))
 	return age >= CitizenSystem.ADULT_AGE and VillageSystem.party_room(Sim.world) > 0 \

@@ -1,12 +1,12 @@
 {
- "_doc": "Short spoken lines villagers say on their own (docs/NPC_AI.md §5.7). lines[key][trigger] = [text, ...]. Voiced by story-src/gen-voices.mjs under the citizen's display name. convos are overheard NPC-to-NPC exchanges: [speaker key, text] pairs. dialogue: Mira's lines in VillageMood (voiced, kept in sync by hand).",
+ "_doc": "Short spoken lines villagers say on their own (docs/NPC_AI.md §5.7). lines[key][trigger] = [text, ...]. Voiced by story-src/gen-voices.mjs under the citizen's display name. convos are overheard NPC-to-NPC exchanges: [speaker key, text] pairs. dialogue: Estate Steward's lines in VillageMood (voiced, kept in sync by hand).",
  "cooldown": 30.0,
  "global": 6.0,
  "lines": {
-  "mira": {
+  "steward": {
    "greet": [
     "There you are. Keep your eyes open out there.",
-    "Little one. Good to see you whole."
+    "Young master. Good to see you whole."
    ],
    "wary": [
     "I'm watching you. Remember that."
@@ -50,9 +50,6 @@
    "fight_seen": [
     "Stay clear of it, everyone!"
    ],
-   "new_form": [
-    "You've changed again. Is there no end to you?"
-   ],
    "bump": [
     "Mind where you're going."
    ],
@@ -79,10 +76,10 @@
     "We remember. We always remember."
    ],
    "listen": [
-    "Go on, Wen. Tell it again."
+    "Go on, Doctor. Tell it again."
    ]
   },
-  "garth": {
+  "excavator": {
    "greet": [
     "Ground's dry today. Good for digging.",
     "Morning. Mind the trench."
@@ -91,7 +88,7 @@
     "You keep your distance from me."
    ],
    "greet_back_warm": [
-    "Ha! Good to see you, little engineer."
+    "Ha! Good to see you, engineer."
    ],
    "greet_back_cold": [
     "Hm. Busy."
@@ -127,10 +124,7 @@
     "Ha! That's how it's done."
    ],
    "fight_seen": [
-    "Get it, slime!"
-   ],
-   "new_form": [
-    "What in the deep earth is that shape?"
+    "Get it, Master Lloyd!"
    ],
    "bump": [
     "Easy there."
@@ -149,7 +143,7 @@
     "Doesn't feel right, one less shovel."
    ],
    "whisper": [
-    "Did you hear what they said about the slime?"
+    "Did you hear what they said about Lloyd?"
    ],
    "get_out": [
     "You're not welcome here. Go."
@@ -161,7 +155,7 @@
     "I like this one."
    ]
   },
-  "ben": {
+  "porter": {
    "greet": [
     "Hey. Need something lifted?",
     "All right?"
@@ -170,7 +164,7 @@
     "Don't."
    ],
    "greet_back_warm": [
-    "Heh. Hello, little one."
+    "Heh. Hello, young master."
    ],
    "greet_back_cold": [
     "What."
@@ -208,9 +202,6 @@
    "fight_seen": [
     "Watch yourself!"
    ],
-   "new_form": [
-    "New shape. Fine by me."
-   ],
    "bump": [
     "Oof. Small but solid."
    ],
@@ -240,7 +231,7 @@
     "Shh. She's starting."
    ]
   },
-  "elsie": {
+  "farmer": {
    "greet": [
     "Have you seen the fields? They're starting to come up.",
     "Hello! Isn't the light lovely today?"
@@ -287,9 +278,6 @@
    "fight_seen": [
     "Be careful!"
    ],
-   "new_form": [
-    "Oh! You look different. I like it."
-   ],
    "bump": [
     "Oh! Sorry, sorry."
    ],
@@ -319,9 +307,9 @@
     "I love this story."
    ]
   },
-  "nina": {
+  "apprentice": {
    "greet": [
-    "Slime! Slime! Can you bounce?",
+    "Master Lloyd! Can I see Ppodong?",
     "Hi! I saved you a berry. I ate it. Sorry."
    ],
    "wary": [
@@ -344,22 +332,19 @@
     "Ow! Why'd you do that?"
    ],
    "flee": [
-    "Mira! Mira!"
+    "Estate Steward! Estate Steward!"
    ],
    "scream": [
     "Help! Somebody! There's a monster!"
    ],
    "saved": [
-    "You beat it! You're the best slime ever!"
+    "You beat it! You're the best engineer ever!"
    ],
    "beast_killed": [
     "Did you squish it? Did you?"
    ],
    "fight_seen": [
     "Get it! Get it!"
-   ],
-   "new_form": [
-    "Whoa! Do it again! Change again!"
    ],
    "bump": [
     "Boing!"
@@ -387,7 +372,7 @@
     "Tag! You're it!"
    ]
   },
-  "clara": {
+  "mason": {
    "greet": [
     "Square, level and plumb. That's my day.",
     "Mind the scaffold."
@@ -396,7 +381,7 @@
     "Keep your distance. I mean it."
    ],
    "greet_back_warm": [
-    "Hello, slime. Here to measure something?"
+    "Hello, Master Lloyd. Here to measure something?"
    ],
    "greet_back_cold": [
     "I'm working."
@@ -434,9 +419,6 @@
    "fight_seen": [
     "Brace yourself!"
    ],
-   "new_form": [
-    "Different proportions. Interesting."
-   ],
    "bump": [
     "You're in my sightline."
    ],
@@ -454,7 +436,7 @@
     "Their spot at the fire's still empty."
    ],
    "whisper": [
-    "The numbers don't add up. Neither does that slime."
+    "The numbers don't add up. Neither does his estimate."
    ],
    "get_out": [
     "Out. You don't build here any more."
@@ -466,22 +448,22 @@
     "Quiet, everyone."
    ]
   },
-  "tom": {
+  "sawyer": {
    "greet": [
-    "Ah, the little one. Mind the axe.",
+    "Ah, the young master. Mind the axe.",
     "Cut with the grain, lad. Always with the grain."
    ],
    "wary": [
     "I've felled bigger than you. Keep back."
    ],
    "greet_back_warm": [
-    "Heh. Good to see you, little sprout."
+    "Heh. Good to see you, young master."
    ],
    "greet_back_cold": [
     "Hmph."
    ],
    "antagonized": [
-    "Respect your elders, slime."
+    "Respect your elders, Master Lloyd."
    ],
    "gift": [
     "Well now. That's thoughtful."
@@ -512,9 +494,6 @@
    ],
    "fight_seen": [
     "Go on, give it what for!"
-   ],
-   "new_form": [
-    "Another shape, eh? Wonders never cease."
    ],
    "bump": [
     "Steady, steady."
@@ -548,7 +527,7 @@
     "There. A little bird. Or a fish."
    ]
   },
-  "ivy": {
+  "clerk": {
    "greet": [
     "I've written down everything we stored today.",
     "Hello. You're in the ledger, you know."
@@ -592,9 +571,6 @@
    "fight_seen": [
     "Keep away from it!"
    ],
-   "new_form": [
-    "A new form. I'll need a new page."
-   ],
    "bump": [
     "Excuse me."
    ],
@@ -612,7 +588,7 @@
     "I wrote their name today. The last time."
    ],
    "whisper": [
-    "The records say they were last seen with the slime."
+    "The records say they were last seen with Lloyd."
    ],
    "get_out": [
     "You're struck from the records. Leave."
@@ -624,9 +600,9 @@
     "I'm writing this one down."
    ]
   },
-  "wen": {
+  "physician": {
    "greet": [
-    "Come here, little one, let Granny look at you.",
+    "Come here, young master, let Granny look at you.",
     "Are you eating? You look thin. Well, thinner."
    ],
    "wary": [
@@ -668,9 +644,6 @@
    "fight_seen": [
     "Mind yourself!"
    ],
-   "new_form": [
-    "Another shape. You'll catch your death."
-   ],
    "bump": [
     "Oh! Careful, dear."
    ],
@@ -701,7 +674,7 @@
     "Long ago, a wolf the size of a hill came down from the north…"
    ]
   },
-  "rowan": {
+  "guard": {
    "greet": [
     "Quiet out there. Too quiet.",
     "Watch is mine tonight."
@@ -753,9 +726,6 @@
     "Behind me! I've got it!",
     "Over here, beast!"
    ],
-   "new_form": [
-    "New shape. Noted."
-   ],
    "bump": [
     "Watch it."
    ],
@@ -788,7 +758,7 @@
     "Don't mind me."
    ]
   },
-  "hana": {
+  "cook": {
    "greet": [
     "You hungry? You look hungry.",
     "Stew's on. Come back at supper."
@@ -835,9 +805,6 @@
    "fight_seen": [
     "Get away from it, love!"
    ],
-   "new_form": [
-    "New shape, same appetite, I bet."
-   ],
    "bump": [
     "Mind the soup!"
    ],
@@ -859,7 +826,7 @@
     "I made their favourite tonight. Out of habit."
    ],
    "whisper": [
-    "I heard Ivy say… no, never mind."
+    "I heard the clerk say… no, never mind."
    ],
    "get_out": [
     "No food for you. Out."
@@ -870,349 +837,257 @@
    "listen": [
     "Oh, I love this part."
    ]
-  },
-  "fennick": {
-   "greet": [
-    "Found anything shiny? No? Me neither.",
-    "Hey hey, slime."
-   ],
-   "wary": [
-    "Nope. Not getting near you."
-   ],
-   "greet_back_warm": [
-    "Heh! Hey, friend."
-   ],
-   "greet_back_cold": [
-    "Yeah, whatever."
-   ],
-   "antagonized": [
-    "Ooh, tough slime. Scary."
-   ],
-   "gift": [
-    "Ooh, mine? Thanks!"
-   ],
-   "hit_accident": [
-    "Ow! Hey!"
-   ],
-   "hit_angry": [
-    "Quit it!"
-   ],
-   "fight": [
-    "Fine! Let's go!"
-   ],
-   "flee": [
-    "I'm faster than you!"
-   ],
-   "down": [
-    "Ugh… not again…"
-   ],
-   "scream": [
-    "Help! Help! It's got me!"
-   ],
-   "saved": [
-    "Wow. You came back for me?"
-   ],
-   "beast_killed": [
-    "Dibs on the teeth."
-   ],
-   "fight_seen": [
-    "Whoa, look at it go!"
-   ],
-   "new_form": [
-    "Cool shape. Can I try?"
-   ],
-   "bump": [
-    "Oi, personal space."
-   ],
-   "work": [
-    "Scavenging's an art, you know."
-   ],
-   "night": [
-    "Night already? Ugh."
-   ],
-   "injured": [
-    "Ow. Ow. Ow."
-   ],
-   "grief": [
-    "They were all right, you know?"
-   ],
-   "whisper": [
-    "Everyone's on edge. Weird vibes."
-   ],
-   "get_out": [
-    "Better run, slime."
-   ],
-   "mourn": [
-    "See ya. Somewhere."
-   ],
-   "listen": [
-    "Okay, okay, I'm listening."
-   ]
   }
  },
  "convos": [
   [
    [
-    "garth",
+    "excavator",
     "Water won't climb that ridge on its own."
    ],
    [
-    "clara",
+    "mason",
     "Then we build it a ramp. A very long, very level ramp."
    ],
    [
-    "garth",
+    "excavator",
     "You and your levels."
    ]
   ],
   [
    [
-    "hana",
-    "You've not eaten since dawn, Ben."
+    "cook",
+    "You've not eaten since dawn, porter."
    ],
    [
-    "ben",
+    "porter",
     "Busy."
    ],
    [
-    "hana",
+    "cook",
     "Busy and fainting. Sit. Eat."
    ]
   ],
   [
    [
-    "tom",
+    "sawyer",
     "When I was your age, girl, we felled oaks with stone axes."
    ],
    [
-    "elsie",
-    "You've said, Tom."
+    "farmer",
+    "You've said, sawyer."
    ],
    [
-    "tom",
+    "sawyer",
     "Well, it bears repeating."
    ]
   ],
   [
    [
-    "ivy",
+    "clerk",
     "We're four planks short of what the ledger says."
    ],
    [
-    "clara",
+    "mason",
     "Then the ledger's wrong."
    ],
    [
-    "ivy",
+    "clerk",
     "The ledger is never wrong."
    ]
   ],
   [
    [
-    "rowan",
+    "guard",
     "Saw tracks by the brook. Big ones."
    ],
    [
-    "mira",
+    "steward",
     "Double the watch tonight."
    ],
    [
-    "rowan",
+    "guard",
     "Already done."
    ]
   ],
   [
    [
-    "nina",
-    "Granny, why is the slime squishy?"
-   ],
-   [
-    "wen",
-    "Because it's young, dear. Like you."
-   ],
-   [
-    "nina",
-    "I'm not squishy!"
-   ]
-  ],
-  [
-   [
-    "elsie",
+    "farmer",
     "If the rain holds off, we'll have beans in a fortnight."
    ],
    [
-    "hana",
+    "cook",
     "Beans! Oh, I could kiss you."
    ]
   ],
   [
    [
-    "ben",
-    "How's the back, Tom?"
+    "porter",
+    "How's the back, sawyer?"
    ],
    [
-    "tom",
+    "sawyer",
     "Still attached. Mostly."
    ]
   ],
   [
    [
-    "mira",
+    "steward",
     "We need more hands on the walls."
    ],
    [
-    "clara",
+    "mason",
     "We need more walls for the hands."
    ],
    [
-    "mira",
+    "steward",
     "You know what I mean."
    ]
   ],
   [
    [
-    "fennick",
-    "Found a spoon. Bent, but a spoon."
+    "physician",
+    "You're limping, guard."
    ],
    [
-    "ivy",
-    "One spoon, bent. Noted."
-   ]
-  ],
-  [
-   [
-    "wen",
-    "You're limping, Rowan."
-   ],
-   [
-    "rowan",
+    "guard",
     "It's nothing."
    ],
    [
-    "wen",
+    "physician",
     "Sit. Now."
    ]
   ],
   [
    [
-    "garth",
-    "That slime knows more about water than I do."
+    "excavator",
+    "Lloyd knows more about water than I do."
    ],
    [
-    "mira",
-    "Don't tell it that. It'll get ideas."
+    "steward",
+    "Don’t tell him that. He’ll get ideas."
    ]
   ],
   [
    [
-    "hana",
+    "cook",
     "Who keeps eating the berries before supper?"
    ],
    [
-    "nina",
+    "apprentice",
     "…Not me."
    ]
   ],
   [
    [
-    "rowan",
-    "Did you see where the slime went last night?"
+    "guard",
+    "Did you see where Lloyd went last night?"
    ],
    [
-    "ivy",
+    "clerk",
     "Out past the ridge. Alone. Again."
    ],
    [
-    "rowan",
+    "guard",
     "Hm."
    ]
   ],
   [
    [
-    "clara",
+    "mason",
     "That roof will hold through anything."
    ],
    [
-    "tom",
+    "sawyer",
     "Said the last builder. Before the storm."
    ]
   ],
   [
    [
-    "elsie",
+    "farmer",
     "Do you think we'll ever go home?"
    ],
    [
-    "mira",
+    "steward",
     "This is home now. We make it so."
+   ]
+  ],
+  [
+   [
+    "apprentice",
+    "How does the floor get warm without a fire in the room?"
+   ],
+   [
+    "mason",
+    "There are flues under the stones. Lloyd drew the plan."
    ]
   ]
  ],
  "suspicious_convos": [
   [
    [
-    "garth",
-    "Where was it when it happened?"
+    "excavator",
+    "Where was Lloyd when it happened?"
    ],
    [
-    "ivy",
+    "clerk",
     "Out past the ridge. With them."
    ],
    [
-    "garth",
+    "excavator",
     "That's what I thought."
    ]
   ],
   [
    [
-    "hana",
-    "I don't want it near the children."
+    "cook",
+    "I don't want him near the children."
    ],
    [
-    "mira",
+    "steward",
     "Neither do I."
    ]
   ],
   [
    [
-    "rowan",
-    "I'm keeping an eye on it."
+    "guard",
+    "I'm keeping an eye on him."
    ],
    [
-    "ben",
+    "porter",
     "Good. Somebody should."
    ]
   ],
   [
    [
-    "elsie",
-    "It was so kind before."
+    "farmer",
+    "He was so kind before."
    ],
    [
-    "wen",
+    "physician",
     "Things change, dear. People change."
    ]
   ]
  ],
  "dialogue": [
   {
-   "s": "Mira",
+   "s": "Estate Steward",
    "t": "You've no place here any more. If you want us to listen, fill our stores with food. Then we'll talk."
   },
   {
-   "s": "Mira",
+   "s": "Estate Steward",
    "t": "People are frightened of you. Is there something you want to tell me?"
   },
   {
-   "s": "Mira",
+   "s": "Estate Steward",
    "t": "Give them time. Work hard, help where you can. They'll come round."
   },
   {
-   "s": "Mira",
+   "s": "Estate Steward",
    "t": "…Thank you for telling me. It doesn't undo it. But it's a start."
   },
   {
-   "s": "Mira",
+   "s": "Estate Steward",
    "t": "Hm. I hope that's the truth."
   }
  ]

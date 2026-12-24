@@ -1,5 +1,5 @@
 extends Node
-# Chapter 2's village feeds itself with no help from Ethan (2026-12-12
+# Chapter 2's village feeds itself with no help from Lloyd (2026-12-12
 # playtest: food ran out on day 3.4, the first harvest wasn't until day 5-6,
 # and by day 6 every villager had left, so the chapter could never finish).
 # The refugees' rations bridge to the first harvest; foraging grows with hunger.
@@ -34,7 +34,7 @@ func _ready() -> void:
 	var w: SimWorld = Sim.world
 	Sim.running = false
 	var tpd: int = w.clock.ticks_per_day
-	# Ethan's hearth quest: the camp gets its hearth (and cook) on day one.
+	# Lloyd's hearth quest: the camp gets its hearth (and cook) on day one.
 	ConstructionSystem.place_complete(w, "hearth", CitizenSystem.settlement_pos(w) + Vector3(4, 0, -6), 0.0)
 	var pop0 := CitizenSystem.present(w).size()
 	var low := 1 << 30

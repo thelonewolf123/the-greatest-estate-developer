@@ -1,7 +1,7 @@
 class_name ForageSystem
 extends SimSystem
 ## Wild finds (loose stone, deadwood, berry bushes) as part of the saved world.
-## Before, they were scenery the Spawner re-created whenever Ethan walked back
+## Before, they were scenery the Spawner re-created whenever Lloyd walked back
 ## into range, so a taken stone came back: an infinite-stone glitch.
 ## Now each find is a record in store "forage":
 ##   {kind, pos, yield: {item_def: count}, regrow_days, taken, regrow_at, by}
@@ -96,7 +96,7 @@ func _validate_take(world: SimWorld, cmd: SimCommand) -> String:
 	return ""
 
 
-## Ethan absorbing a find (actor -1); his Devourable drops the yield itself.
+## Lloyd collecting a find (actor -1); his FieldPickup drops the yield itself.
 func _apply_take(world: SimWorld, cmd: SimCommand) -> void:
 	_take(world, int(cmd.args.get("id", -1)), cmd.actor, false)
 
@@ -197,7 +197,7 @@ func _post_jobs(world: SimWorld) -> void:
 func _step(world: SimWorld, job_id: int, job: Dictionary, _citizen_id: int, record: Dictionary) -> void:
 	var node_id := int(job.get("target", 0))
 	if is_taken(world, node_id):
-		JobSystem.complete(world, job_id)   # somebody (Ethan?) beat them to it
+		JobSystem.complete(world, job_id)   # somebody (Lloyd?) beat them to it
 		return
 	var pos := Items.vec((world.store("forage")[node_id] as Dictionary).get("pos", []))
 	var here := Items.vec(record.get("pos", []))

@@ -4,9 +4,9 @@ extends SimSystem
 ## (docs/NPC_AI.md §5.4–5.5). Deterministic and saved.
 ##
 ## Citizen record: "health" (0..100), "injured", "down_until" (essential
-## characters are knocked down, never killed), "susp" (suspicion of Ethan,
-## 0..100), "grief_until", "died_tick", "killer" (-1 Ethan, 0 the wild),
-## "body_found", "buried", "with_ethan" (last tick out in his party).
+## characters are knocked down, never killed), "susp" (suspicion of Lloyd,
+## 0..100), "grief_until", "died_tick", "killer" (-1 Lloyd, 0 the wild),
+## "body_found", "buried", "with_lloyd" (last tick out in his party).
 ## Village (flags.village): "state" calm|uneasy|suspicious|hostile|exiled,
 ## "crimes", "funerals", "graves", "atone_food", "atoned_today".
 
@@ -16,7 +16,7 @@ const STATES := ["calm", "uneasy", "suspicious", "hostile", "exiled"]
 const THRESHOLDS := [0.0, 15.0, 35.0, 60.0, 85.0]   ## village suspicion where each state starts
 const DOWN_HOURS := 1.0
 const SEARCH_AFTER_HOURS := 6.0
-const EVIDENCE_HOURS := 3.0          ## out with Ethan this recently = he was the last one seen with them
+const EVIDENCE_HOURS := 3.0          ## out with Lloyd this recently = he was the last one seen with them
 const GRIEF_DAYS := 2.0
 const FUNERAL_HOUR := 18
 const FUNERAL_LEN_HOURS := 1.0
@@ -124,7 +124,7 @@ func _validate_hit(world: SimWorld, cmd: SimCommand) -> String:
 	return ""
 
 
-## Ethan hit a villager (actor -1). witnesses: who saw it (the presentation
+## Lloyd hit a villager (actor -1). witnesses: who saw it (the presentation
 ## layer's perception decides that; the sim records it).
 func _apply_hit(world: SimWorld, cmd: SimCommand) -> void:
 	var cid := int(cmd.args.get("citizen", 0))
@@ -221,7 +221,7 @@ static func kill(world: SimWorld, cid: int, by: int, witnesses: Array) -> void:
 	r["body_found"] = not seen.is_empty()
 	var v := village(world)
 	if by == -1:
-		var recent_party := world.clock.tick - int(r.get("with_ethan", -99999)) < int(EVIDENCE_HOURS * HOUR)
+		var recent_party := world.clock.tick - int(r.get("with_lloyd", -99999)) < int(EVIDENCE_HOURS * HOUR)
 		var crimes: Array = v.get("crimes", [])
 		crimes.append({"victim": cid, "tick": world.clock.tick, "witnessed": not seen.is_empty(),
 			"evidence": recent_party, "confessed": false, "reported": false})
@@ -259,7 +259,7 @@ static func _post_report(world: SimWorld, witness: int, victim: int) -> void:
 
 
 ## Someone learns a villager is dead (saw it, was told, found the body).
-static func on_learned_death(world: SimWorld, cid: int, victim: int, by_ethan: bool) -> void:
+static func on_learned_death(world: SimWorld, cid: int, victim: int, by_lloyd: bool) -> void:
 	var r: Dictionary = world.store("citizens").get(cid, {})
 	if r.is_empty() or cid == victim:
 		return
@@ -268,7 +268,7 @@ static func on_learned_death(world: SimWorld, cid: int, victim: int, by_ethan: b
 		if world.clock.tick >= int(r.get("grief_until", 0)):
 			SocialSystem.remember(world, cid, "grief", victim, -1.0, "seen", victim)
 		r["grief_until"] = world.clock.tick + int(GRIEF_DAYS * world.clock.ticks_per_day)
-	if by_ethan and SocialSystem.has_memory(world, cid, "heard_kill", victim):
+	if by_lloyd and SocialSystem.has_memory(world, cid, "heard_kill", victim):
 		add_susp(world, cid, 45.0)
 
 
@@ -390,9 +390,9 @@ func _tick_funerals(world: SimWorld) -> void:
 			world.emit("funeral_started", {"victim": victim})
 		if world.clock.tick >= int(f.get("start", 0)) and world.clock.tick < int(f.get("end", 0)) \
 				and not bool(f.get("attended", false)):
-			var ethan := SocialSystem.ethan_pos(world)
+			var lloyd := SocialSystem.lloyd_pos(world)
 			var grave := Items.vec(f.get("pos", []))
-			if ethan != Vector3.INF and Vector2(ethan.x - grave.x, ethan.z - grave.z).length() < 12.0:
+			if lloyd != Vector3.INF and Vector2(lloyd.x - grave.x, lloyd.z - grave.z).length() < 12.0:
 				f["attended"] = true
 				for cid in CitizenSystem.present(world):
 					SocialSystem.remember(world, cid, "funeral_attended", -1, 5.0, "seen", victim)
@@ -483,7 +483,7 @@ func _validate_present(world: SimWorld, cmd: SimCommand) -> String:
 	return "" if str(r.get("status", "")) == "present" else "nobody there"
 
 
-## Ethan killed the beast that was mauling them.
+## Lloyd killed the beast that was mauling them.
 func _apply_saved(world: SimWorld, cmd: SimCommand) -> void:
 	var cid := int(cmd.args.get("citizen", 0))
 	if SocialSystem.remember(world, cid, "saved_me", -1, 25.0):
@@ -498,7 +498,7 @@ func _validate_confess(world: SimWorld, _cmd: SimCommand) -> String:
 	return "nothing to confess"
 
 
-## Ethan owns up: they know for sure now, but honesty counts.
+## Lloyd owns up: they know for sure now, but honesty counts.
 func _apply_confess(world: SimWorld, _cmd: SimCommand) -> void:
 	for c in village(world).get("crimes", []):
 		c["confessed"] = true
@@ -512,7 +512,7 @@ func _validate_atone(_world: SimWorld, _cmd: SimCommand) -> String:
 	return ""
 
 
-## Ethan stored goods for the village. While anyone suspects him, each stack
+## Lloyd stored goods for the village. While anyone suspects him, each stack
 ## eases it a little (capped daily); while exiled, food buys a hearing.
 func _apply_atone(world: SimWorld, cmd: SimCommand) -> void:
 	atone(world, float(cmd.args.get("stacks", 1)), int(cmd.args.get("food", 0)))

@@ -1,7 +1,7 @@
 extends Node
 # Automated playtest: plays the whole story like a player would (real inputs:
 # camera-relative WASD along nav paths, jumping when blocked, E to talk and
-# devour, lock-on + attack in fights, reading dialogue at a human pace, the
+# collect, lock-on + attack in fights, reading dialogue at a human pace, the
 # village building with fast-forward and rest), then tries the sandbox verbs
 # (cut, plant, mark, journal, pause). Run under Movie Maker to record it.
 #
@@ -83,7 +83,7 @@ func _ready() -> void:
 				transcript.append("[%s] (sub) %s: %s" % [_ts(), str(l.get("speaker", "")), str(l.get("text", ""))]))
 	E.toast.connect(func(t): toasts.append([vt(), str(t)]); transcript.append("[%s] (toast) %s" % [_ts(), t]))
 	E.villager_bark.connect(func(k, trig, text): transcript.append("[%s] (bark %s/%s) %s" % [_ts(), k, trig, text]))
-	E.player_died.connect(func(): deaths += 1; _cur["deaths"] = int(_cur.get("deaths", 0)) + 1; finding("death", "Ethan died", true))
+	E.player_died.connect(func(): deaths += 1; _cur["deaths"] = int(_cur.get("deaths", 0)) + 1; finding("death", "Lloyd died", true))
 	E.player_damaged.connect(func(a): dmg_taken += a; _cur["damage"] = float(_cur.get("damage", 0.0)) + a)
 	E.quest_completed.connect(func(q): transcript.append("[%s] === quest complete: %s" % [_ts(), q.get("title", "")]))
 	E.objective_changed.connect(func(q): transcript.append("[%s] (objective) %s" % [_ts(), str(q.get("objective", ""))]))
@@ -335,7 +335,7 @@ func hostiles(radius: float, kind := "") -> Array:
 
 
 var _defending := false
-## Fight back when something is actually attacking Ethan.
+## Fight back when something is actually attacking Lloyd.
 func defend() -> void:
 	if _defending:
 		return
@@ -504,13 +504,13 @@ func _play(q: Dictionary) -> void:
 			await pf(4)
 			await tap("interact")
 			await pf(20)
-		"devour":
+		"collect":
 			var target := str(q.target)
-			var pick = main.story._nearest_devourable(target)
+			var pick = main.story._nearest_field_pickup(target)
 			if pick == null:
 				await walk_to(func(): return main.story.marker(), 4.0, "where %s should be" % target, 40.0)
 				await pf(30); return
-			await walk_to(func(): return pick.global_position if is_instance_valid(pick) else Vector3.INF, 1.4, "a %s to devour" % target)
+			await walk_to(func(): return pick.global_position if is_instance_valid(pick) else Vector3.INF, 1.4, "a %s to collect" % target)
 			if is_instance_valid(pick):
 				face(pick.global_position)
 				var its = pick.find_children("*", "Interactable", true, false)
@@ -546,8 +546,8 @@ func _help(q: Dictionary) -> void:
 			if str(q.type) == "talk":
 				var npc = main.story._find_npc(str(q.target))
 				if npc != null and npc.get("_interactable") != null: npc._interactable.interact(p)
-		"devour":
-			var pick = main.story._nearest_devourable(str(q.target))
+		"collect":
+			var pick = main.story._nearest_field_pickup(str(q.target))
 			if pick != null:
 				var its = pick.find_children("*", "Interactable", true, false)
 				if its.size() > 0: its[0].interact(p)
@@ -774,7 +774,7 @@ func _write() -> void:
 		"samples": samples, "toasts": toasts, "engine_log": logger.entries,
 		"final": {"day": snappedf(float(Sim.world.clock.tick) / Sim.world.clock.ticks_per_day, 0.01),
 			"pop": CitizenSystem.present(Sim.world).size(), "built": G.state.get("built", []),
-			"forms": G.state.get("forms", []), "skills": G.state.get("skills", {}),
+			"powers": G.state.powers, "skills": G.state.get("skills", {}),
 			"stores": Items.stockpile_totals(Sim.world), "village": VillageSystem.plans(Sim.world)},
 	}
 	var f := FileAccess.open(out + "/report.json", FileAccess.WRITE)

@@ -1,6 +1,6 @@
 extends Node
 # Story characters live as colony villagers once the camp exists:
-#  A. Mira, Ben, Elsie, Old Tom, Clara and Nina are sim citizens (same keys)
+#  A. Estate Steward, Ben, Elsie, Old Tom, Clara and Nina are sim citizens (same keys)
 #  B. no duplicate generic body is drawn for them
 #  C. the NPC walks to wherever the sim has the villager
 #  D. over a working day they really work the job board
@@ -46,13 +46,13 @@ func _ready() -> void:
 		await f(2)
 
 	# --- A ---
-	var cast := ["mira", "ben", "elsie", "tom", "clara", "nina"]
+	var cast := ["steward", "porter", "farmer", "sawyer", "mason", "apprentice"]
 	var ok := true
 	for k in cast:
 		var n := npc(k)
 		if n == null or n.citizen_id() == 0: ok = false; print("  missing ", k)
 	check(ok, "A every story character is a villager")
-	check(str(rec("mira").get("name")) == "Mira" and str(rec("tom").get("name")) == "Old Tom", "A the villagers carry the story names")
+	check(str(rec("steward").get("name")) == "Estate Steward" and str(rec("sawyer").get("name")) == "Old Tom", "A the villagers carry the story names")
 
 	# --- B ---
 	var view: CitizenWorldView = main.find_children("*", "CitizenWorldView", true, false)[0]
@@ -101,19 +101,19 @@ func _ready() -> void:
 	check(settled < 2.0, "C each NPC stands where the sim has them, or works from as close as they can get (worst %.1f)" % settled)
 
 	# --- E ---
-	var mira := npc("mira")
+	var mira := npc("steward")
 	mira.set_story_cue(true)
 	await f(70)
-	var before := Items.vec(rec("mira").get("pos", []))
-	var held := int(rec("mira").get("hold_until", 0)) > Sim.world.clock.tick
+	var before := Items.vec(rec("steward").get("pos", []))
+	var held := int(rec("steward").get("hold_until", 0)) > Sim.world.clock.tick
 	Sim.step(20)
 	await f(5)
-	var after := Items.vec(rec("mira").get("pos", []))
-	check(held and before.distance_to(after) < 0.01, "E a story cue holds Mira where she stands")
+	var after := Items.vec(rec("steward").get("pos", []))
+	check(held and before.distance_to(after) < 0.01, "E a story cue holds Estate Steward where she stands")
 	mira.set_story_cue(false)
 	await f(70)
 	Sim.step(HOLD_TICKS_PAD)
-	check(int(rec("mira").get("hold_until", 0)) <= Sim.world.clock.tick, "E releasing the cue lets her get on with her day")
+	check(int(rec("steward").get("hold_until", 0)) <= Sim.world.clock.tick, "E releasing the cue lets her get on with her day")
 
 	# --- F: a day that looks like people, not idiots ---
 	var cpos := CitizenSystem.settlement_pos(Sim.world)

@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Slime Chronicles"
-config/description="An original slime-reincarnation action RPG."
+config/name="The Greatest Estate Developer"
+config/description="Manage the Frontera estate with Lloyd and Javier."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -24,6 +24,7 @@ Data="*res://scripts/core/data.gd"
 Defs="*res://scripts/core/defs.gd"
 Sim="*res://scripts/sim/sim.gd"
 Saves="*res://scripts/core/save_service.gd"
+Powers="*res://scripts/core/powers.gd"
 Game="*res://scripts/core/game.gd"
 Audio="*res://scripts/core/audio.gd"
 BeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"

@@ -30,13 +30,18 @@ const BINDINGS := {
 	"look_up": ["ja:3:-1"],
 	"look_down": ["ja:3:1"],
 	"jump": [KEY_SPACE, "jb:0"],                 # A / Cross
-	"dash": [KEY_SHIFT, "jb:1"],                 # B / Circle
+	"view_mode": [KEY_H],
+	"quiet": [KEY_CTRL],
+	"field_status": [KEY_U],
+	"next_banter": [KEY_Y],
+	"sprint": [KEY_SHIFT],
+	"dash": [KEY_ALT, "jb:1"],                 # B / Circle
 	"attack": ["mb:1", KEY_J, "jb:2", "ja:5:1"],  # X / Square, or RT / R2 (hold to keep firing)
 	"interact": [KEY_F, "jb:3"],                 # Y / Triangle
 	"skill": [KEY_E, "jb:10"],                  # RB / R1
 	"burst": [KEY_Q, "jb:9"],                   # LB / L1
 	"lock_on": ["mb:2", "jb:8", "ja:4:1"],       # LT / L2 (or R3)
-	"form_cycle": [KEY_R, "jb:4"],               # View / Create
+	"rotate_site": [KEY_R, "jb:4"],               # View / Create
 	"menu": [KEY_ESCAPE, "jb:6"],                # Menu / Options
 	"journal": [KEY_TAB, KEY_K, "jb:11"],        # D-pad up
 	"pickup": [KEY_G, "jb:12"],                  # D-pad down
@@ -49,6 +54,8 @@ const BINDINGS := {
 	"greet": [KEY_V],
 	"cut": [KEY_C],
 	"plant": [KEY_P],
+	"energy": [KEY_1],
+	"surge": [KEY_2],
 	"antagonize": [KEY_Z],
 	"advance": [KEY_SPACE, KEY_ENTER, "mb:1", "jb:0"],
 }
@@ -57,21 +64,21 @@ const BINDINGS := {
 # 6 Start, 8 R3, 9 LB, 10 RB, 11 D-pad up.
 
 const LABELS := {
-	"keyboard": {"move_forward": "WASD", "look": "Mouse", "jump": "Space", "dash": "Shift",
+	"keyboard": {"move_forward": "WASD", "look": "Mouse", "jump": "Space", "dash": "Alt",
 		"attack": "LMB", "interact": "F", "skill": "E", "burst": "Q", "lock_on": "RMB",
-		"form_cycle": "R", "menu": "Esc", "journal": "Tab", "advance": "Space",
+		"rotate_site": "R", "menu": "Esc", "journal": "Tab", "advance": "Space",
 		"pickup": "G", "drop": "X", "stake": "B", "mark": "M", "lens": "L", "knowledge": "N",
 		"field_size": "[ / ]", "time_speed": "T", "greet": "V", "antagonize": "Z",
 		"cut": "Hold C", "cut_progress": "C", "plant": "Hold P", "plant_progress": "P"},
 	"xbox": {"move_forward": "L-Stick", "look": "R-Stick", "jump": "A", "dash": "B",
 		"attack": "RT", "interact": "Y", "skill": "RB", "burst": "LB", "lock_on": "LT",
-		"form_cycle": "View", "menu": "Menu", "journal": "D-Pad Up", "advance": "A",
+		"rotate_site": "View", "menu": "Menu", "journal": "D-Pad Up", "advance": "A",
 		"pickup": "D-Pad Down", "drop": "D-Pad Left", "stake": "D-Pad Right",
 		"mark": "D-Pad Up+", "lens": "L3", "knowledge": "Menu › Knowledge",
 		"field_size": "D-Pad Up/Down", "time_speed": "Menu › Time"},
 	"playstation": {"move_forward": "L-Stick", "look": "R-Stick", "jump": "✕", "dash": "○",
 		"attack": "R2", "interact": "△", "skill": "R1", "burst": "L1", "lock_on": "L2",
-		"form_cycle": "Create", "menu": "Options", "journal": "D-Pad Up", "advance": "✕",
+		"rotate_site": "Create", "menu": "Options", "journal": "D-Pad Up", "advance": "✕",
 		"pickup": "D-Pad Down", "drop": "D-Pad Left", "stake": "D-Pad Right",
 		"mark": "D-Pad Up+", "lens": "L3", "knowledge": "Options › Knowledge",
 		"field_size": "D-Pad Up/Down", "time_speed": "Options › Time"},
@@ -170,7 +177,7 @@ func label(action: String) -> String:
 	return table.get(action, action)
 
 
-## "[F] Talk to Lyra" style prompt.
+## "[F] Talk to Javier" style prompt.
 func prompt(action: String, text: String) -> String:
 	return "[%s] %s" % [label(action), text]
 

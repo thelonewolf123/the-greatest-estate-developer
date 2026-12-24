@@ -134,7 +134,7 @@ func _validate_designate(world: SimWorld, cmd: SimCommand) -> String:
 		if ConstructionSystem._rect_circle_overlap(centre, half, 0.0, Items.vec(record.get("pos", [])),
 				float(record.get("radius", 0.0))):
 			return "field overlaps stockpile %d" % container_id
-	# Planted trees (and saplings) are Ethan's: a field doesn't swallow them.
+	# Planted trees (and saplings) are Lloyd's: a field doesn't swallow them.
 	var trees := world.store("trees")
 	for key in trees:
 		var t: Dictionary = trees[key]

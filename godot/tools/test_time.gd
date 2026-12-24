@@ -1,7 +1,7 @@
 extends Node
 # Fast-forward and rest (2026-12-10 player request), plus tutorial hints:
 # time speeds 1/2/4/8× (T or Pause › Time) and falls back to 1× in talk or
-# danger; at night beside a fire Ethan can rest until morning while the sim
+# danger; at night beside a fire Lloyd can rest until morning while the sim
 # lives through the night; button hints fade once learned.
 var G; var main; var hud; var tc; var fails := 0
 func f(n: int) -> void:
@@ -63,14 +63,14 @@ func _ready() -> void:
 	main.menus.close_pause(); await f(4)
 
 	# --- B: back to normal when it matters ------------------------------------
-	main.story.play_lines([{"s": "Mira", "t": "A word, little slime."}], main.story)
+	main.story.play_lines([{"s": "Estate Steward", "t": "A word, young master."}], main.story)
 	await secs(0.6)
 	check(tc.level == 0, "B a conversation drops time back to ×1")
 	await clear_talk()
 	tc.set_level(2)
 	G.damage(5.0)
 	check(tc.level == 0, "B getting hurt drops time back to ×1")
-	main.story.play_lines([{"s": "Mira", "t": "Still here."}], main.story)
+	main.story.play_lines([{"s": "Estate Steward", "t": "Still here."}], main.story)
 	await f(4)
 	await key(KEY_T)
 	check(tc.level == 0, "B time can't be hurried mid-conversation")
@@ -88,13 +88,13 @@ func _ready() -> void:
 	check(not tc._interact.enabled and tc.rest_blocked() == "it isn't night yet", "C no resting in the afternoon (%s)" % tc.rest_blocked())
 	main.daynight.skip_to(21.5)
 	await secs(0.4)
-	check(tc._interact.enabled, "C at night by the fire Ethan is offered rest (%s)" % tc.rest_blocked())
+	check(tc._interact.enabled, "C at night by the fire Lloyd is offered rest (%s)" % tc.rest_blocked())
 	G.state.hp = 30.0
 	var day0: int = Sim.world.clock.day()
 	var tick0: int = Sim.world.clock.tick
 	tc._interact.interact(main.player)
 	await f(2)
-	check(tc.resting and main.player.input_locked and Sim.speed > 50.0, "C resting locks Ethan and runs the night fast")
+	check(tc.resting and main.player.input_locked and Sim.speed > 50.0, "C resting locks Lloyd and runs the night fast")
 	for i in 40:
 		if not tc.resting: break
 		await secs(0.5)

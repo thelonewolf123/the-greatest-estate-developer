@@ -1,5 +1,5 @@
 extends Node
-# Cutting and planting trees (2026-12-10 request): Ethan cuts any tree in the
+# Cutting and planting trees (2026-12-10 request): Lloyd cuts any tree in the
 # forest with C; the stump stays for good (save/load, walking away, weeks
 # later); logs drop to pick up; villagers fell forest trees he marks; P plants
 # a fastwood sapling on soil that is full size after 30 days, and can then be
@@ -88,7 +88,7 @@ func _ready() -> void:
 	var view = main.find_children("*", "NatureWorldView", true, false)
 	check(not view.is_empty() and int(view[0].counts().stumps) >= 1, "A a stump is drawn in its place")
 
-	# --- C: villagers fell a forest tree Ethan marks -------------------------------------
+	# --- C: villagers fell a forest tree Lloyd marks -------------------------------------
 	var near := -1
 	for p in NatureSystem.props_near(camp, 75.0):
 		if NatureSystem.record_for_prop(w, p) == 0:

@@ -11,7 +11,7 @@ extends Node
 ## it forwards take_hit / brain_* calls here and implements brain_walk,
 ## brain_stop, brain_face, brain_anim and brain_model.
 
-const FIGHT_GRAZE_RADIUS := 8.0   ## a beast this close: Ethan's blows only graze villagers
+const FIGHT_GRAZE_RADIUS := 8.0   ## a beast this close: Lloyd's blows only graze villagers
 const GRAZE_BARK_EVERY := 8.0      ## seconds between "watch it!" barks in a fight
 var _grazed_at := -100.0
 const SIGHT_DAY := 25.0
@@ -23,7 +23,7 @@ const ALLY_RADIUS := 15.0
 const FORGIVE_WINDOW := 20.0                 ## seconds a first hit stays an accident
 const HOSTILE_TIME := 40.0
 const HOSTILE_LEASH := 30.0
-const HIT_SCALE := 0.45                      ## Ethan's attacks are made for beasts
+const HIT_SCALE := 0.45                      ## Lloyd's attacks are made for beasts
 const SWING_RANGE := 1.6
 const SWING_TIME := 1.4
 const SWING_DAMAGE := 6.0
@@ -34,8 +34,8 @@ const WARY_OPINION := -25.0
 const WARY_DIST := 2.6
 const BUBBLE_TIME := 3.2
 const CONVO_RADIUS := 8.0
-const GUARD := "rowan"
-const NO_FIGHT := ["nina", "wen", "ivy"]
+const GUARD := "guard"
+const NO_FIGHT := ["apprentice", "physician", "clerk"]
 const URGENT := ["hit_accident", "hit_angry", "fight", "flee", "scream", "down", "child_hit", "saved",
 	"defend", "get_out", "greet_back_warm", "greet_back_cold", "antagonized", "gift", "bump"]
 
@@ -63,9 +63,8 @@ var _greet_cd := 0.0
 var _bump_cd := 0.0
 var _ambient := 6.0
 var _sense := 0.0
-var _sees_ethan := false
-var _ethan_d := INF
-var _forms_seen: Dictionary = {}
+var _sees_lloyd := false
+var _lloyd_d := INF
 var _warned := 0.0
 var _antagonized: Array = []
 var _bubble: Label3D = null
@@ -87,7 +86,6 @@ func _ready() -> void:
 	_load_barks()
 	_build_tree()
 	_build_bubble()
-	Events.form_changed.connect(_on_form_changed)
 	Events.enemy_killed.connect(_on_enemy_killed)
 
 
@@ -155,7 +153,7 @@ func _physics_process(delta: float) -> void:
 	if _sense <= 0.0:
 		_sense = 0.2
 		_perceive()
-	if host.is_visible_in_tree() and _ethan_d < 3.0:
+	if host.is_visible_in_tree() and _lloyd_d < 3.0:
 		_social_keys()
 
 
@@ -188,10 +186,10 @@ func bold() -> float:
 
 
 func opinion() -> float:
-	return float(record().get("ethan", 0.0))
+	return float(record().get("lloyd", 0.0))
 
 
-func _ethan() -> Node3D:
+func _lloyd() -> Node3D:
 	var p := Game.player
 	if p == null or not is_instance_valid(p):
 		return null
@@ -268,9 +266,9 @@ static func witnesses(tree: SceneTree, pos: Vector3, hear: float, except: Node3D
 
 
 func _perceive() -> void:
-	var p := _ethan()
-	_ethan_d = INF if p == null else _flat(p.global_position, host.global_position)
-	_sees_ethan = p != null and _ethan_d < SIGHT_DAY and sees(p.global_position, p)
+	var p := _lloyd()
+	_lloyd_d = INF if p == null else _flat(p.global_position, host.global_position)
+	_sees_lloyd = p != null and _lloyd_d < SIGHT_DAY and sees(p.global_position, p)
 	if not alive() or Sim.world == null:
 		return
 	# A body nobody has found yet.
@@ -285,8 +283,8 @@ func _perceive() -> void:
 		if _flat(body.global_position, host.global_position) < 10.0 and sees(body.global_position, body):
 			Sim.execute(SimCommand.new("found_body", {"victim": victim, "citizen": cid()}, 0))
 			say("grief", true)
-	# Hearing a fight: a beast going for Ethan close by.
-	if p != null and _ethan_d < HEAR_FIGHT and _bark_cd <= 0.0 and randf() < 0.15:
+	# Hearing a fight: a beast going for Lloyd close by.
+	if p != null and _lloyd_d < HEAR_FIGHT and _bark_cd <= 0.0 and randf() < 0.15:
 		for e in get_tree().get_nodes_in_group("enemies"):
 			var en := e as Node3D
 			if en != null and float(en.get("hp")) > 0.0 and _flat(en.global_position, host.global_position) < HEAR_FIGHT \
@@ -294,7 +292,7 @@ func _perceive() -> void:
 				say("fight_seen")
 				break
 	# Hostile village: bold adults won't have him in camp.
-	if _sees_ethan and _ethan_d < 9.0 and not is_child() and not key in NO_FIGHT and bold() >= 0.5 \
+	if _sees_lloyd and _lloyd_d < 9.0 and not is_child() and not key in NO_FIGHT and bold() >= 0.5 \
 			and CrimeSystem.state_at_least(Sim.world, "hostile") and _hostile_until <= _now():
 		if _warned <= 0.0:
 			say("get_out", true)
@@ -328,7 +326,7 @@ func _act_down() -> int:
 func _is_hostile() -> bool:
 	if _hostile_until <= _now() or not alive():
 		return false
-	var p := _ethan()
+	var p := _lloyd()
 	if p == null or _flat(p.global_position, host.global_position) > HOSTILE_LEASH or float(Game.state.get("hp", 0.0)) <= 0.0:
 		_calm_down()
 		return false
@@ -347,7 +345,7 @@ func _fights() -> bool:
 
 func _act_hostile() -> int:
 	overriding = true
-	var p := _ethan()
+	var p := _lloyd()
 	var delta := get_physics_process_delta_time()
 	var to := p.global_position - host.global_position
 	to.y = 0.0
@@ -442,7 +440,7 @@ func _act_react() -> int:
 
 
 func _too_close_wary() -> bool:
-	if not alive() or _ethan_d > WARY_DIST or Sim.world == null:
+	if not alive() or _lloyd_d > WARY_DIST or Sim.world == null:
 		return false
 	if _dialogue_open():
 		return false
@@ -452,7 +450,7 @@ func _too_close_wary() -> bool:
 func _act_wary() -> int:
 	overriding = true
 	mode = "wary"
-	var p := _ethan()
+	var p := _lloyd()
 	var away := host.global_position - (p.global_position - host.global_position).normalized() * 2.0
 	host.call("brain_walk", away, WALK * 1.4, get_physics_process_delta_time())
 	if _bark_cd <= 0.0:
@@ -467,9 +465,9 @@ func _act_life() -> int:
 	if not alive() or not host.is_visible_in_tree():
 		return BeehaveNode.SUCCESS
 	_ambient -= get_physics_process_delta_time()
-	var p := _ethan()
-	# Bumped by a hurrying slime.
-	if p != null and _ethan_d < 0.95 and _bump_cd <= 0.0:
+	var p := _lloyd()
+	# Bumped by a hurrying Lloyd.
+	if p != null and _lloyd_d < 0.95 and _bump_cd <= 0.0:
 		var v = p.get("velocity")
 		if v is Vector3 and Vector2((v as Vector3).x, (v as Vector3).z).length() > 3.0:
 			_bump_cd = 12.0
@@ -477,7 +475,7 @@ func _act_life() -> int:
 	if _ambient > 0.0:
 		return BeehaveNode.SUCCESS
 	_ambient = randf_range(7.0, 16.0)
-	if p == null or _ethan_d > 11.0 or not _sees_ethan or _dialogue_open():
+	if p == null or _lloyd_d > 11.0 or not _sees_lloyd or _dialogue_open():
 		return BeehaveNode.SUCCESS
 	say(_ambient_trigger())
 	return BeehaveNode.SUCCESS
@@ -503,7 +501,7 @@ func _ambient_trigger() -> String:
 		"mourn": return "mourn"
 		"job", "work": return "work"
 		"sleep": return ""
-	if _greet_cd <= 0.0 and _ethan_d < 7.0:
+	if _greet_cd <= 0.0 and _lloyd_d < 7.0:
 		_greet_cd = 180.0
 		return "wary" if opinion() < WARY_OPINION else "greet"
 	if _hour() >= 20.5:
@@ -525,7 +523,7 @@ func _dialogue_open() -> bool:
 
 # --- being hit --------------------------------------------------------------------
 
-## A blow from Ethan (from = a position) or from a beast (from = the beast).
+## A blow from Lloyd (from = a position) or from a beast (from = the beast).
 func take_hit(amount: float, element: String, from: Variant) -> void:
 	if not alive() or Sim.world == null:
 		return
@@ -542,7 +540,7 @@ func take_hit(amount: float, element: String, from: Variant) -> void:
 		# Caught by a swing meant for the beast they're fighting beside: a
 		# graze, not a crime. Rowan holding a thornhound took twelve
 		# "You hurt Rowan" in thirty seconds and the whole camp turned on
-		# Ethan (2026-12-12 playtest).
+		# Lloyd (2026-12-12 playtest).
 		if _now() - _grazed_at > GRAZE_BARK_EVERY:
 			_grazed_at = _now()
 			say("hit_accident", true)
@@ -572,7 +570,7 @@ func take_hit(amount: float, element: String, from: Variant) -> void:
 
 
 ## A live beast close by: blows that land on this villager now are the
-## mess of a shared fight, not Ethan turning on them.
+## mess of a shared fight, not Lloyd turning on them.
 func _in_a_fight() -> bool:
 	for e in get_tree().get_nodes_in_group("enemies"):
 		var en := e as Node3D
@@ -591,7 +589,7 @@ func _on_fell() -> void:
 	_rally()
 
 
-## Fight (or flee from) Ethan; friends nearby, and the whole party out in the
+## Fight (or flee from) Lloyd; friends nearby, and the whole party out in the
 ## wild, join in.
 func become_hostile(rally: bool) -> void:
 	if not alive() or is_child():
@@ -645,7 +643,7 @@ func hunted(beast: Node3D) -> void:
 func saved_from(beast: Node3D) -> void:
 	if _beast == beast:
 		_beast = null
-	var p := _ethan()
+	var p := _lloyd()
 	if p != null and _flat(p.global_position, host.global_position) < 25.0 and alive():
 		Sim.execute(SimCommand.new("npc_saved", {"citizen": cid()}, -1))
 		say("saved", true)
@@ -661,18 +659,10 @@ func _on_enemy_killed(_kind: String, at: Vector3) -> void:
 		say("beast_killed")
 
 
-func _on_form_changed(form_id: String) -> void:
-	if form_id == "" or _forms_seen.has(form_id) or not _sees_ethan or _ethan_d > 12.0:
-		return
-	_forms_seen[form_id] = true
-	if form_id != "slime":
-		say("new_form")
-
-
 # --- greet / antagonise / gift ----------------------------------------------------
 
-## V greets (or gives what Ethan carries), Z antagonises: the villager closest
-## in front of Ethan answers.
+## V greets (or gives what Lloyd carries), Z antagonises: the villager closest
+## in front of Lloyd answers.
 func _social_keys() -> void:
 	if not InputMap.has_action("greet") or Sim.world == null or not alive() or _dialogue_open():
 		return
@@ -682,7 +672,7 @@ func _social_keys() -> void:
 		return
 	if not _is_target():
 		return
-	var p := _ethan()
+	var p := _lloyd()
 	_react_at = p.global_position
 	_react_until = _now() + 1.4
 	var hud := get_tree().get_first_node_in_group("hud")
@@ -706,9 +696,9 @@ func _social_keys() -> void:
 	say("greet_back_warm" if opinion() >= -5.0 else "greet_back_cold", true)
 
 
-## Am I the villager Ethan is facing and closest to?
+## Am I the villager Lloyd is facing and closest to?
 func _is_target() -> bool:
-	var p := _ethan()
+	var p := _lloyd()
 	if p == null:
 		return false
 	var fwd: Vector3 = p.call("facing") if p.has_method("facing") else Vector3.FORWARD
@@ -817,7 +807,7 @@ func bubble_text() -> String:
 
 # --- overheard conversations ---------------------------------------------------------
 
-## Two villagers chatting near Ethan play out one of their exchanges.
+## Two villagers chatting near Lloyd play out one of their exchanges.
 func _tick_convo(delta: float) -> void:
 	if not _convo.is_empty():
 		_convo_clock -= delta
@@ -829,7 +819,7 @@ func _tick_convo(delta: float) -> void:
 				Events.villager_bark.emit(who.key, "convo", str(line[1]))
 			_convo_clock = 3.2
 		return
-	if _convo_until > _now() or _ethan_d > CONVO_RADIUS or Sim.world == null or not alive():
+	if _convo_until > _now() or _lloyd_d > CONVO_RADIUS or Sim.world == null or not alive():
 		return
 	var r := record()
 	if str(r.get("activity", "")) != "socialise" or not bool(r.get("met", false)):

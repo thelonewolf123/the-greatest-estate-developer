@@ -60,7 +60,7 @@ const FLEE_SPEED_MULT := 1.1
 const CIRCLE_RADIUS := 4.5
 
 const MAX_ATTACKERS := 2
-const DROP_PATH := "res://scripts/core/devourable.gd"
+const DROP_PATH := "res://scripts/core/field_pickup.gd"
 const ENEMY_PATH := "res://scripts/enemy/enemy.gd"
 const HP_BAR_WIDTH := 1.0
 const HP_BAR_HEIGHT := 0.1
@@ -116,9 +116,9 @@ const BOSS_ATTACK_SPEED := 0.85
 ## Enemies currently allowed to wind up or swing. Shared by every instance.
 static var attackers: Array = []
 
-var kind := "wolf"
+var kind := "wild_ant"
 var display_name := "Fang Wolf"
-var model_path := "res://assets/models/characters/thornwolf.glb"
+var model_path := ""
 var model_height := 1.3
 var tint: Dictionary = {}
 
@@ -127,7 +127,8 @@ var damage := 12.0
 var speed := 6.5
 var attack_range := 2.0
 var sight := 18.0
-## A villager this beast is hunting instead of Ethan (see _look_for_prey).
+var surveyed_until := 0
+## A villager this beast is hunting instead of Lloyd (see _look_for_prey).
 var prey: Node3D = null
 var _prey_scan := 0.0
 const PREY_LEASH := 30.0
@@ -136,7 +137,7 @@ var weakness := ""  ## element that deals x1.5
 var resist := ""    ## element that deals x0.5
 
 var home: Vector3 = Vector3.ZERO
-var drops := "beast_core"  ## devourable kind dropped on death ("" for none)
+var drops := "beast_core"  ## field_pickup kind dropped on death ("" for none)
 var flee_below := 0.0      ## hp fraction that triggers FLEE (0 = never)
 
 ## Data-driven behaviour.
@@ -290,7 +291,28 @@ func _build_model() -> void:
 	_model = CreatureModel.new()
 	_model.name = "Model"
 	add_child(_model)
-	_model.setup(model_path, model_height, tint)
+	if kind == "wild_ant":
+		var ant := preload("res://scripts/world/estate_creature.gd").new()
+		_model.add_child(ant)
+		ant.build(kind)
+	else:
+		_model.setup(model_path, model_height, tint)
+		if kind == "newman":
+			var rig: Skeleton3D = _model.find_children("*","Skeleton3D",true,false)[0]
+			var hand := BoneAttachment3D.new()
+			rig.add_child(hand)
+			hand.bone_name = "forearm_R"
+			for part in [Vector3(.045,.87,.018),Vector3(.24,.035,.045),Vector3(.03,.23,.03)]:
+				var blade := MeshInstance3D.new()
+				var mesh := BoxMesh.new()
+				mesh.size = part
+				blade.mesh = mesh
+				blade.position.y = .79 if part.y>.5 else .35 if part.x>.1 else .24
+				var material := StandardMaterial3D.new()
+				material.albedo_color = Color("#d4e4ec" if part.y>.5 else "#b3914e")
+				material.metallic = .45
+				blade.material_override = material
+				hand.add_child(blade)
 
 
 func _build_hp_bar() -> void:
@@ -704,7 +726,7 @@ func _state_slam(delta: float) -> void:
 			if prey == null:
 				_shake_camera(0.6)
 
-		_model.play_once("Attack", "Idle")
+		_model.play_once(["Attack","Work"], "Idle")
 		_set_state(State.RECOVER)
 
 
@@ -749,7 +771,7 @@ func _state_cast(delta: float, p: Node3D) -> void:
 			_fire_bolt(p)
 		_stop_cast_orb()
 		_cast_cd = CAST_INTERVAL * _cooldown_mult
-		_model.play_once("Attack", "Idle")
+		_model.play_once(["Attack","Work"], "Idle")
 		_set_state(State.RECOVER)
 
 
@@ -935,10 +957,11 @@ func _can_see(p: Node3D) -> bool:
 	# a player who shoots from beyond `sight` is still hunted instead of the
 	# enemy giving up and walking home.
 	var engaged := _is_engaged()
-	if dist > (maxf(sight, ENGAGED_SIGHT) if engaged else sight):
+	var sneaking := not engaged and p is Player and (p as Player).quiet
+	if dist > (maxf(sight, ENGAGED_SIGHT) if engaged else sight * (.55 if sneaking else 1.0)):
 		return false
-	if dist <= CLOSE_RANGE:
-		return true
+	if dist <= (1.25 if sneaking else CLOSE_RANGE):
+		return _line_of_sight(p)
 
 	var flat := Vector3(to.x, 0.0, to.z)
 	if flat.length_squared() < 0.0001:
@@ -1216,8 +1239,10 @@ func take_hit(amount: float, element: String, from: Vector3) -> void:
 		dealt *= STUN_DAMAGE_MULT
 
 	_hp -= dealt
-	_show_hp_bar()
-	_spawn_damage_number(dealt, is_weak, is_resist)
+	if Input.is_action_pressed("field_status"):
+		_show_hp_bar()
+	if kind == "newman":
+		Events.toast.emit("Disarmed" if _hp<=0 else "Mana blade" if _hp<=16 else "Guard broken")
 	Events.sfx.emit("enemy_hit", global_position)
 
 	if _hp <= 0.0:
@@ -1365,7 +1390,7 @@ func _on_enter(next: int) -> void:
 			if dir.length_squared() < 0.0001:
 				dir = _forward()
 			_attack_dir = dir.normalized()
-			_model.play_once("Attack", "Idle")
+			_model.play_once(["Attack","Work"], "Idle")
 			if is_boss:
 				_set_anim_speed(BOSS_ATTACK_SPEED)
 		State.HURT:
@@ -1569,13 +1594,19 @@ func _die() -> void:
 	collision_mask = 1
 	velocity = Vector3.ZERO
 
-	_model.play_once("Death", "Idle")
+	if kind == "wild_ant":
+		for part in _model.get_children(): part.set_process(false)
+		var collapse := _model.create_tween().set_parallel()
+		collapse.tween_property(_model,"rotation:z",1.55,.28)
+		collapse.tween_property(_model,"position:y",.31,.28)
+	else:
+		_model.play_once("Death", "Idle")
 	# Drop first, so a quest that ends on this kill sees the remains already
 	# lying there and does not spawn its fallback copy.
 	_drop_loot()
 	Events.enemy_killed.emit(kind, global_position)
 	if _prey_ok():
-		prey.call("brain_saved", self)   # Ethan killed the beast that was on them
+		prey.call("brain_saved", self)   # Lloyd killed the beast that was on them
 	prey = null
 	for v in get_tree().get_nodes_in_group("villagers"):
 		if v.has_method("brain_beast_gone"):
@@ -1712,7 +1743,7 @@ func _spawn_damage_number(value: float, is_weak: bool, is_resist: bool) -> void:
 
 # --- player helpers ---------------------------------------------------------
 
-## The current target: a villager it is hunting (prey), else Ethan.
+## The current target: a villager it is hunting (prey), else Lloyd.
 func _player() -> Node3D:
 	if _prey_ok():
 		return prey
@@ -1752,15 +1783,16 @@ func _prey_ok() -> bool:
 	return true
 
 
-## Every so often an idle beast looks for a villager closer than Ethan.
+## Every so often an idle beast looks for a villager closer than Lloyd.
 func _look_for_prey(delta: float) -> void:
+	if kind=="newman": return
 	_prey_scan -= delta
 	if _prey_scan > 0.0:
 		return
 	_prey_scan = 0.6
 	if _prey_ok():
 		var gp := Game.player
-		# Ethan stepping in draws it off the villager.
+		# Lloyd stepping in draws it off the villager.
 		if gp != null and is_instance_valid(gp) and _flat_dist_to(gp.global_position) < _flat_dist_to(prey.global_position) * 0.6:
 			prey = null
 		return

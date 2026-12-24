@@ -3,8 +3,8 @@ extends Node3D
 ## Third-person orbit camera built entirely in code: a SpringArm3D keeps the
 ## view out of walls, and yaw/pitch are driven by the mouse or the right stick.
 
-const MIN_PITCH := -1.2
-const MAX_PITCH := 0.45
+const MIN_PITCH := -1.36
+const MAX_PITCH := 1.18
 const FOLLOW_HEIGHT := 1.1
 const FOLLOW_RATE := 14.0
 const LOCK_RATE := 8.0
@@ -14,12 +14,18 @@ var lock_target: Node3D = null
 ## During a story scene: who the camera frames (Events.scene_focus).
 var focus: Node3D = null
 var yaw := 0.0
-var pitch := -0.35
+var pitch := -0.12
+var first_person := true
+
+func in_eyes() -> bool:
+	return first_person and is_instance_valid(target) and not is_instance_valid(focus) and not target.get("_dead")
+
 
 var spring: SpringArm3D = null
 var camera: Camera3D = null
 
 var _shake := 0.0
+var _lower := 0.0
 var _snapped := false
 
 
@@ -69,10 +75,14 @@ var _idle_look := 0.0
 
 
 func _process(delta: float) -> void:
+	if Input.is_action_just_pressed("view_mode") and is_instance_valid(target):
+		first_person = not first_person
+		_snapped = false
 	var look := Inputs.stick_look(delta)
 	yaw += look.x
 	pitch = clampf(pitch - look.y, MIN_PITCH, MAX_PITCH)
-	_auto_follow(delta)
+	if not in_eyes():
+		_auto_follow(delta)
 
 	_frame_scene(delta)
 
@@ -84,8 +94,17 @@ func _process(delta: float) -> void:
 		pitch = lerpf(pitch, -0.3, 1.0 - exp(-LOCK_RATE * delta))
 
 	if target != null and is_instance_valid(target):
-		var want := target.global_position + Vector3(0.0, FOLLOW_HEIGHT, 0.0)
-		if _snapped:
+		var eyes := in_eyes()
+		_lower = lerpf(_lower,.18 if target is Player and (target as Player).quiet else 0.0,1-exp(-9*delta))
+		var want := target.global_position + Vector3.UP * (1.64-_lower if eyes else FOLLOW_HEIGHT)
+		var fov := 74.0 if eyes else 63.0
+		if eyes and Input.is_action_pressed("sprint") and (target as CharacterBody3D).velocity.length() > 6:
+			fov += 5
+		camera.fov = lerpf(camera.fov,fov,1-exp(-8*delta))
+		if eyes:
+			global_position = want
+			_snapped = true
+		elif _snapped:
 			global_position = global_position.lerp(want, 1.0 - exp(-FOLLOW_RATE * delta))
 		else:
 			global_position = want
@@ -100,11 +119,11 @@ const SCENE_LENGTH := 4.6     ## closer than play (6.5) for conversations
 const SCENE_SIDE := 0.42      ## radians off the line of sight: over the shoulder
 
 
-## Story scenes: swing round behind Ethan's shoulder to frame whoever is
+## Story scenes: swing round behind Lloyd's shoulder to frame whoever is
 ## speaking, pull in a little, and look up at anything big. Released (and the
 ## arm eased back) when the scene ends.
 func _frame_scene(delta: float) -> void:
-	var length := 6.5
+	var length := 3.8
 	if focus != null and is_instance_valid(focus) and target != null and is_instance_valid(target):
 		var to := focus.global_position - target.global_position
 		to.y = 0.0
@@ -112,7 +131,7 @@ func _frame_scene(delta: float) -> void:
 		if dist > 0.3:
 			var k := 1.0 - exp(-SCENE_RATE * delta)
 			yaw = lerp_angle(yaw, atan2(-to.x, -to.z) + SCENE_SIDE, k)
-			# Look up at a creature that towers over Ethan (the boss).
+			# Look up at a creature that towers over Lloyd (the boss).
 			var tall := 0.0
 			if focus is Enemy:
 				tall = clampf(float((focus as Enemy).model_height) / maxf(dist, 1.0), 0.0, 0.5)
@@ -121,7 +140,7 @@ func _frame_scene(delta: float) -> void:
 	elif focus != null and not is_instance_valid(focus):
 		focus = null
 	if spring != null:
-		spring.spring_length = lerpf(spring.spring_length, length, 1.0 - exp(-4.0 * delta))
+		spring.spring_length = 0.0 if in_eyes() else lerpf(spring.spring_length, length, 1.0 - exp(-4.0 * delta))
 
 
 ## On a controller, when the player is running and has left the right stick
@@ -168,7 +187,7 @@ func shake(strength: float) -> void:
 func _update_shake(delta: float) -> void:
 	if camera == null:
 		return
-	if _shake > 0.001:
+	if _shake > 0.001 and Game.state.get("settings",{}).get("shake",true):
 		_shake = maxf(0.0, _shake - delta * 1.8)
 		camera.h_offset = randf_range(-1.0, 1.0) * _shake * 0.25
 		camera.v_offset = randf_range(-1.0, 1.0) * _shake * 0.25

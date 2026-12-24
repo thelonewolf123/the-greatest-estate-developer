@@ -15,20 +15,23 @@ func _ready() -> void:
 	await boot()
 	main.menus._start(true)
 	await f(10)
-	main.story.debug_jump("c3_fields")
-	G.state.built = ["hearth"]; G.add_resources({"wood": 33}); G.unlock_form("stoneback"); G.unlock_skill("water_bolt")
+	main.story.debug_jump("letters")
+	G.state.built = ["hearth"]; G.add_resources({"wood": 33})
+	Powers.restore({})
+	Powers.upgrade("survey")
 	main.player.teleport(Vector3(12, G.height_at(12, 9) + 1, 9))
 	await f(30)
 	G.save()
-	var before := {"q": G.state.quest_index, "built": G.state.built.duplicate(), "wood": G.state.resources.wood, "forms": G.state.forms.duplicate(), "pos": main.player.global_position}
+	var before := {"q": G.state.quest_index, "built": G.state.built.duplicate(), "wood": G.state.resources.wood, "powers": G.state.powers.duplicate(true), "pos": main.player.global_position}
 	G.reset()
 	get_tree().paused = false
 	await boot()
 	print("S title has Continue: ", G.has_save())
 	main.menus._start(false)
 	await f(30)
-	var after := {"q": G.state.quest_index, "built": G.state.built, "wood": G.state.resources.wood, "forms": G.state.forms, "pos": main.player.global_position}
+	var after := {"q": G.state.quest_index, "built": G.state.built, "wood": G.state.resources.wood, "powers": G.state.powers, "pos": main.player.global_position}
 	print("S before ", before)
 	print("S after  ", after)
-	print("S quest=", main.story.current().get("id"), " hearth_node=", (ConstructionSystem.sites_of(Sim.world, "hearth").size() > 0 or not G.state.built.has("hearth")), " ok=", before.q == after.q and before.wood == after.wood and before.pos.distance_to(after.pos) < 2.0)
-	get_tree().quit()
+	var ok: bool = before.powers.rp == after.powers.rp and Powers.rank("survey")==2 and G.state.skills.summon and before.q == after.q and before.wood == after.wood and before.pos.distance_to(after.pos) < 2.0
+	print("S quest=", main.story.current().get("id"), " ok=", ok)
+	get_tree().quit(0 if ok else 1)

@@ -39,9 +39,8 @@ func _ready() -> void:
 	var villages := VillageView.new()
 	villages.name = "Villages"
 	world.add_child(villages)
-	var setpieces := SetPieces.new()
-	setpieces.name = "SetPieces"
-	world.add_child(setpieces)
+	if world.places.has("manor"):
+		world.add_child(preload("res://scripts/world/frontera.gd").new())
 	var settings: Dictionary = Game.state.get("settings", {})
 	grass.setup(world, Grass.count_for(float(settings.get("draw_distance", 700.0))))
 	nav = Nav.new()
@@ -66,15 +65,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _title_orbit:
 		return
-	# Slow orbit over the ribs of the sinkhole behind the title screen.
+	# Slow orbit over the manor court behind the title screen.
 	_orbit_t += delta * 0.05
-	var c := world.place_position("sinkhole")
+	var c := world.place_position("manor" if world.places.has("manor") else "sinkhole")
 	rig.global_position = c + Vector3(cos(_orbit_t) * 30.0, 14.0, sin(_orbit_t) * 30.0)
 	rig.yaw = -_orbit_t + PI * 0.5
 	rig.pitch = -0.28
 
 
-## Where a new game wakes up (story.json "start"): the bottom of the sinkhole.
+## Where a new game wakes up (story.json "start"): the south road.
 func _start_position() -> Vector3:
 	var start: Dictionary = Data.raw.get("start", {})
 	var at := world.place_position(str(start.get("place", "spawn")))
@@ -88,7 +87,6 @@ func _start(new_game: bool) -> void:
 	if new_game or not Game.load_save():
 		Game.reset()
 		Game.state.time = float(Data.raw.get("start", {}).get("hour", 9.0))
-		Game.state.skills["tendril_lash"] = true
 	_title_orbit = false
 	Game.begin_sim()
 	menus.apply_settings()
@@ -103,18 +101,6 @@ func _start(new_game: bool) -> void:
 	var interactor := Interactor.new()
 	interactor.name = "Interactor"
 	player.add_child(interactor)
-	var forms := Forms.new()
-	forms.name = "Forms"
-	player.add_child(forms)
-	var carry := CarryController.new()
-	carry.name = "Carry"
-	player.add_child(carry)
-	var stake := StakeTool.new()
-	stake.name = "Stake"
-	player.add_child(stake)
-	var woodcutter := Woodcutter.new()
-	woodcutter.name = "Woodcutter"
-	player.add_child(woodcutter)
 	add_child(player)
 	rig.target = player
 
@@ -125,18 +111,11 @@ func _start(new_game: bool) -> void:
 	player.teleport(pos)
 	player.respawn_point = spawn
 	if new_game:
-		# Wake facing the way out of the sinkhole.
-		var mouth := world.place_position("sinkholeMouth")
+		# Wake facing the pub.
+		var mouth := world.place_position("pub" if world.places.has("pub") else "sinkholeMouth")
 		var look := mouth - pos
 		rig.yaw = atan2(-look.x, -look.z)
 		rig.pitch = -0.22
-	# The colony (citizens, camp stores, sawpit) only exists once the story
-	# brings settlers; a save that already has one keeps it.
-	Game.ensure_settlement()
-	Events.quest_started.connect(func(_q: Dictionary) -> void: Game.ensure_settlement())
-	Game.migrate_legacy_buildings()
-	Game.migrate_legacy_resources(player.global_position + Vector3(3, 0, 0))
-
 	npcs = NPCDirector.new()
 	npcs.name = "NPCs"
 	add_child(npcs)
@@ -144,33 +123,7 @@ func _start(new_game: bool) -> void:
 	spawner.name = "Spawner"
 	add_child(spawner)
 
-	var items := ItemWorldView.new()
-	items.name = "Items"
-	add_child(items)
-
-	var citizens := CitizenWorldView.new()
-	citizens.name = "Citizens"
-	add_child(citizens)
-
-	var nature := NatureWorldView.new()
-	nature.name = "Nature"
-	add_child(nature)
-
-	var workshops := WorkshopWorldView.new()
-	workshops.name = "Workshops"
-	add_child(workshops)
-
-	var buildings := BuildingWorldView.new()
-	buildings.name = "Buildings"
-	add_child(buildings)
-
-	var fields := FieldWorldView.new()
-	fields.name = "Fields"
-	add_child(fields)
-
-	var channels := ChannelWorldView.new()
-	channels.name = "Channels"
-	add_child(channels)
+	add_child(preload("res://scripts/world/project_sites.gd").new())
 
 	var weather := WeatherView.new()
 	weather.name = "Weather"
@@ -178,18 +131,9 @@ func _start(new_game: bool) -> void:
 
 	hud = HUD.new()
 	add_child(hud)
-	var knowledge := KnowledgePanel.new()
-	knowledge.name = "Knowledge"
-	add_child(knowledge)
 	dialogue = DialogueUI.new()
 	add_child(dialogue)
 	subtitles = Subtitles.new()
-	var requests := VillageRequests.new()
-	requests.name = "VillageRequests"
-	add_child(requests)
-	var mood := VillageMood.new()
-	mood.name = "VillageMood"
-	add_child(mood)
 	subtitles.name = "Subtitles"
 	add_child(subtitles)
 	time_control = TimeControl.new()

@@ -78,7 +78,7 @@ func _physics_process(_delta: float) -> void:
 		return
 
 	if _placing:
-		if Input.is_action_just_pressed("form_cycle"):
+		if Input.is_action_just_pressed("rotate_site"):
 			_rotate()
 		if Input.is_action_just_pressed("stake") or Input.is_action_just_pressed("interact"):
 			confirm()
@@ -354,7 +354,7 @@ func placement_hints() -> Array:
 		out.append(["stake", ("Stake the end of the %s" if line_start != null else "Stake the start of the %s") % name])
 	else:
 		out.append(["stake", "Place %s" % name])
-		out.append(["form_cycle", "Rotate"])
+		out.append(["rotate_site", "Rotate"])
 	if _entry_id == FIELD_ID:
 		out.append(["field_size", "Resize field"])
 	out.append(["menu", "Cancel"])

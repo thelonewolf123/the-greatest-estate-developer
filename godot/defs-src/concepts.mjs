@@ -14,7 +14,7 @@ export const CONCEPTS = {
     // Worked out on the road before the slice begins: Sabine already holds it.
     trigger: 'start',
     specialist: { skill: 'carpentry', min: 4 },
-    start_holders: ['clara'],
+    start_holders: ['mason'],
     grants: ['sawpit'],
   },
   concept_irrigation: {

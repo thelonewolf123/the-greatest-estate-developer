@@ -1,8 +1,8 @@
 extends Node
-# godot --headless res://tools/check_model.tscn -- res://assets/models/characters/<name>.glb
+# godot --headless res://tools/check_model.tscn -- res://assets/models/citizens/<name>.glb
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var path: String = args[0] if args.size() > 0 else "res://assets/models/characters/goblin.glb"
+	var path: String = args[0] if args.size() > 0 else "res://assets/models/citizens/lloyd.glb"
 	var m := CreatureModel.new(); add_child(m)
 	m.setup(path, 1.3)
 	var ap: AnimationPlayer = m.find_children("*", "AnimationPlayer", true, false)[0]

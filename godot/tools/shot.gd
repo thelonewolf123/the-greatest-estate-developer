@@ -10,7 +10,6 @@ func _ready() -> void:
 	G = get_tree().root.get_node("Game")
 	var EV = get_tree().root.get_node("Events")
 	EV.paused_changed.connect(func(p): if p: main.menus.close_pause.call_deferred())
-	EV.form_changed.connect(func(f): print("S form_changed ", f, " frame ", Engine.get_process_frames()))
 	get_tree().root.get_node("Game").use_test_save_root("shot")
 	main = load("res://scenes/main.tscn").instantiate()
 	get_parent().add_child.call_deferred(main)
@@ -26,7 +25,7 @@ func _ready() -> void:
 	await snap("3_hud", 30)
 	for b in ["hearth","lodge","quarry","garden","cottages","market","watchtower","sawmill"]:
 		if not G.state.built.has(b): G.state.built.append(b)
-	G.state.forms = ["slime","warden","rootmaw","wolf"]; G.state.resources = {"wood": 84, "stone": 40, "food": 22, "essence": 9}
+	G.state.resources = {"wood": 84, "stone": 40, "food": 22, "essence": 9}
 	main.story.debug_jump("c4_ash")
 	G.migrate_legacy_buildings()
 	for i in 30: await get_tree().process_frame

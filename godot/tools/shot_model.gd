@@ -2,7 +2,7 @@ extends Node3D
 # godot res://tools/shot_model.tscn --resolution 1280x720 -- <res path .glb> <out.png> [height]
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var path: String = args[0] if args.size() > 0 else "res://assets/models/characters/goblin.glb"
+	var path: String = args[0] if args.size() > 0 else "res://assets/models/citizens/lloyd.glb"
 	var out: String = args[1] if args.size() > 1 else "user://model_shot.png"
 	var height: float = float(args[2]) if args.size() > 2 else 1.3
 	var env := WorldEnvironment.new(); env.environment = Environment.new()

@@ -15,7 +15,7 @@ func _ready() -> void:
 	sub.set_process(false)   # driven by hand below
 	# One line on its own: full reading time.
 	Events.subtitles_requested.emit([line("A quiet line that reads in its own time.")])
-	var shown := [] 
+	var shown := []
 	var t := 0.0
 	while sub.is_busy() and t < 30.0:
 		sub._process(0.1); t += 0.1
@@ -34,5 +34,13 @@ func _ready() -> void:
 	check(t <= Subtitles.STALE_AFTER + 10.0, "the backlog clears in %.1f s" % t)
 	check(seen.has("Backlog line number 15, about this long to read."), "the newest line is always shown")
 	check(seen.size() < 16, "lines left waiting too long are dropped (%d of 16 shown)" % seen.size())
+	for item in batch: item.story = true
+	Events.subtitles_requested.emit(batch)
+	for i in 1200:
+		if not sub.is_busy(): break
+		if not sub.current().text in shown: shown.append(sub.current().text)
+		sub._process(.1)
+	check(shown.size()==16 and shown[15]==batch[15].text,"Campaign dialogue keeps the setup and punchline")
+	check(Game.state.banter.is_empty(),"Completed lines leave the save queue")
 	print("TEST %s (%d fails)" % ["PASSED" if fails == 0 else "FAILED", fails])
 	get_tree().quit(1 if fails > 0 else 0)

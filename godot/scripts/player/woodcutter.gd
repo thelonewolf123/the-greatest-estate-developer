@@ -1,6 +1,6 @@
 class_name Woodcutter
 extends Node
-## Ethan cuts trees and plants them (hold C / hold P). Lives under the Player.
+## Lloyd cuts trees and plants them (hold C / hold P). Lives under the Player.
 ## Cutting: any standing tree within reach, the camp's or the wild forest's;
 ## it falls for good, leaving a stump and logs on the ground. Planting: a
 ## fastwood sapling a step ahead on grass, forest floor or soil; full size in

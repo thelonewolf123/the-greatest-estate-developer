@@ -14,15 +14,16 @@
 //                                 steep), same grid as height.bin
 //   godot/data/world/meta.json    { half, step, size, water, places }
 //
-// Deterministic: same seeds as the three.js build, so the world matches.
+// Deterministic Frontera map. The legacy valley remains available to simulation fixtures.
 // Run: node scripts/bake-world.mjs
 // ---------------------------------------------------------------------------
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { WORLD_HALF, WATER_LEVEL, getHeight, getBiome, seededRandom } from '../src/worldgen.js'
-import { PLACES, CLEARINGS } from '../src/world/places.js'
-import { riverbedAt } from '../src/world/valley.js'
-
-const OUT = new URL('../godot/data/world/', import.meta.url)
+import { WORLD_HALF, WATER_LEVEL, seededRandom } from '../src/worldgen.js'
+import * as estate from './frontera.mjs'
+const legacy = process.argv.includes('--valley')
+const {getHeight, getBiome} = legacy ? await import('../src/worldgen.js') : estate
+const {PLACES, CLEARINGS} = legacy ? await import('../src/world/places.js') : estate
+const OUT = new URL(legacy ? '../godot/.godot/valley/' : '../godot/data/world/', import.meta.url)
 mkdirSync(OUT, { recursive: true })
 
 const STEP = 2
@@ -73,7 +74,7 @@ function scatter(target, tries, place) {
   let n = 0
   for (let i = 0; i < tries && n < target; i++) {
     const [x, z] = randWorld()
-    if (!clear(x, z)) continue
+    if (!clear(x, z) || (!legacy && !estate.clearRoad(x,z))) continue
     const h = getHeight(x, z)
     if (h < WATER_LEVEL + 1.4) continue
     if (place(x, z, h, getBiome(x, z, h)) !== false) n++
@@ -117,7 +118,8 @@ scatter(1600, 18000, (x, z, h, b) => {
 
 // God's Heir: leafless trees and bare rocks along the dry valley. Their own
 // random stream, so the scatter above keeps its sequence.
-{
+if (legacy) {
+  const {riverbedAt} = await import('../src/world/valley.js')
   const vr = seededRandom(7331)
   let placed = 0
   for (let i = 0; i < 6000 && placed < 260; i++) {
@@ -159,10 +161,35 @@ for (const [m, x, , z, , s] of items) {
     if (Math.hypot(cx - x, cz - z) <= r) nav[j * N + i] = 0
   }
 }
+if (!legacy) for(const [kind,x,z,width,depth,turn=0] of [...estate.buildings,...estate.ramparts.map(r=>['wall',...r])]){
+  const [w,d]=turn%2?[depth,width]:[width,depth]
+  for(let j=Math.ceil((z-d/2+WORLD_HALF)/STEP); j<=(z+d/2+WORLD_HALF)/STEP; j++)
+    for(let i=Math.ceil((x-w/2+WORLD_HALF)/STEP); i<=(x+w/2+WORLD_HALF)/STEP; i++){
+      const dx=i*STEP-WORLD_HALF-x,dz=j*STEP-WORLD_HALF-z
+      const across=turn%2?dz:dx, forward=[dz,dx,-dz,-dx][turn]
+      // A clear centre aisle from the front door to the meeting point.
+      if(kind!=='wall' && Math.abs(across)<1.1 && forward>=-1)continue
+      nav[j*N+i]=0
+    }
+}
+if (!legacy) {
+  const index = (x,z) => Math.round((z+WORLD_HALF)/STEP)*N + Math.round((x+WORLD_HALF)/STEP)
+  // Side walls and blind end of the mine. Only the western portal is open.
+  for(let x=260;x<=364;x+=STEP)for(const z of [-78,-66])nav[index(x,z)]=0
+  for(let z=-78;z<=-66;z+=STEP)nav[index(364,z)]=0
+  for(const [a,b] of estate.roads){
+    const [x,z]=PLACES[a].at, [u,v]=PLACES[b].at
+    const length=Math.ceil(Math.hypot(x-u,z-v))
+    for(let i=0;i<=length;i++){
+      const k=index(x+(u-x)*i/length,z+(v-z)*i/length)
+      if(!nav[k])throw Error('Blocked route '+a+' to '+b+' at metre '+i)
+    }
+  }
+}
 writeFileSync(new URL('nav.bin', OUT), Buffer.from(nav))
 
 // --- meta ----------------------------------------------------------------------
-const places = Object.fromEntries(Object.entries(PLACES).map(([k, p]) => [k, { name: p.name, at: p.at, y: r2(getHeight(p.at[0], p.at[1])) }]))
-writeFileSync(new URL('meta.json', OUT), JSON.stringify({ half: WORLD_HALF, step: STEP, size: N, water: WATER_LEVEL, biomes: BIOMES, places }, null, 1))
+const places = Object.fromEntries(Object.entries(PLACES).map(([k, p]) => [k, { name: p.name, at: p.at, label: p.label, y: r2(getHeight(p.at[0], p.at[1])) }]))
+writeFileSync(new URL('meta.json', OUT), JSON.stringify({ half: WORLD_HALF, step: STEP, size: N, water: WATER_LEVEL, biomes: BIOMES, places, streets: legacy ? [] : estate.streets, ramparts: legacy ? [] : estate.ramparts, buildings: legacy ? [] : estate.buildings }, null, 1))
 
 console.log(`height ${N}x${N}, props ${items.length} (${models.length} models)`)

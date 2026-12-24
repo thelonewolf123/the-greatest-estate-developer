@@ -3,8 +3,8 @@ extends Node
 ## Grid pathfinding over the baked nav.bin. Cell (i, j) sits at
 ## x = -half + i*step, z = -half + j*step. 0 = blocked, 1 = open, 2 = rough.
 
-const NAV_PATH := "res://data/world/nav.bin"
-const META_PATH := "res://data/world/meta.json"
+const NAV_PATH := "nav.bin"
+const META_PATH := "meta.json"
 const CACHE_MAX := 64
 const CACHE_TTL_MS := 3000
 
@@ -25,13 +25,13 @@ func _ready() -> void:
 # --- data --------------------------------------------------------------------
 
 func _load_data() -> void:
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(Data.world_dir() + META_PATH))
 	if typeof(parsed) == TYPE_DICTIONARY:
 		var meta: Dictionary = parsed
 		half = float(meta.get("half", 600))
 		step = float(meta.get("step", 2))
 		size = int(meta.get("size", 601))
-	nav_data = FileAccess.get_file_as_bytes(NAV_PATH)
+	nav_data = FileAccess.get_file_as_bytes(Data.world_dir() + NAV_PATH)
 	_build_astar()
 
 

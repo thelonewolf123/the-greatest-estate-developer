@@ -5,7 +5,7 @@ extends Node
 ##   - Speed: 1× / 2× / 4× / 8×, cycled with T or Pause › Time. Drops back to
 ##     1× on its own when someone talks, a scene plays or danger comes close.
 ##   - Rest: at night, beside a lit hearth or a bed, "Rest until morning" runs
-##     the night at high speed behind a dimmed screen, healing Ethan.
+##     the night at high speed behind a dimmed screen, healing Lloyd.
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0, 8.0]
 const REST_SPEED := 72.0          ## a 9 h night in about 6 s
@@ -118,6 +118,13 @@ func rest_spot(at: Vector3) -> Vector3:
 	var best := Vector3.INF
 	if Sim.world == null:
 		return best
+	if Sim.world.flags.has("estate"):
+		var beds := [Vector3(6,6,-105),Vector3(38,6,-105),Vector3(12,9.6,-87.2),Vector3(32,9.6,-87.2)]
+		if Sim.world.flags.estate.done.has("ondol"):
+			beds.append_array([Vector3(-55,9.6,7.8),Vector3(-41,9.6,7.8),Vector3(-48,6,4)])
+		for bed in beds:
+			if at.distance_to(bed) <= REST_RANGE: return bed
+		return Vector3.INF
 	var best_d := REST_RANGE + 2.0
 	var sites := Sim.world.store("sites")
 	for key in sites:
@@ -135,7 +142,7 @@ func rest_spot(at: Vector3) -> Vector3:
 	return best
 
 
-## Why Ethan can't rest here and now, or "".
+## Why Lloyd can't rest here and now, or "".
 func rest_blocked() -> String:
 	if Sim.world == null or Game.player == null:
 		return "not now"
@@ -226,9 +233,9 @@ func _tick_rest(delta: float, hour: float) -> void:
 		var mana_max := float(Game.state.get("mana_max", 60.0))
 		Game.state.mana = minf(mana_max, float(Game.state.get("mana", 0.0)) + mana_max * share)
 	if hour >= WAKE_HOUR and hour < 12.0:
-		stop_rest("Morning. Ethan wakes rested.")
+		stop_rest("Morning. Lloyd wakes rested.")
 	elif _danger():
-		stop_rest("Something is coming — Ethan wakes!")
+		stop_rest("Something is coming — Lloyd wakes!")
 
 
 func _sync_rest_prompt(hour: float) -> void:
@@ -239,7 +246,7 @@ func _sync_rest_prompt(hour: float) -> void:
 	var spot := rest_spot(player.global_position)
 	_interact.enabled = spot != Vector3.INF
 	if _interact.enabled:
-		# Sit the prompt between Ethan and the fire so it is always in reach.
+		# Sit the prompt between Lloyd and the fire so it is always in reach.
 		var p: Vector3 = player.global_position
 		_interact.global_position = p + (spot - p).limit_length(1.0)
 

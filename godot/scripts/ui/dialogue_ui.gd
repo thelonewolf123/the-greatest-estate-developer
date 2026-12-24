@@ -29,6 +29,7 @@ var _root: Control
 var _slide: Control
 var _panel: PanelContainer
 var _speaker: Label
+var _portrait: TextureRect
 var _body: RichTextLabel
 var _hint: Label
 var _choice_box: VBoxContainer
@@ -136,7 +137,16 @@ func _build() -> void:
 	var content := VBoxContainer.new()
 	content.name = "Content"
 	content.add_theme_constant_override("separation", 8)
-	_panel.add_child(content)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	_panel.add_child(row)
+	_portrait = TextureRect.new()
+	_portrait.custom_minimum_size = Vector2(112, 132)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(_portrait)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(content)
 
 	_speaker = Label.new()
 	_speaker.name = "Speaker"
@@ -233,6 +243,18 @@ func _show_line(index: int) -> void:
 	var color_text := str(line.get("color", "#ffd58a"))
 	var thought := speaker_text.ends_with("(thought)")
 	_speaker.text = speaker_text
+	_portrait.visible = speaker_text in ["Lloyd", "Lloyd (thought)", "Javier"]
+	if _portrait.visible:
+		var crop := AtlasTexture.new()
+		if speaker_text == "Javier":
+			crop.atlas = preload("res://assets/portraits/javier.png")
+			crop.region = Rect2(194, 26, 126, 148)
+			_speaker.text = "Javier Asrahan"
+		else:
+			crop.atlas = preload("res://assets/portraits/lloyd.png")
+			crop.region = Rect2(367, 40, 430, 507)
+			_speaker.text = "Lloyd Frontera" + (" (thought)" if thought else "")
+		_portrait.texture = crop
 	_speaker.add_theme_color_override("font_color", Color.from_string(color_text, SPEAKER_COLOR))
 	_set_backdrop(str(line.get("bg", "")))
 
@@ -481,7 +503,7 @@ func _kill_tween() -> void:
 	_tween = null
 
 
-const ACTION_WORDS := {"attack": "attack", "skill": "skill", "burst": "burst", "form cycle": "form_cycle",
+const ACTION_WORDS := {"attack": "attack", "skill": "skill", "burst": "burst", "rotate site": "rotate_site",
 	"jump": "jump", "interact": "interact", "dash": "dash"}
 
 ## Display formatting: "[Aqua Bolt]" becomes a highlighted name, and generic

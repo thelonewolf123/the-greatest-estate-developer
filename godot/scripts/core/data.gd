@@ -8,10 +8,19 @@ var chapters: Array = []
 var places: Dictionary = {}     ## from data/world/meta.json
 
 
+static func world_dir() -> String:
+	if OS.has_feature("editor") and OS.get_environment("GODOT_VALLEY_FIXTURE") == "1":
+		return "res://.godot/valley/"
+	return "res://data/world/"
+
+
 func _ready() -> void:
 	raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/story/story.json"))
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/meta.json"))
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(world_dir() + "meta.json"))
 	places = meta.places
+	# The original simulation regression scenarios use the old valley quest IDs.
+	if OS.has_feature("editor") and OS.get_environment("GODOT_VALLEY_FIXTURE") == "1":
+		raw.merge(JSON.parse_string(FileAccess.get_file_as_string("res://tools/fixtures/valley.json")), true)
 	chapters = raw.chapters
 	for ci in chapters.size():
 		for q in chapters[ci].quests:
@@ -24,11 +33,9 @@ func enemy(kind: String) -> Dictionary: return raw.enemies.get(kind, {})
 func collectible(kind: String) -> Dictionary: return raw.collectibles.get(kind, {})
 func npc(id: String) -> Dictionary: return raw.npcs.get(id, {})
 func building(id: String) -> Dictionary: return raw.buildings.get(id, {})
-func form(id: String) -> Dictionary: return raw.forms.get(id, {})
 func skill(id: String) -> Dictionary: return raw.skills.get(id, {})
-func organ(id: String) -> Dictionary: return raw.get("organs", {}).get(id, {})
 ## The game's title (story.json "title").
-func title() -> String: return str(raw.get("title", "God's Heir"))
+func title() -> String: return str(raw.get("title", "The Greatest Estate Developer"))
 func speaker_color(name: String) -> Color: return Color(raw.speakers.get(name, "#ffd58a"))
 func quest_index(id: String) -> int:
 	for q in quests:
@@ -45,6 +52,7 @@ func resolve_lines(lines: Array) -> Array:
 		if l.has("unless") and (Game.flag("choice_" + l["unless"]) or Game.flag(l["unless"])): continue
 		var d := {"speaker": l.s, "text": l.t, "color": raw.speakers.get(l.s, "#ffd58a")}
 		if l.has("choices"): d["choices"] = l.choices
+		if l.has("cut"): d.cut = l.cut
 		if l.has("bg"): d["bg"] = l.bg
 		out.append(d)
 	return out

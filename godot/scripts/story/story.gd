@@ -4,11 +4,11 @@ extends Node
 ## the global event bus for progress. Main calls start() once the world is up.
 
 const ENEMY_PATH := "res://scripts/enemy/enemy.gd"
-const DEVOURABLE_PATH := "res://scripts/core/devourable.gd"
+const PICKUP_PATH := "res://scripts/core/field_pickup.gd"
 const CARD_TIME := 3.2
 
 # --- scene staging (see _stage) ------------------------------------------------
-## A conversation with someone standing in the world starts once Ethan is this
+## A conversation with someone standing in the world starts once Lloyd is this
 ## close to them (flat metres), or when he talks to them (F) from further off.
 const TALK_RANGE := 6.0
 ## A scene with a creature in it (the boss) starts once it is this close.
@@ -24,7 +24,7 @@ const NEAR_HOSTILE := 10.0
 ## Seconds a scene waits on a hostile that only idles near by.
 const IDLE_PATIENCE := 4.0
 ## Speakers that are never "in the world" (they are heard, not met).
-const VOICES := ["Narrator", "Ethan", "Ethan (thought)"]
+const VOICES := ["Narrator", "Lloyd", "Lloyd (thought)"]
 
 var _queue: Array[Dictionary] = []
 var _active: Dictionary = {}
@@ -44,11 +44,11 @@ var _idle_blocked := 0.0
 
 
 func _ready() -> void:
+	Events.surveyed.connect(_on_surveyed)
 	Game.story = self
-	Events.devoured.connect(_on_devoured)
+	Events.collected.connect(_on_collected)
 	Events.enemy_killed.connect(_on_enemy_killed)
 	Events.npc_talked.connect(_on_npc_talked)
-	Events.building_built.connect(_on_building_built)
 	Events.dialogue_finished.connect(_on_dialogue_finished)
 	Events.choice_made.connect(_on_choice_made)
 	Events.dialogue_line_shown.connect(_on_line_shown)
@@ -62,6 +62,8 @@ var _ready_id := ""
 func start(new_game := false) -> void:
 	_started = true
 	_completing_id = ""
+	if not new_game and not Game.state.get("banter",[]).is_empty():
+		Events.subtitles_requested.emit(Game.state.banter)
 	_begin(current(), not new_game)
 
 
@@ -122,10 +124,10 @@ func _on_choice_made(_id: String) -> void:
 
 # --- scene staging ----------------------------------------------------------
 # Every intro and outro goes through _stage. Who is in a scene decides how and
-# when it plays, so nobody talks to Ethan from across the map:
+# when it plays, so nobody talks to Lloyd from across the map:
 #  - lines on a backdrop (the Prologue's flood): a cutscene, at once.
-#  - someone standing in the world speaks (Mira, the boss): the scene waits
-#    until Ethan is near them (TALK_RANGE, SIGHT_RANGE for creatures) or talks
+#  - someone standing in the world speaks (Estate Steward, the boss): the scene waits
+#    until Lloyd is near them (TALK_RANGE, SIGHT_RANGE for creatures) or talks
 #    to them (F), and the moment is calm (no fight nearby, on the ground).
 #    Meanwhile an NPC shows a "!", turns to him and calls out, the marker and
 #    objective point at them, and the camera frames them once it starts.
@@ -154,6 +156,7 @@ func _stage(lines: Array, quest: Dictionary, part: String, on_done: Callable) ->
 		"cutscene":
 			play_lines(lines, null, on_done)
 		"ambient":
+			for line in resolved: line.story = true
 			Events.subtitles_requested.emit(resolved)
 			on_done.call_deferred()
 		_:
@@ -186,8 +189,7 @@ func _scene_mode(resolved: Array, anchor: Node3D) -> String:
 
 
 ## The first speaker in the scene who is standing in the world: an NPC who is
-## present, or a creature (by its name: "Stoneback" is "Stoneback, the
-## Dam-King"), alive or fallen. null when the scene is only heard.
+## present or a creature. Returns null for narration.
 func _scene_anchor(resolved: Array) -> Node3D:
 	var npc_ids := {}
 	var npcs: Dictionary = Data.raw.get("npcs", {})
@@ -237,7 +239,7 @@ func _tick_staged() -> void:
 	if not _calm(node):
 		return
 	# Narration waits its turn behind subtitles still running; a conversation
-	# with someone Ethan just walked up to starts at once (subtitles hold).
+	# with someone Lloyd just walked up to starts at once (subtitles hold).
 	if node == null and _subtitles_busy():
 		return
 	_play_staged()
@@ -274,7 +276,7 @@ func _unstage() -> void:
 	_staged = {}
 
 
-## No fight within CALM_RADIUS and no hostile within NEAR_HOSTILE, Ethan on
+## No fight within CALM_RADIUS and no hostile within NEAR_HOSTILE, Lloyd on
 ## the ground and alive. The scene's own
 ## creature (a boss listening to its intro) does not count.
 func _calm(anchor: Node3D) -> bool:
@@ -320,7 +322,6 @@ func scene_waiting() -> bool:
 	return not _staged.is_empty()
 
 
-## During a scene, the camera turns to whoever is speaking.
 func _on_line_shown(line: Dictionary) -> void:
 	if _live_anchor == null or not is_instance_valid(_live_anchor):
 		return
@@ -341,23 +342,6 @@ func _on_line_shown(line: Dictionary) -> void:
 
 # --- quest lifecycle --------------------------------------------------------
 
-## The village plans its own building, but leaves alone what the story is
-## about to ask Ethan to build (this quest and every later build quest).
-func _village_policy(quest: Dictionary) -> void:
-	if Sim.world == null or not Sim.world.flags.has("settlement"):
-		return
-	var reserved: Array = []
-	var from := int(quest.get("index", 0))
-	for q in Data.quests:
-		if typeof(q) == TYPE_DICTIONARY and int(q.get("index", 0)) >= from \
-				and str(q.get("type", "")) == "build":
-			var design := Defs.design_id(str(q.get("target", "")))
-			if design != "" and not reserved.has(design):
-				reserved.append(design)
-	# The village thinks for itself in the real game (bare sim tests keep it off).
-	Sim.execute(SimCommand.new("village_policy", {"reserved": reserved, "autonomy": true}, 0))
-
-
 func _begin(quest: Dictionary, resumed := false) -> void:
 	if quest.is_empty():
 		_finish_game()
@@ -365,7 +349,6 @@ func _begin(quest: Dictionary, resumed := false) -> void:
 
 	_clear_spawned()
 	_unstage()
-	_village_policy(quest)
 	_active_quest_id = str(quest.get("id", ""))
 
 	if quest.has("skip_if"):
@@ -375,11 +358,6 @@ func _begin(quest: Dictionary, resumed := false) -> void:
 			Game.state.quest_progress = 0
 			Game.save()
 			_begin(current(), false)
-			return
-
-	if str(quest.get("type", "")) == "build":
-		if _has_built(str(quest.get("target", ""))):
-			_complete(quest)
 			return
 
 	if bool(quest.get("card", false)) and not resumed:
@@ -398,7 +376,7 @@ func _begin(quest: Dictionary, resumed := false) -> void:
 
 	# A save taken while the outro was waiting: the objective is already met.
 	var kind := str(quest.get("type", ""))
-	if resumed and (kind == "kill" or kind == "devour") \
+	if resumed and (kind == "kill" or kind == "collect") \
 			and int(Game.state.get("quest_progress", 0)) >= int(quest.get("count", 1)):
 		_ready_id = str(quest.get("id", ""))
 		_complete(quest)
@@ -406,7 +384,7 @@ func _begin(quest: Dictionary, resumed := false) -> void:
 
 	# A creature that listens through the intro (the boss) is there from the
 	# start; everything else arrives once the intro has played, so nothing
-	# attacks while Ethan is still on his way to hear it.
+	# attacks while Lloyd is still on his way to hear it.
 	if bool(quest.get("wake_after_intro", false)):
 		_spawn_enemies(quest, false)
 	_spawn_pickups(quest)
@@ -432,10 +410,10 @@ func _after_intro(quest: Dictionary) -> void:
 		_spawn_enemies(quest, false)
 	_spawn_enemies(quest, true)
 
-	# Kills or pickups made before the intro played (it waited for Ethan to
+	# Kills or pickups made before the intro played (it waited for Lloyd to
 	# walk over) still count.
 	var kind := str(quest.get("type", ""))
-	if (kind == "kill" or kind == "devour") \
+	if (kind == "kill" or kind == "collect") \
 			and int(Game.state.get("quest_progress", 0)) >= int(quest.get("count", 1)):
 		_complete(quest)
 		return
@@ -456,14 +434,10 @@ func _complete(quest: Dictionary, skip_outro := false) -> void:
 
 	Events.quest_completed.emit(quest)
 	Events.sfx.emit("quest", Vector3.INF)
-	# Every quest Ethan finishes for the camp earns the village's trust
-	# (a quest can set its own "trust"; nothing before the camp exists).
-	Game.earn_trust(float(quest.get("trust", 6.0)), "You helped the camp: %s" % str(quest.get("title", "")).to_lower())
-
 	# Dialogue-wrapped quests (notably the Den choice) must finish before the
 	# next quest's skip_if is evaluated, so the choice flag is already set.
 	# The outro waits for its moment like any scene: someone standing in the
-	# world speaks it only once Ethan walks up to them.
+	# world speaks it only once Lloyd walks up to them.
 	var outro: Array = quest.get("outro", [])
 	if skip_outro or Data.resolve_lines(outro).is_empty():
 		_finish_complete(quest)
@@ -476,6 +450,8 @@ func _finish_complete(quest: Dictionary) -> void:
 		_completing_id = ""
 		return
 
+	Game.Estate.finish(Sim.world.flags.estate,str(quest.id))
+	Powers.complete(str(quest.id))
 	_apply_rewards(quest)
 
 	Game.state.quest_index = int(Game.state.get("quest_index", 0)) + 1
@@ -506,22 +482,6 @@ func _apply_rewards(quest: Dictionary) -> void:
 		var skill: Dictionary = Data.skill(sid)
 		var skill_name := str(skill.get("name", sid))
 		Events.toast.emit("New skill: " + skill_name)
-
-	var form_id := str(r.get("form", ""))
-	if form_id != "":
-		Game.unlock_form(form_id)
-		var form: Dictionary = Data.form(form_id)
-		var form_name := str(form.get("name", form_id))
-		Events.toast.emit("New form: " + form_name)
-
-	var resources = r.get("resources", {})
-	if typeof(resources) == TYPE_DICTIONARY and not resources.is_empty():
-		Game.add_resources(resources)
-
-	var items = r.get("items", {})
-	if typeof(items) == TYPE_DICTIONARY and not items.is_empty():
-		Game.grant_items(items)
-		Events.toast.emit("Supplies added to the camp stores")
 
 	var flag_name := str(r.get("flag", ""))
 	if flag_name != "":
@@ -676,7 +636,7 @@ func _spawn_pickups(quest: Dictionary) -> void:
 		var pickup: Dictionary = entry
 		var kind := str(pickup.get("kind", ""))
 		# A fallback for remains the fight already dropped (lost on a reload).
-		if bool(quest.get("pickups_if_missing", false)) and _nearest_devourable(kind) != null:
+		if bool(quest.get("pickups_if_missing", false)) and _nearest_field_pickup(kind) != null:
 			continue
 		var info: Dictionary = Data.collectible(kind)
 		var spots = pickup.get("spots", [])
@@ -686,21 +646,21 @@ func _spawn_pickups(quest: Dictionary) -> void:
 		for spot in spots:
 			var id := "%s_%d" % [str(quest.get("id", "quest")), index]
 			index += 1
-			if Game.state.get("eaten_ids", []).has(id):
+			if Game.state.get("collected_ids", []).has(id):
 				continue
 
 			var pos := _ground(_spot(spot))
-			var d: Node = load(DEVOURABLE_PATH).new()
+			var d: Node = load(PICKUP_PATH).new()
 			d.set("kind", kind)
 			d.set("display_name", str(info.get("name", kind)))
 			d.set("look", str(info.get("look", "herb")))
 			d.set("color", Color.from_string(str(info.get("color", "#9fffe0")), Color.WHITE))
 			d.set("id", id)
 			d.set("heal", float(info.get("heal", 0.0)))
-			d.set("mana", float(info.get("mana", 8.0)))
+			d.set("mana", float(info.get("mana", 0.0)))
 			if info.has("resources") and "resources" in d:
 				d.set("resources", info["resources"])
-			d.add_to_group("devourables")
+			d.add_to_group("field_pickups")
 
 			var host := get_parent()
 			if host == null:
@@ -725,13 +685,13 @@ func _clear_spawned() -> void:
 
 # --- events -----------------------------------------------------------------
 
-func _on_devoured(kind: String, _at: Vector3) -> void:
+func _on_collected(kind: String, _at: Vector3) -> void:
 	if not _started:
 		return
 	var quest := current()
 	if quest.is_empty():
 		return
-	if str(quest.get("type", "")) != "devour":
+	if str(quest.get("type", "")) != "collect":
 		return
 	if str(quest.get("target", "")) != kind:
 		return
@@ -780,29 +740,47 @@ func _on_npc_talked(npc_id: String) -> void:
 	play_lines(quest.get("outro", []), npc, _complete.bind(quest, true))
 
 
-func _on_building_built(building_id: String) -> void:
-	if not _started:
-		return
-	var quest := current()
-	if quest.is_empty():
-		return
-	if str(quest.get("type", "")) != "build":
-		return
-	if Defs.design_id(str(quest.get("target", ""))) != Defs.design_id(building_id):
-		return
-	_complete(quest)
+func project_step() -> Array:
+	var q := current()
+	if q.get("type") != "project": return []
+	return Game.Estate.PLANS[q.id][int(Sim.world.flags.estate.stage)]
 
+func work_point() -> Vector3:
+	var q := current()
+	var p := _place(q.at)
+	var offset := float(project_step()[2])
+	if q.id == "ondol": p.z += offset
+	else: p.x += offset
+	p.y = Game.height_at(p.x,p.z)
+	return p
 
-## True when the design (or an alias) already sits in state.built.
-func _has_built(design: String) -> bool:
-	var wanted := Defs.design_id(design)
-	for id in Game.state.get("built", []):
-		if Defs.design_id(String(id)) == wanted:
-			return true
-	return false
+func can_work(action: String) -> bool:
+	var step := project_step()
+	if step.is_empty() or step[0] != action or _ready_id != current().id or _completing_id != "": return false
+	if Game.player.input_locked or _dialogue_open() or Sim.world.flags.estate.remaining > 0: return false
+	return Game.player.global_position.distance_to(work_point()) < 2.25
 
+func work(action: String) -> bool:
+	if not can_work(action): return false
+	var q := current()
+	var e: Dictionary = Sim.world.flags.estate
+	if Game.Estate.COST.has(q.id) and e.stage == 0:
+		Game.Estate.deliver(e,q.id)
+		Events.toast.emit(e.delivery + " delivered on site")
+	if q.id in ["ondol","shield"] and e.stage == 2:
+		var knight := _find_npc("javier")
+		if knight: knight.assist_project(work_point())
+	if e.stage+1 == Game.Estate.PLANS[q.id].size():
+		_complete(q)
+	else:
+		e.stage += 1
+		e.remaining = maxi(5,22-2*Powers.rank("design")-int(e.builders))
+		Events.objective_changed.emit(q)
+		Game.save()
+	return true
 
-# --- reach checks -----------------------------------------------------------
+func _on_surveyed(_at: Vector3) -> void:
+	work("skill")
 
 func _physics_process(_delta: float) -> void:
 	if not _started:
@@ -811,6 +789,9 @@ func _physics_process(_delta: float) -> void:
 		_tick_staged()
 	var quest := current()
 	if quest.is_empty():
+		return
+	if quest.type == "project":
+		if Input.is_action_just_pressed("stake"): work("stake")
 		return
 	if str(quest.get("type", "")) != "reach":
 		return
@@ -855,7 +836,7 @@ func marker() -> Vector3:
 	var quest := current()
 	if quest.is_empty():
 		return Vector3.INF
-	# A scene waits for Ethan beside someone: point at them.
+	# A scene waits for Lloyd beside someone: point at them.
 	var anchor := staged_anchor()
 	if anchor != null:
 		return anchor.global_position
@@ -873,6 +854,8 @@ func marker() -> Vector3:
 			return Vector3.INF
 
 		"kill":
+			var live := _nearest_enemy(str(quest.target))
+			if live != null: return live.global_position
 			if quest.has("at"):
 				return _place(str(quest.get("at", "")))
 			var enemy := _nearest_enemy(str(quest.get("target", "")))
@@ -880,14 +863,14 @@ func marker() -> Vector3:
 				return enemy.global_position
 			return Vector3.INF
 
-		"devour":
-			var pick := _nearest_devourable(str(quest.get("target", "")))
+		"collect":
+			var pick := _nearest_field_pickup(str(quest.get("target", "")))
 			if pick != null:
 				return pick.global_position
 			return Vector3.INF
 
-		"build":
-			return Game.design_position(str(quest.get("target", "")))
+		"project":
+			return work_point()
 
 	return Vector3.INF
 
@@ -927,20 +910,20 @@ func _nearest_enemy(kind: String) -> Enemy:
 	return best
 
 
-func _nearest_devourable(kind: String) -> Devourable:
-	var best: Devourable = null
+func _nearest_field_pickup(kind: String) -> FieldPickup:
+	var best: FieldPickup = null
 	var best_dist := INF
 	var origin := _origin()
 
-	for node in _devourables():
+	for node in _field_pickups():
 		if not is_instance_valid(node) or node.is_queued_for_deletion():
 			continue
-		var d := node as Devourable
+		var d := node as FieldPickup
 		if d.kind != kind:
 			continue
-		if bool(d.get("_eaten")):
+		if bool(d.get("_collected")):
 			continue
-		if d.id != "" and Game.state.get("eaten_ids", []).has(d.id):
+		if d.id != "" and Game.state.get("collected_ids", []).has(d.id):
 			continue
 		var dist := origin.distance_squared_to(d.global_position)
 		if dist < best_dist:
@@ -949,17 +932,17 @@ func _nearest_devourable(kind: String) -> Devourable:
 	return best
 
 
-func _devourables() -> Array[Devourable]:
-	var out: Array[Devourable] = []
-	for node in get_tree().get_nodes_in_group("devourables"):
-		if node is Devourable and not out.has(node):
-			out.append(node as Devourable)
+func _field_pickups() -> Array[FieldPickup]:
+	var out: Array[FieldPickup] = []
+	for node in get_tree().get_nodes_in_group("field_pickups"):
+		if node is FieldPickup and not out.has(node):
+			out.append(node as FieldPickup)
 
 	var parent := get_parent()
 	if parent != null:
 		for node in parent.get_children():
-			if node is Devourable and not out.has(node):
-				out.append(node as Devourable)
+			if node is FieldPickup and not out.has(node):
+				out.append(node as FieldPickup)
 	return out
 
 
