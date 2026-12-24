@@ -129,8 +129,15 @@ func _start(new_game: bool) -> void:
 	weather.name = "Weather"
 	add_child(weather)
 
+	var ambience := AmbienceView.new()
+	ambience.name = "Ambience"
+	add_child(ambience)
+
 	hud = HUD.new()
 	add_child(hud)
+	var place_banner := PlaceBanner.new()
+	place_banner.name = "PlaceBanner"
+	add_child(place_banner)
 	dialogue = DialogueUI.new()
 	add_child(dialogue)
 	subtitles = Subtitles.new()

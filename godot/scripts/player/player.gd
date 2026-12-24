@@ -51,6 +51,9 @@ var _attack_cool := 0.0
 var _skill_cool := 0.0
 var _burst_cool := 0.0
 var _since_attack := REGEN_DELAY
+var _step_dist := 0.0
+## Metres between the footfalls while moving on the ground.
+const STEP_LENGTH := 1.9
 
 
 func _ready() -> void:
@@ -179,6 +182,8 @@ func _physics_process(delta: float) -> void:
 			_coyote = 0.0
 			_jump_cut = false
 			Events.sfx.emit("jump", global_position)
+			if is_on_floor():
+				Juice.dust_ring(_host(), global_position - Vector3(0.0, COLLISION_RADIUS, 0.0), 0.15)
 
 		if not _dead and Input.is_action_just_released("jump") and velocity.y > 0.0 and not _jump_cut:
 			velocity.y *= 0.5
@@ -201,6 +206,11 @@ func _physics_process(delta: float) -> void:
 	if was_air and is_on_floor() and fall_speed > 6.0 and not _dead:
 		Inputs.rumble(0.2, clampf((fall_speed - 6.0) / 20.0, 0.0, 0.5), 0.12)
 		Events.sfx.emit("land", global_position)
+		Juice.dust_ring(_host(), global_position - Vector3(0.0, COLLISION_RADIUS, 0.0),
+			clampf((fall_speed - 6.0) / 14.0, 0.2, 1.0))
+		_step_dist = 0.0
+
+	_tick_steps(delta)
 
 	if not _dead and global_position.y < -40.0:
 		teleport(respawn_point)
@@ -435,6 +445,21 @@ func _skill_num(id: String, key: String, fallback: float) -> float:
 	if d.has(key):
 		return float(d[key])
 	return fallback
+
+
+## Grounded footsteps follow distance travelled.
+func _tick_steps(delta: float) -> void:
+	if _dead or not is_on_floor() or _dash_time > 0.0:
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if speed < 1.5:
+		_step_dist = minf(_step_dist, STEP_LENGTH * 0.6)
+		return
+	_step_dist += speed * delta
+	if _step_dist < STEP_LENGTH:
+		return
+	_step_dist = 0.0
+	Events.sfx.emit("step", global_position - Vector3(0.0, COLLISION_RADIUS, 0.0))
 
 
 func _host() -> Node:

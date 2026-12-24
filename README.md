@@ -1,4 +1,10 @@
-# Slime Chronicles
+# The Greatest Estate Developer
+
+[Play the game](https://the-greatest-estate-developer.vercel.app) · [Frontera map and campaign](docs/frontera.md)
+
+The current game runs in Godot 4.8. Launch it with `godot --path godot`. Vercel serves the prebuilt Web export in `site/`. To rebuild with matching Web templates, run `(cd godot && godot --headless --export-release Web ../site/index.html)`.
+
+## Archived React prototype · Slime Chronicles
 
 An anime-style open-world action RPG in the browser. You wake up reborn as a slime,
 devour things to learn magic, and work through a five-chapter story with voiced dialogue.

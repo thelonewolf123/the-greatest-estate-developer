@@ -16,6 +16,8 @@ var _sfx: Dictionary = {}
 var _pool3d: Array[AudioStreamPlayer3D] = []
 var _pool2d: Array[AudioStreamPlayer] = []
 var _pool3d_i := 0
+var _pool_ambient: Array[AudioStreamPlayer3D] = []
+var _pool_ambient_i := 0
 var _pool2d_i := 0
 var _paused := false
 
@@ -32,6 +34,9 @@ var _wind_brown := 0.0
 var _wind_lp := 0.0
 var _wind_prev := 0.0
 var _wind_hp := 0.0
+var _rain_player: AudioStreamPlayer
+var _rain_on := false
+var _rain_tween: Tween
 var _cricket_player: AudioStreamPlayer
 var _cricket_stream: AudioStreamWAV
 var _cricket_timer := 1.0
@@ -207,6 +212,12 @@ func _synth_sfx() -> void:
 		"burst": _sfx_burst(),
 		"quake": _sfx_quake(),
 		"hurt": _sfx_hurt(),
+		"squelch": _sfx_squelch(),
+		"step": _sfx_step(),
+		"bird_a": _sfx_bird_two_note(),
+		"bird_b": _sfx_bird_trill(),
+		"bird_c": _sfx_bird_whistle(),
+		"owl": _sfx_owl(),
 	}
 
 
@@ -470,6 +481,96 @@ func _sfx_hurt() -> AudioStreamWAV:
 
 # --- playback pool ---------------------------------------------------------
 
+func _sfx_squelch() -> AudioStreamWAV:
+	var dur := 0.11
+	var b := _buffer(dur)
+	var phase := 0.0
+	var lp := 0.0
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var f := lerpf(210.0, 70.0, pow(t / dur, 0.6))
+		phase += TAU * f / MIX_RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		lp += (n - lp) * 0.2
+		var e := _env(t, dur, 0.006, 0.06)
+		b[i] = (sin(phase) * 0.22 + sin(phase * 3.0) * 0.05 + lp * 0.12 * exp(-t * 30.0)) * e
+	return _to_wav(b)
+
+
+func _sfx_step() -> AudioStreamWAV:
+	var dur := 0.12
+	var b := _buffer(dur)
+	var phase := 0.0
+	var lp := 0.0
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var f := lerpf(95.0, 45.0, t / dur)
+		phase += TAU * f / MIX_RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		lp += (n - lp) * 0.3
+		var e := _env(t, dur, 0.002, 0.08)
+		b[i] = (sin(phase) * 0.3 + lp * 0.25 * exp(-t * 40.0)) * e
+	return _to_wav(b)
+
+
+## A bird note: a fast pitch sweep with a little warble.
+func _chirp(b: PackedFloat32Array, start: float, dur: float, f0: float, f1: float, amp: float) -> void:
+	var i0 := int(start * MIX_RATE)
+	var n := int(dur * MIX_RATE)
+	var phase := 0.0
+	for k in n:
+		var i := i0 + k
+		if i >= b.size():
+			break
+		var t := float(k) / MIX_RATE
+		var u := t / dur
+		var f := lerpf(f0, f1, u) * (1.0 + 0.03 * sin(TAU * 38.0 * t))
+		phase += TAU * f / MIX_RATE
+		var e := sin(PI * u)
+		b[i] += sin(phase) * e * e * amp
+
+
+func _sfx_bird_two_note() -> AudioStreamWAV:
+	var b := _buffer(0.6)
+	_chirp(b, 0.0, 0.16, 3400.0, 3900.0, 0.5)
+	_chirp(b, 0.26, 0.24, 3100.0, 2500.0, 0.45)
+	return _to_wav(b)
+
+
+func _sfx_bird_trill() -> AudioStreamWAV:
+	var b := _buffer(0.75)
+	for k in 7:
+		var f := 4300.0 - float(k) * 120.0
+		_chirp(b, float(k) * 0.095, 0.06, f, f - 900.0, 0.42)
+	return _to_wav(b)
+
+
+func _sfx_bird_whistle() -> AudioStreamWAV:
+	var b := _buffer(0.9)
+	_chirp(b, 0.0, 0.35, 2100.0, 2900.0, 0.45)
+	_chirp(b, 0.45, 0.4, 2900.0, 2300.0, 0.38)
+	return _to_wav(b)
+
+
+func _sfx_owl() -> AudioStreamWAV:
+	var dur := 1.3
+	var b := _buffer(dur)
+	var phase := 0.0
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var hoot := 0.0
+		var f := 390.0
+		if t < 0.32:
+			hoot = sin(PI * t / 0.32)
+		elif t > 0.5 and t < 1.2:
+			var u := (t - 0.5) / 0.7
+			hoot = sin(PI * u)
+			f = lerpf(400.0, 350.0, u)
+		phase += TAU * f / MIX_RATE
+		b[i] = (sin(phase) * 0.5 + sin(phase * 2.0) * 0.06) * hoot * hoot * 0.7
+	return _to_wav(b)
+
+
 func _build_pools() -> void:
 	for i in 12:
 		var p := AudioStreamPlayer3D.new()
@@ -479,6 +580,14 @@ func _build_pools() -> void:
 		p.max_distance = 60.0
 		add_child(p)
 		_pool3d.append(p)
+	for i in 3:
+		var a := AudioStreamPlayer3D.new()
+		a.name = "Ambient3D%d" % i
+		a.bus = "Ambient"
+		a.unit_size = 14.0
+		a.max_distance = 90.0
+		add_child(a)
+		_pool_ambient.append(a)
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		p.name = "SFX2D%d" % i
@@ -497,6 +606,20 @@ func _claim_2d() -> AudioStreamPlayer:
 	var p := _pool2d[_pool2d_i]
 	_pool2d_i = (_pool2d_i + 1) % _pool2d.size()
 	return p
+
+
+## Wildlife and other world sounds on the Ambient bus, from their own small
+## pool so they never steal a voice from combat sounds.
+func play_ambient(name: String, at: Vector3, pitch_var: float = 0.12) -> void:
+	if not _sfx.has(name) or _paused or _pool_ambient.is_empty():
+		return
+	var p := _pool_ambient[_pool_ambient_i]
+	_pool_ambient_i = (_pool_ambient_i + 1) % _pool_ambient.size()
+	p.stop()
+	p.global_position = at
+	p.stream = _sfx[name]
+	p.pitch_scale = maxf(0.01, 1.0 + _rng.randf_range(-pitch_var, pitch_var))
+	p.play()
 
 
 ## Plays a synthesised SFX by name. Vector3.INF means non-positional.
@@ -536,6 +659,27 @@ func _on_paused_changed(paused: bool) -> void:
 
 func _start_ambient() -> void:
 	_ambient_player = _loop_player("Ambient", "Ambient", "res://assets/audio/wind.wav", 0.0)
+	_rain_player = _loop_player("Rain", "Ambient", "res://assets/audio/rain.wav", -60.0)
+	_rain_player.stop()
+
+
+## Fades the rain loop in or out (WeatherView/AmbienceView call this).
+func set_rain(on: bool) -> void:
+	if _rain_player == null or _rain_player.stream == null or on == _rain_on:
+		return
+	_rain_on = on
+	if _rain_tween != null and _rain_tween.is_valid():
+		_rain_tween.kill()
+	if on and not _rain_player.playing:
+		_rain_player.play()
+	_rain_tween = create_tween()
+	_rain_tween.tween_property(_rain_player, "volume_db", -4.0 if on else -60.0, 2.5)
+	if not on:
+		_rain_tween.tween_callback(_rain_player.stop)
+
+
+func rain_on() -> bool:
+	return _rain_on
 
 
 ## A looping player for a pre-rendered track (see tools/render_audio.gd). Web
@@ -618,10 +762,31 @@ var _boss_player: AudioStreamPlayer
 var _music_tween: Tween
 
 
+var _combat_player: AudioStreamPlayer
+var _combat_active := false
+
+
 func _start_music() -> void:
 	_music_player = _loop_player("Music", "Music", "res://assets/audio/music_calm.wav", 0.0)
 	_boss_player = _loop_player("MusicBoss", "Music", "res://assets/audio/music_boss.wav", -60.0)
 	_boss_player.stop()  # web sample playback ignores stream_paused on loops
+	_combat_player = _loop_player("MusicCombat", "Music", "res://assets/audio/music_combat.wav", -60.0)
+	_combat_player.stop()
+
+
+## The track that should be playing now: boss > combat > calm.
+func _music_target() -> AudioStreamPlayer:
+	if _boss_active:
+		return _boss_player
+	if _combat_active and _combat_player != null and _combat_player.stream != null:
+		return _combat_player
+	return _music_player
+
+
+func _retarget_music(old_target: AudioStreamPlayer) -> void:
+	var to := _music_target()
+	if to != old_target:
+		_crossfade(to, old_target)
 
 
 func _on_boss_changed(enemy: Node) -> void:
@@ -629,8 +794,22 @@ func _on_boss_changed(enemy: Node) -> void:
 	var active := enemy != null
 	if active == _boss_active:
 		return
+	var before := _music_target()
 	_boss_active = active
-	_crossfade(_boss_player if active else _music_player, _music_player if active else _boss_player)
+	_retarget_music(before)
+
+
+## Ordinary fights get their own tension loop (AmbienceView decides when).
+func set_combat(on: bool) -> void:
+	if on == _combat_active:
+		return
+	var before := _music_target()
+	_combat_active = on
+	_retarget_music(before)
+
+
+func combat_music_on() -> bool:
+	return _combat_active
 
 
 func _crossfade(to_player: AudioStreamPlayer, from_player: AudioStreamPlayer) -> void:
@@ -640,8 +819,39 @@ func _crossfade(to_player: AudioStreamPlayer, from_player: AudioStreamPlayer) ->
 		to_player.play()
 	_music_tween = create_tween().set_parallel(true)
 	_music_tween.tween_property(to_player, "volume_db", 0.0, 1.2)
-	_music_tween.tween_property(from_player, "volume_db", -60.0, 1.2)
-	_music_tween.chain().tween_callback(from_player.stop)
+	for p in [_music_player, _boss_player, _combat_player]:
+		if p != null and p != to_player and p.playing:
+			_music_tween.tween_property(p, "volume_db", -60.0, 1.2)
+	_music_tween.chain().tween_callback(func() -> void:
+		for p in [_music_player, _boss_player, _combat_player]:
+			if p != null and p != to_player:
+				p.stop())
+
+
+## Offline rain: pink-ish hiss with a slow swell and scattered drips.
+var _rain_lp := 0.0
+var _rain_lp2 := 0.0
+var _rain_time := 0.0
+var _drip_amp := 0.0
+var _drip_f := 1200.0
+var _drip_phase := 0.0
+
+
+func _rain_sample() -> float:
+	_rain_time += 1.0 / MIX_RATE
+	var n := _rng.randf_range(-1.0, 1.0)
+	_rain_lp += (n - _rain_lp) * 0.35
+	_rain_lp2 += (_rain_lp - _rain_lp2) * 0.08
+	var hiss := (_rain_lp - _rain_lp2 * 0.6) * 0.5
+	var swell := 0.8 + 0.2 * sin(_rain_time * 0.4) * sin(_rain_time * 0.13 + 1.0)
+	if _rng.randf() < 0.0004:
+		_drip_amp = _rng.randf_range(0.08, 0.2)
+		_drip_f = _rng.randf_range(900.0, 2200.0)
+		_drip_phase = 0.0
+	_drip_phase += TAU * _drip_f / MIX_RATE
+	_drip_f *= 0.9995
+	_drip_amp *= 0.9985
+	return clampf(hiss * swell + sin(_drip_phase) * _drip_amp, -1.0, 1.0)
 
 
 # --- voices ----------------------------------------------------------------
