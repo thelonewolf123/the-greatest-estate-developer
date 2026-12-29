@@ -127,7 +127,7 @@ func _spot_now(key: String, hour: int) -> String:
 		if hour >= 18 and hour < 22: spot = "pub"
 	if bool(s.folk[key].crew) and hour >= OpenRules.SHIFT[0] and hour < OpenRules.SHIFT[1]:
 		var site := OpenRules.active_site(s)
-		if site != "" and not (site != "floor" and OpenRules.weather_on(OpenEstate.day(Sim.world)) == 2):
+		if site != "" and not (site != "floor" and OpenRules.sky(s, OpenEstate.day(Sim.world)) == 2):
 			spot = "site_" + site
 	if s.flags.has("at_" + key):
 		spot = str(s.flags["at_" + key])

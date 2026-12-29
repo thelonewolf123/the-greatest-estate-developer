@@ -283,7 +283,7 @@ func _draw_street() -> void:
 			for c in cols:
 				var u := (c + .5 + (.25 if row % 2 else -.25)) / cols - .5
 				if absf(u) > .5: continue
-				var tone := Color("8f877b").lerp(Color("b4aa99"), fposmod(sin(row * 12.9 + c * 78.2) * 43.7, 1.0)) if surf == 1 else Color("b7ad9b").lerp(Color("cdc3b0"), fposmod(sin(row * 7.1 + c * 3.3) * 91.7, 1.0))
+				var tone := Color("7f776c").lerp(Color("a09687"), fposmod(sin(row * 12.9 + c * 78.2) * 43.7, 1.0)) if surf == 1 else Color("9d9484").lerp(Color("b3a997"), fposmod(sin(row * 7.1 + c * 3.3) * 91.7, 1.0))
 				var crown := .05 * (1.0 - absf(u) * 2.0) if drain == 2 else 0.0
 				list.append(b(Vector3(-48 + u * width, 6.05 + crown, south - z - step * .5), Vector3(width / cols * .94, .07, step * .93), tone))
 			z += step
@@ -304,8 +304,9 @@ func _draw_street() -> void:
 		m0.set_shader_parameter("mud", .12 if w.grade != "poor" else .55)
 		for i in 8:
 			for side in [-1, 1]:
-				list.append(b(Vector3(-48 + side * (width * .5 + .75), 6.35, 30 + i * 7.4), Vector3(.5, .5, .5), DARK))
-				list.append(b(Vector3(-48 + side * (width * .5 + .75), 6.72, 30 + i * 7.4), Vector3(.42, .3, .42), Color("5d8a45") if i % 2 else Color("b5553c")))
+				# Stone bollards, so nobody parks on the gutters.
+				list.append(b(Vector3(-48 + side * (width * .5 + .78), 6.34, 30 + i * 7.4), Vector3(.3, .68, .3), PALE.darkened(.12), PI / 4))
+				list.append(b(Vector3(-48 + side * (width * .5 + .78), 6.7, 30 + i * 7.4), Vector3(.36, .08, .36), STONE, PI / 4))
 	boxes(root, list, false, 1.0, 130)
 
 
@@ -315,8 +316,8 @@ func _ruts(root: Node3D, to_z := 90.0) -> void:
 	while z < to_z:
 		var wob := sin(z * .21) * .35
 		for x in [-1.7, -.1, 1.4]:
-			list.append(b(Vector3(-48 + x + wob, 6.012, z), Vector3(.26, .012, 2.02), Color("2f2015"), sin(z * .5) * .05))
-			list.append(b(Vector3(-48 + x + wob + .24, 6.03, z), Vector3(.2, .05, 2.0), Color("5b4027"), sin(z * .5) * .05))
+			list.append(b(Vector3(-48 + x + wob, 6.012, z), Vector3(.3, .012, 2.06), Color("1f150d"), sin(z * .5) * .05))
+			for s in [-1, 1]: list.append(b(Vector3(-48 + x + wob + s * .24, 6.012, z + s * .3), Vector3(.17, .026, 1.7 + sin(z * 3.1 + x) * .3), Color("3f2c1c"), sin(z * .5) * .05 + s * .03))
 		z += 2.0
 	boxes(root, list, false, 1.0, 90)
 
@@ -517,7 +518,7 @@ func _clear_path() -> void:
 		var x := float(it[1])
 		var z := float(it[3])
 		if x < -268 or x > -40 or z < 38 or z > 112: continue
-		if track_distance(Vector2(x, z)) < 5.0 or (x > -262 and x < -226 and absf(z - 62) < 20) or (x > -172 and x < -152 and absf(z - 60) < 13):
+		if track_distance(Vector2(x, z)) < 5.0 or (x > -262 and x < -226 and absf(z - 62) < 20) or (x > -172 and x < -152 and absf(z - 60) < 13) or (x > -230 and x < -160 and absf(z - 60) < 7):
 			Game.world.set_prop_hidden(i, true)
 	if Game.nav == null: return
 	for line in [TRACK, FAR_TRACK]:
@@ -764,7 +765,7 @@ func _farside() -> void:
 	var sign := Label3D.new()
 	sign.text = "FERRY\n(under the water, mind)"
 	sign.font_size = 40
-	sign.pixel_size = .006
+	sign.pixel_size = .0036
 	sign.position = Vector3(-161.92, sy + 1.7, 65)
 	sign.rotation.y = PI / 2
 	sign.modulate = Color("ffdd94")
@@ -774,8 +775,10 @@ func _farside() -> void:
 	var wy := Game.height_at(-164, 68)
 	var straw := []
 	for i in 9: straw.append(b(Vector3(-164 + sin(i * 2.1) * .9, wy + 2.7 + (i % 3) * .1, 68 + cos(i * 2.1) * .9), Vector3(.7, .05, .06), Color("c9b06a"), i * .9, .2))
-	straw.append(b(Vector3(-164, wy + 2.0, 68), Vector3(.5, 4.2, .5), Color("4a3a2a")))
-	for i in 5: straw.append(b(Vector3(-164 + sin(i * 1.3) * .8, wy + 4.2, 68 + cos(i * 1.3) * .8), Vector3(2.2, 1.2, 2.2), Color("6d8a4a").darkened(.05 * i), i))
+	var tree: Node3D = load("res://assets/models/nature/CommonTree_3.gltf").instantiate()
+	tree.scale = Vector3.ONE * .8
+	root.add_child(tree)
+	tree.position = Vector3(-164, wy - .1, 68)
 	boxes(root, straw)
 
 

@@ -37,5 +37,5 @@ func tick(world: SimWorld) -> void:
 
 
 static func set_weather(world: SimWorld, d: int) -> void:
-	var sky := OpenRules.weather_on(d, world.world_seed)
+	var sky := OpenRules.sky(Game.state.open, d)
 	world.flags["weather"] = {"rain": sky > 0, "since": world.clock.tick, "day": world.clock.day()}

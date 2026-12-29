@@ -145,7 +145,8 @@ func rebuild() -> void:
 	for c in _root.get_children(): c.queue_free()
 	_finds.clear()
 	for w in ["floor", "street", "bridge"]:
-		if st().works[w].st != "open": continue
+		var broken: bool = st().works[w].st == "broken" and str(st().step) == "done"
+		if st().works[w].st != "open" and not broken: continue
 		for id in OpenWorks.FINDINGS[w]: _finding(w, id)
 		var d := Interactable.new()
 		d.prompt_text = "Draw " + NAMES[w]

@@ -391,12 +391,14 @@ func _tick_vitals(delta: float) -> void:
 		status += "   •   %d%%" % roundi(100 * Powers.multiplier())
 	if Game.state.skills.get("summon",false):
 		status += "\n" + Inputs.label("burst") + "   " + str(Powers.stats().companion)
+	if Game.open_mode():
+		status = "%s your book   •   %s survey" % [Inputs.label("journal"), Inputs.label("skill")]
 	for key in Powers.stats().remaining:
 		status += "   %s %ds" % [str(key).capitalize(),ceili(Powers.stats().remaining[key])]
 	_system_label.text = status
 	_mana_fill.max_value = mana_max
 	_mana_fill.value = mana
-	_mana_label.text = "Mana %d / %d" % [roundi(mana), roundi(mana_max)]
+	_mana_label.text = ("Stamina %d / %d" if Game.open_mode() else "Mana %d / %d") % [roundi(mana), roundi(mana_max)]
 
 
 var _task_prompt := ""

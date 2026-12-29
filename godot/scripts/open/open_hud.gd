@@ -48,7 +48,7 @@ func _process(delta: float) -> void:
 	visible = not (ui and ui.is_open()) and str(s.step) != "wake"
 	var h := world.clock.hour_f()
 	var d := OpenEstate.day(world)
-	_day.text = "Day %d  •  %d:%02d  •  %s" % [d, int(h), int(fmod(h, 1.0) * 6.0) * 10, ["clear", "rain", "storm"][OpenRules.weather_on(d, world.world_seed)]]
+	_day.text = "Day %d  •  %d:%02d  •  %s" % [d, int(h), int(fmod(h, 1.0) * 6.0) * 10, ["clear", "rain", "storm"][OpenRules.sky(s, d)]]
 	var cash := int(s.cash)
 	if _shown == -99999: _shown = cash
 	if _shown != cash:

@@ -16,7 +16,7 @@ A two-hour slice built on the current game, from section 17 of Hk's design ("Wha
 | --- | --- | --- |
 | World, 1 km² | 1.2 km × 1.2 km terrain, walled town, manor, river, lake, woods | Keep it. Add the west bank farms and a real river crossing. The town starts muddy and run down, and changes with what is built. |
 | Manor and one village | Both, with furnished interiors | Keep. The manor gets the opening, the office desk and a bed to sleep in. |
-| 25–40 persistent characters | 12 anonymous walkers, Javier | 30 named people with homes, trades, families, wages, skills and an opinion of Lloyd. |
+| 25–40 persistent characters | 12 anonymous walkers, Javier | 34 named people with homes, trades, families, wages, skills and an opinion of Lloyd. |
 | Javier | Appears at quest spots | A companion who walks with you, guards you, works on site and comments on what you do. |
 | 15–20 enterable buildings | About 60 furnished shells | Keep. 15 now belong to somebody and have a reason to go in. |
 | Surveying and blueprints | A survey pulse that marks deposits | A survey lens (slope, ground, water) plus findings you walk up to and inspect, and a drawing board where each choice changes stability, flood resistance, price and time. |
@@ -28,9 +28,9 @@ A two-hour slice built on the current game, from section 17 of Hk's design ("Wha
 
 ## Stages
 
-1. **A floor worth paying for** (first 30 minutes). Wake at the manor, meet the creditor, walk the village, find the job at the Copper Stag, inspect, survey, design, bargain, hire two hands, build, light it. All 30 people with routines, reputation, ledger, Javier, saves.
-2. **The street and the crossing.** Drainage and paving for Market Street, then a 58 m bridge to the west bank farms. Crews, wages, material market, overnight progress.
-3. **High water.** Ten side quests, the gravelbacks and swordplay, the flood that tests the bridge you drew, and the instalment falling due.
+1. **The main story** (in the first pull request). Five quests from the bedroom to the instalment: the heated floor at the Copper Stag, Market Street, the fifty-eight-metre bridge, the flood that tests it, and the money on the table. All thirty-four people with routines, crews, wages, prices, opinion, Javier, and a save of its own.
+2. **Trouble and side work.** Ten side quests found by seeing or hearing them, the gravelbacks, and swordplay.
+3. **A fuller week.** More that changes overnight, more for the crew to do, and tuning the two hours after people have played it.
 
 Each stage is playable from a new game, saves and reloads, has its own test scene, and is exported to `site/`.
 

@@ -57,6 +57,7 @@ var _journal_objective: Label
 var _rp_status: Label
 var _rp_status_title: Label
 var _rp_status_sep: HSeparator
+var _journal_done: Label
 var _journal_quests: VBoxContainer
 var _journal_people: ScrollContainer
 var _journal_people_list: VBoxContainer
@@ -535,8 +536,8 @@ func _build_journal() -> void:
 	_rp_status_sep = HSeparator.new()
 	left.add_child(_rp_status_sep)
 
-	var done := _label("Completed quests", 18, ACCENT)
-	left.add_child(done)
+	_journal_done = _label("Completed quests", 18, ACCENT)
+	left.add_child(_journal_done)
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(340.0, 120.0)
@@ -681,7 +682,7 @@ func open_journal(from_pause := false, map_only := false) -> void:
 			_pause_game()
 			book.open(self)
 			return
-		for extra in [_system_button, _story_button, _journal_people_button, _rp_status_title, _rp_status, _rp_status_sep]:
+		for extra in [_system_button, _story_button, _journal_people_button, _rp_status_title, _rp_status, _rp_status_sep, _journal_done, _journal_quests]:
 			extra.visible = false
 	_journal_return = "pause" if from_pause else "play"
 	_hide_screens()

@@ -20,7 +20,8 @@ var designs := {
 	"bridge": {"piers": 1, "build": 1, "footing": 1, "height": 1, "width": 1, "nose": 1},
 }
 var choice_order := ["pay", "fair", "half", "push", "ask", "hire", "yes", "money"]
-var step_from := 0
+var bad := false                  ## sign the untouched sheet the first time, then do it properly
+var signed_once := {}
 var log_steps := []
 
 func pf(n := 1) -> void:
@@ -199,14 +200,33 @@ func draw(w: String) -> void:
 		if c is Interactable and c.prompt_text == "Draw " + OpenSite.NAMES[w]: await use(c)
 	await pf(6)
 	if not S.board.is_open(): fail("board did not open for " + w); return
-	for key in designs[w]: S.board._rows[key].buttons[int(designs[w][key])].emit_signal("pressed")
+	if bad and not signed_once.has(w):
+		signed_once[w] = true
+		for key in designs[w]: S.board._rows[key].buttons[int(OpenWorks.DEFAULTS[w][key])].emit_signal("pressed")
+	else:
+		for key in designs[w]: S.board._rows[key].buttons[int(designs[w][key])].emit_signal("pressed")
 	await pf(20)
 	await shot("board_" + w)
+	if S.board._sign.disabled:          # can't afford it: find one that can be signed
+		for d in _all(w):
+			if int(OpenWorks.analyse(w, d, S.st().facts).worst) < OpenWorks.PASS: continue
+			S.board.design = d.duplicate(); S.board._refresh()
+			if not S.board._sign.disabled: note("cheaper drawing for %s: %s" % [w, str(d)]); break
 	if S.board._sign.disabled:
 		fail("cannot sign %s: %s (cash %d)" % [w, S.board._sign.text, S.st().cash]); S.board.close(); return
 	S.board._sign.emit_signal("pressed")
 	await pf(6)
 	await dialogue()
+
+func _all(w: String) -> Array:
+	var out := [{}]
+	for key in OpenWorks.OPTIONS[w]:
+		var next := []
+		for d in out:
+			for i in OpenWorks.OPTIONS[w][key][1].size():
+				var e: Dictionary = d.duplicate(); e[key] = i; next.append(e)
+		out = next
+	return out
 
 func hire(keys: Array) -> void:
 	for k in keys:
@@ -215,7 +235,7 @@ func hire(keys: Array) -> void:
 		if S.folk.actors[k].global_position.y > 9 or not S.folk.actors[k].visible and flat(S.folk.actors[k].global_position, p.global_position) < 40: continue
 		await talk(k)
 		if S.st().folk[k].crew: note("hired %s at %d" % [k, S.st().folk[k].wage])
-		else: fail("could not hire " + k)
+		elif not choice_order.is_empty(): fail("could not hire " + k)
 
 func build(w: String) -> void:
 	var guard := 0
@@ -296,6 +316,8 @@ func _ready() -> void:
 		if a.begins_with("from="): from = a.trim_prefix("from=")
 		if a.begins_with("keep="): keep = a.trim_prefix("keep="); DirAccess.make_dir_recursive_absolute(keep)
 		if a.begins_with("seed="): rng.seed = int(a.trim_prefix("seed="))
+		if a == "bad": bad = true
+		if a == "random": choice_order.clear()
 		if a.begins_with("shots="): shots = a.trim_prefix("shots="); DirAccess.make_dir_recursive_absolute(shots)
 	if shots != "": RenderingServer.render_loop_enabled = false     # software rendering is slow: draw only the stills
 	G = get_tree().root.get_node("Game")

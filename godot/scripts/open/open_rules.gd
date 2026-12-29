@@ -29,7 +29,7 @@ static func new_state() -> Dictionary:
 		"works": {"floor": _work(), "street": _work(), "bridge": _work()},
 		"stock": {"stone": 0.0, "timber": 0.0, "lime": 0.0, "gravel": 0.0, "clay": 0.0},
 		"price": {"stone": 2.0, "timber": 2.4, "lime": 3.0, "gravel": 0.8, "clay": 0.5},
-		"orders": 0, "floors": 0, "ledger": [], "news": [], "houses": 0, "lamps": 0,
+		"orders": 0, "floors": 0, "storm": STORM_DAY, "ledger": [], "news": [], "houses": 0, "lamps": 0,
 	}
 
 
@@ -54,7 +54,7 @@ static func migrate(s: Dictionary) -> Dictionary:
 		s.stock[k] = float(s.stock.get(k, 0.0))
 		s.price[k] = float(s.price.get(k, fresh.price[k]))
 	# JSON turns whole numbers into floats.
-	for k in ["v", "cash", "debt", "hour", "orders", "floors", "houses", "lamps"]:
+	for k in ["v", "cash", "debt", "hour", "storm", "orders", "floors", "houses", "lamps"]:
 		s[k] = int(s[k])
 	return s
 
@@ -215,6 +215,41 @@ static func weather_on(day: int, seed_value := 1) -> int:
 	return 2 if r < 0.08 else 1 if r < 0.32 else 0
 
 
+## The sky over the estate on a day. The big storm can move: if the bridge isn't
+## up by day six it comes back for it.
+static func sky(s: Dictionary, day: int) -> int:
+	return 2 if day == int(s.get("storm", STORM_DAY)) else weather_on(day)
+
+
+## The cheapest drawing that would pass, at today's prices and with what is in
+## the yard already.
+static func cheapest(s: Dictionary, work: String) -> int:
+	var all := {"nest_cleared": true}
+	for f in OpenWorks.FINDINGS[work]: all[f] = true
+	var designs := [{}]
+	for key in OpenWorks.OPTIONS[work]:
+		var next := []
+		for d in designs:
+			for i in OpenWorks.OPTIONS[work][key][1].size():
+				var e: Dictionary = d.duplicate()
+				e[key] = i
+				next.append(e)
+		designs = next
+	var best := 99999
+	for d in designs:
+		if int(OpenWorks.analyse(work, d, all).worst) < OpenWorks.PASS: continue
+		best = mini(best, OpenWorks.material_cost(shortfall(s, OpenWorks.materials(work, d)), s.price))
+	return best
+
+
+## Take a failed job apart and keep what can be used again.
+static func salvage(s: Dictionary, work: String, share: float) -> void:
+	var mats := OpenWorks.materials(work, s.works[work].design)
+	for k in mats: s.stock[k] = float(s.stock[k]) + floorf(float(mats[k]) * share)
+	s.works[work].st = "open"
+	s.works[work].prog = 0.0
+
+
 ## Income the estate earns every evening from what has been built.
 static func daily_income(s: Dictionary) -> Array:
 	var out := []
@@ -230,19 +265,19 @@ static func daily_income(s: Dictionary) -> Array:
 
 ## One game hour. `events` collects things the story reacts to.
 static func hourly(s: Dictionary, day: int, hour: int, events: Array) -> void:
-	var sky := weather_on(day)
+	var weather := sky(s, day)
 	# The river follows the sky, slowly.
-	var target: float = [0.0, 0.35, 1.0][sky] if hour >= 4 else float(s.river)
+	var target: float = [0.0, 0.35, 1.0][weather] if hour >= 4 else float(s.river)
 	s.river = move_toward(float(s.river), target, 0.09 if target > float(s.river) else 0.07)
 	if hour >= SHIFT[0] and hour < SHIFT[1]:
 		var site := active_site(s)
 		if site != "" and not bool(s.works[site].get("hold", false)):
-			if add_progress(s, site, crew_power(s, sky if site != "floor" else 0)):
+			if add_progress(s, site, crew_power(s, weather if site != "floor" else 0)):
 				events.append(["finished", site])
 	if hour == SHIFT[1]:
 		_evening(s, day, events)
 	if hour == 6:
-		_morning(s, day, sky, events)
+		_morning(s, day, weather, events)
 	if day == DUE_DAY and hour == DUE_HOUR and not bool(s.paid):
 		events.append(["due", ""])
 	if float(s.river) > 0.8 and s.works.bridge.st == "done" and not s.flags.has("flood_tested") and hour in [21, 22, 23, 0, 1, 2]:
@@ -286,9 +321,9 @@ static func _evening(s: Dictionary, day: int, events: Array) -> void:
 	events.append(["evening", ""])
 
 
-static func _morning(s: Dictionary, day: int, sky: int, events: Array) -> void:
+static func _morning(s: Dictionary, _day: int, weather: int, events: Array) -> void:
 	for k in s.price:
 		s.price[k] = lerpf(float(s.price[k]), float(OpenWorks.MATERIALS[k][1]) * (1.0 if s.works.street.st != "done" else 0.88), 0.5)
 	if s.works.floor.st == "done" and s.works.floor.grade != "poor" and int(s.orders) < 6:
 		s.orders += 1
-	events.append(["morning", str(sky)])
+	events.append(["morning", str(weather)])

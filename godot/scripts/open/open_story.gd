@@ -142,7 +142,9 @@ func objective() -> String:
 	var t := str(r[2])
 	match r[0]:
 		"wake":
-			t += "  (%d of 3)" % mini(3, _seen_in_room())
+			t += "  (%d of 3)\nWalk with %s. %s looks closer at anything that glints" % [mini(3, _seen_in_room()), "the left stick" if Inputs.mode == "gamepad" else "WASD", Inputs.label("interact")]
+		"town":
+			t += "\n%s%s opens your book" % ["Hold Shift to run. " if Inputs.mode == "keyboard" else "", Inputs.label("journal")]
 		"floor_look", "street_look", "bridge_look":
 			var w := str(r[0]).get_slice("_", 0)
 			t += "\n%d of %d things found. %s shows what the eye misses" % [found_count(w), OpenWorks.FINDINGS[w].size(), Inputs.prompt("skill", "Survey").replace(" Survey", "")]
@@ -154,10 +156,16 @@ func objective() -> String:
 			var job: Dictionary = site.task() if site else {}
 			if not job.is_empty(): t += "\n" + str(job.text)
 			if OpenRules.crew(st()).is_empty(): t += "\nNobody is hired. Ask around the square"
+			elif w != "floor": t += "\n%s lets time run faster" % Inputs.label("time_speed")
 		"pay":
 			t += "\n%d silver by eight in the evening on day %d. You have %d" % [int(st().get("instalment", 300)), int(st().get("due", 7)), int(st().cash)]
 		"storm":
 			t += "  (%d of 3)" % int(st().flags.get("logs", 0))
+		"calm":
+			t = t.replace("day six", "day %d" % int(st().storm)) + "\nJavier can let the days go by"
+		"done":
+			if st().works.bridge.st == "broken": t += "\nThe bridge wants drawing again, at Tobiah's table"
+			elif OpenRules.active_site(st()) != "": t += "\n%s: %d%%" % [OpenWorks.TITLES[OpenRules.active_site(st())], roundi(OpenRules.fraction(st(), OpenRules.active_site(st())) * 100)]
 	return t
 
 
@@ -299,6 +307,9 @@ func _enter(id: String, resumed := false) -> void:
 		"floor_look", "floor_draw": open_site("floor")
 		"bridge_look", "bridge_draw": open_site("bridge")
 	if id in ["street_look", "street_money", "street_draw"]: open_site("street")
+	if id in ["floor_draw", "street_draw", "bridge_draw"]: _net(id.get_slice("_", 0))
+	if id == "calm" and day() >= int(st().storm) and not st().flags.has("flood_tested"):
+		st().storm = day() + 1             # it came and went before there was a bridge to test
 	# In a crowd, the person this step needs answers first.
 	for k in folk.actors: folk.actors[k].use.priority = 1 if str(_row(id)[3]) == "folk:" + k else 0
 	folk.send("bettany", "@-47.2,4.6,0.1" if id == "town" else "@-45.7,6.6,1.0" if id == "floor_deal" else "")
@@ -453,14 +464,14 @@ func _javier_chat() -> void:
 		"calm", "storm": lines = [["Javier", "My knee aches, sir. It's never been wrong about weather, and never right about anything else."]]
 		_: lines = [["Javier", ["You've been working, sir. It suits you. I don't know who to tell.", "Your father asked me this morning whether you'd been replaced. I said I was looking into it.", "I used to follow you so I could apologise to people. I'd fallen out of practice at simply walking."][clampi(op, 0, 2)]]]
 	var ask := [["news", "What needs doing?"], ["think", "What do you think of all this?"]]
-	if str(s.step) == "calm" and (day() < OpenRules.STORM_DAY or hour() < 16): ask.append(["wait", "Let the days go by until the weather turns."])
+	if str(s.step) == "calm" and (day() < int(st().storm) or hour() < 16): ask.append(["wait", "Let the days go by until the weather turns."])
 	if str(s.step) == "pay" and int(s.cash) < int(s.get("instalment", 300)): ask.append(["evening", "Let's wait for this evening's takings."])
 	ask.append(["bye", "Carry on."])
 	lines.append(["Javier", "Was there something, sir?", ask])
 	scene(lines, func(c: String) -> void:
 		if c == "news": scene([["Javier", _advice()]], Callable(), javier)
 		elif c == "think": scene([["Javier", _opinion()]], Callable(), javier)
-		elif c == "wait": _wait_for(OpenRules.STORM_DAY, 17)
+		elif c == "wait": _wait_for(int(st().storm), 17)
 		elif c == "evening": _wait_for(day() if hour() < 18 else day() + 1, 19)
 		return
 	, javier)
@@ -596,9 +607,33 @@ func _check_look(w: String) -> void:
 		"bridge": go("bridge_draw")
 
 
+## The story never leaves Lloyd unable to pay for the plainest sound drawing.
+func _net(w: String) -> void:
+	if w == "floor" and not st().flags.has("floor_redo"): return
+	var gap := OpenRules.cheapest(st(), w) + 6 - int(st().cash)
+	if gap <= 0: return
+	var n := int(st().flags.get("lent", 0))
+	st().flags["lent"] = n + 1
+	st().debt += gap
+	pay(gap, "Lent by the family")
+	aside([["Javier", ["From your mother, sir. She says it was in the flour.", "From your father. He's sold the telescope. He says the stars will keep.", "From the cook, sir. She'd like it back before the baroness counts the spoons.", "There was a loose brick in the pantry. There isn't any more."][n % 4]], ["Lloyd (thought)", "On the debt it goes. A plain drawing this time. Nothing with a parade in it."]])
+
+
 ## The drawing board was signed.
 func signed(w: String, design: Dictionary) -> void:
 	st().works[w].design = design.duplicate()
+	if str(st().step) == "done":           # free play: a rebuild has no part in the story
+		OpenRules.start_work(st(), w, design)
+		town.show_ghost({})
+		site.rebuild()
+		folk.refresh()
+		refresh_objective()
+		return
+	if w == "floor" and st().flags.has("floor_redo"):
+		OpenRules.buy(st(), day(), OpenRules.shortfall(st(), OpenWorks.materials("floor", design)))
+		if OpenRules.crew(st()).is_empty(): go("floor_hands")
+		else: _start_floor()
+		return
 	match w:
 		"floor": go("floor_deal")
 		_:
@@ -682,8 +717,7 @@ func _light_floor() -> void:
 			for f in OpenWorks.FINDINGS.floor: st().facts[f] = true
 			st().facts["nest_cleared"] = true
 			st().flags.erase("lit")
-			st().works.floor.st = "open"
-			st().works.floor.prog = 0.0
+			OpenRules.salvage(st(), "floor", .6)
 			st().flags["floor_redo"] = true
 			like("bettany", 4)
 			go("floor_draw"), folk.actors.bettany)
@@ -743,7 +777,10 @@ func _cart(beside := false) -> void:
 	for s in [-1, 1]:
 		l.append(OpenTown.b(Vector3(s * .74, 1.25, 0), Vector3(.08, .5, 2.9), OpenTown.OAK))
 		for z in [-.95, .95]:
-			for k in 6: l.append(OpenTown.b(Vector3(s * .9, .58, z), Vector3(.1, 1.12, .1), OpenTown.DARK, 0, k * PI / 6))
+			for k in 4: l.append(OpenTown.b(Vector3(s * .9, .58, z), Vector3(.07, 1.04, .07), OpenTown.OAK, 0, k * PI / 4))
+			for k in 12:
+				var a := k * TAU / 12
+				l.append(OpenTown.b(Vector3(s * .9, .58 + cos(a) * .53, z + sin(a) * .53), Vector3(.1, .09, .3), OpenTown.DARK, 0, a))
 	for i in 5: l.append(OpenTown.b(Vector3((i % 2) * .6 - .3, 1.3 + (i / 4) * .4, i * .5 - 1.0), Vector3(.56, .5, .56), Color("b99a6a").darkened(.05 * i), i * .3))
 	l.append(OpenTown.b(Vector3(0, .8, 2.2), Vector3(.1, .1, 1.7), OpenTown.DARK))
 	OpenTown.boxes(c, l, false, 1.0, 90)
@@ -818,9 +855,7 @@ func _street_open() -> void:
 			["Lloyd", "I'll lift it and do it again. Properly this time. That's on me."],
 		], func(_c: String) -> void:
 			for f in OpenWorks.FINDINGS.street: st().facts[f] = true
-			st().works.street.st = "open"
-			st().works.street.prog = 0.0
-			_ensure_cash(60)
+			OpenRules.salvage(st(), "street", .6)
 			go("street_draw"), folk.actors.garrick)
 		return
 	if town.has_node("Cart"): town.get_node("Cart").queue_free()
@@ -1176,8 +1211,9 @@ func _physics_process(delta: float) -> void:
 			if _nodes.is_empty(): _thing(OpenTown.STAG + Vector3(1.0, 0, 2.6), "Light the fire", _light_floor, .8, 2.2)
 		"calm":
 			var d := day()
-			if (d == OpenRules.STORM_DAY and hour() >= 17) or (float(st().river) > .55): _storm_begins()
-			elif d > OpenRules.STORM_DAY and st().flags.has("flood_tested"): go("pay")
+			if (d == int(st().storm) and hour() >= 17) or (float(st().river) > .55): _storm_begins()
+			elif st().flags.has("flood_tested"): go("pay")
+			elif d > int(st().storm): st().storm = d + 1
 		"after":
 			if st().flags.has("flood_tested") and st().flags.has("flood_seen"): go("pay")
 			elif _step_time > 25.0 and not st().flags.has("flood_tested"):
@@ -1226,6 +1262,7 @@ func _handle(row: Array) -> void:
 func _finished(w: String) -> void:
 	if st().works[w].st != "building": return
 	st().works[w].st = "done"
+	if w == "bridge" and st().flags.has("bridge_lost") and str(st().works.bridge.grade) != "poor": st().flags.erase("bridge_lost")
 	Events.sfx.emit("build", Vector3.INF)
 	site.rebuild()
 	folk.refresh()
@@ -1237,4 +1274,9 @@ func _finished(w: String) -> void:
 			aside([["Hew Sallow" if st().folk.hew.crew else "Javier", "That's the last stone down."], ["Lloyd", "Nobody walk on it. ...All right. Everybody walk on it."]])
 		"bridge":
 			Events.toast.emit("The Farside bridge is open")
+			if str(st().step) == "done":
+				like("tobiah", 20)
+				aside([["Tobiah Fen", "That's two bridges you've built me."], ["Lloyd", "One. The first was a survey."]])
+				refresh_objective()
+				return
 			go("cross" if not st().flags.has("bridge_lost") else ("pay" if not st().paid else "done"))

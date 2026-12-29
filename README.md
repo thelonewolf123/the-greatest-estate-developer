@@ -1,6 +1,8 @@
 # The Greatest Estate Developer
 
-[Play the game](https://the-greatest-estate-developer.vercel.app) · [Frontera map and campaign](docs/frontera.md)
+[Play the game](https://the-greatest-estate-developer.vercel.app) · [The First Instalment](docs/first-instalment.md) · [Frontera map and Season One](docs/frontera.md)
+
+**New Game** starts The First Instalment, an open-world chapter with its own people, jobs and saves. **Season One** is the earlier linear campaign, with its saves untouched.
 
 The current game runs in Godot 4.8. Launch it with `godot --path godot`. Vercel serves the prebuilt Web export in `site/`. To rebuild with matching Web templates, run `(cd godot && godot --headless --export-release Web ../site/index.html)`.
 
