@@ -19,7 +19,8 @@ func _ready() -> void:
 		var worker := CreatureModel.new()
 		worker.process_mode = Node.PROCESS_MODE_PAUSABLE
 		add_child(worker)
-		worker.setup("res://assets/models/citizens/citizen_human.glb",1.7,{"Tunic":"=#406175" if i%2 else "=#a67940"})
+		worker.setup("res://assets/models/citizens/citizen_human.glb",1.7,Townsfolk.tint(20+i))
+		Townsfolk.accessorize(worker,20+i)
 		worker.play("Walk")
 		# Moved every frame from simulation time, not by physics.
 		worker.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
