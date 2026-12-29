@@ -52,7 +52,7 @@ func _ready() -> void:
 	for key in G.Estate.COST:
 		var site = main.get_node("EstateProjects").ground.get_node_or_null(NodePath(key))
 		print("Site ",key," stage ",site.get_meta("stage") if site else 0)
-		ok = ok and e.done.has(key) and site != null and site.get_meta("stage")==4
+		ok = ok and e.done.has(key) and site != null and site.get_meta("stage")==G.Estate.PLANS[key].size()
 	print("Completed estate sites and payroll: ",ok)
 	get_tree().quit(0 if ok and G.flag("game_complete") and G.flag("season_one") else 1)
 func _dlg_open() -> bool:
@@ -112,9 +112,23 @@ func _do(q: Dictionary) -> void:
 			var es = get_tree().get_nodes_in_group("enemies").filter(func(e): return e.kind == q.target and e.hp > 0)
 			for e in es: e.take_hit(99999.0, "physical", e.global_position)
 			await f(60)
+		"blocks":
+			var b: Builder = Builder.get_instance()
+			var at: Vector3 = main.world.place_position(q.at)
+			p.teleport(at + Vector3(0, 1, 6))
+			await f(10)
+			var n := 0
+			for x in 6:
+				for z in 5:
+					if b.place_at(Vector3i(int(at.x) + x - 3, int(floor(main.world.height_at(at.x, at.z))) + 3, int(at.z) + z + 8), 2): n += 1
+			print("Q   placed ", n, " blocks, near: ", b.count_near(at, float(q.get("radius", 14))))
+			await f(30)
 		"project":
 			var step: Array = main.story.project_step()
 			p.teleport(main.story.work_point()+Vector3.UP*.25)
+			var wait := 0
+			while Sim.world.flags.estate.remaining > 0 and wait < 40:
+				await f(5); wait += 1
 			await f(12)
 			if main.story.current().get("id") != q.id: return
 			Input.action_press(step[0])

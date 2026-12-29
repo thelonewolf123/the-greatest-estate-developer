@@ -204,6 +204,10 @@ func _synth_sfx() -> void:
 		"collect": _sfx_collect(),
 		"pickup": _sfx_pickup(),
 		"build": _sfx_build(),
+		"place": _sfx_place(),
+		"dig": _sfx_dig(),
+		"slice": _sfx_slice(),
+		"break": _sfx_break(),
 		"ui_move": _sfx_ui_move(),
 		"ui_select": _sfx_ui_select(),
 		"quest": _sfx_quest(),
@@ -368,6 +372,63 @@ func _sfx_build() -> AudioStreamWAV:
 		var knock := exp(-k * 48.0)
 		var n := _rng.randf_range(-1.0, 1.0)
 		b[i] = (n * 0.35 + sin(TAU * 185.0 * k) * 0.4) * knock * 0.8
+	return _to_wav(b)
+
+
+## A block or board set down: a hollow wooden knock with a soft click on top.
+func _sfx_place() -> AudioStreamWAV:
+	var dur := 0.22
+	var b := _buffer(dur)
+	var lp := 0.0
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		lp = lerpf(lp, n, 0.18)
+		var body := sin(TAU * 142.0 * t) * exp(-t * 26.0) + sin(TAU * 311.0 * t) * exp(-t * 40.0) * 0.45
+		b[i] = (body * 0.55 + lp * exp(-t * 70.0) * 0.9) * 0.85
+	return _to_wav(b)
+
+
+## A shovel bite into earth: low thud and a crunchy gravel tail.
+func _sfx_dig() -> AudioStreamWAV:
+	var dur := 0.36
+	var b := _buffer(dur)
+	var lp := 0.0
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		lp = lerpf(lp, n, 0.07)
+		var grit := n * exp(-t * 14.0) * (0.5 + 0.5 * sin(TAU * 31.0 * t)) * 0.22
+		b[i] = (sin(TAU * 70.0 * t) * exp(-t * 22.0) * 0.6 + lp * exp(-t * 9.0) * 1.6 + grit) * 0.8
+	return _to_wav(b)
+
+
+## Javier's sword through timber: a bright swish ending in a crack.
+func _sfx_slice() -> AudioStreamWAV:
+	var dur := 0.3
+	var b := _buffer(dur)
+	var hp := 0.0
+	var prev := 0.0
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		hp = 0.92 * (hp + n - prev)
+		prev = n
+		var swish := hp * smoothstep(0.0, 0.08, t) * exp(-maxf(0.0, t - 0.1) * 30.0) * 0.35
+		var crack := n * exp(-maxf(0.0, t - 0.14) * 90.0) * (1.0 if t > 0.14 else 0.0) * 0.6
+		b[i] = swish + crack
+	return _to_wav(b)
+
+
+## A block knocked out: a dry crumble.
+func _sfx_break() -> AudioStreamWAV:
+	var dur := 0.28
+	var b := _buffer(dur)
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		var bits := 1.0 if fmod(t * 37.0, 1.0) < 0.35 else 0.4
+		b[i] = n * exp(-t * 16.0) * bits * 0.5 + sin(TAU * 95.0 * t) * exp(-t * 30.0) * 0.35
 	return _to_wav(b)
 
 

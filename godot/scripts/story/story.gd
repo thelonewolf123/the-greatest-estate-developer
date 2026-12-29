@@ -399,6 +399,13 @@ func _after_intro(quest: Dictionary) -> void:
 	if not _is_current(quest):
 		return
 	_ready_id = str(quest.get("id", ""))  # reach checks start only after the intro
+	# Unvoiced asides that follow the intro: jokes and tips while Lloyd walks.
+	var quips: Array = quest.get("quips", [])
+	if not quips.is_empty() and not Game.flag("quips_" + _ready_id):
+		Game.set_flag("quips_" + _ready_id)
+		Events.subtitles_requested.emit(Data.resolve_lines(quips))
+	if str(quest.get("type", "")) == "blocks":
+		_top_up_materials(quest)
 	Events.objective_changed.emit(quest)  # back from "Talk to ..." to the real objective
 
 	# Creatures that stood and listened through the intro start fighting now.
@@ -453,6 +460,9 @@ func _finish_complete(quest: Dictionary) -> void:
 	Game.Estate.finish(Sim.world.flags.estate,str(quest.id))
 	Powers.complete(str(quest.id))
 	_apply_rewards(quest)
+	var after: Array = quest.get("after", [])
+	if not after.is_empty():
+		Events.subtitles_requested.emit(Data.resolve_lines(after))
 
 	Game.state.quest_index = int(Game.state.get("quest_index", 0)) + 1
 	Game.state.quest_progress = 0
@@ -748,11 +758,19 @@ func project_step() -> Array:
 func work_point() -> Vector3:
 	var q := current()
 	var p := _place(q.at)
-	var offset := float(project_step()[2])
-	if q.id == "ondol": p.z += offset
-	else: p.x += offset
+	var step := project_step()
+	var off: Vector2 = Game.Estate.step_offset(str(q.id), step, int(Sim.world.flags.estate.get("count", 0)))
+	p.x += off.x
+	p.z += off.y
 	p.y = Game.height_at(p.x,p.z)
 	return p
+
+
+## Progress inside a repeated step (boards laid, trenches dug) and its total.
+func step_progress() -> Vector2i:
+	var step := project_step()
+	if step.is_empty(): return Vector2i.ZERO
+	return Vector2i(int(Sim.world.flags.estate.get("count", 0)), Game.Estate.step_count(step))
 
 func can_work(action: String) -> bool:
 	var step := project_step()
@@ -767,17 +785,52 @@ func work(action: String) -> bool:
 	if Game.Estate.COST.has(q.id) and e.stage == 0:
 		Game.Estate.deliver(e,q.id)
 		Events.toast.emit(e.delivery + " delivered on site")
+	var at := work_point()
 	if q.id in ["ondol","shield"] and e.stage == 2:
 		var knight := _find_npc("javier")
-		if knight: knight.assist_project(work_point())
+		if knight: knight.assist_project(at)
+	var step := project_step()
+	var reaction := _work_reaction(str(q.id), int(e.stage), int(e.get("count", 0)))
+	Events.project_worked.emit(str(q.id), int(e.stage), int(e.get("count", 0)), at)
+	e.count = int(e.get("count", 0)) + 1
+	if e.count < Game.Estate.step_count(step):
+		# Another board, another trench: a short beat, then the next one.
+		e.remaining = 3
+		Events.objective_changed.emit(q)
+		if not reaction.is_empty(): Events.subtitles_requested.emit(Data.resolve_lines(reaction))
+		Game.save()
+		return true
+	e.count = 0
 	if e.stage+1 == Game.Estate.PLANS[q.id].size():
 		_complete(q)
 	else:
 		e.stage += 1
 		e.remaining = maxi(5,22-2*Powers.rank("design")-int(e.builders))
 		Events.objective_changed.emit(q)
+		if not reaction.is_empty(): Events.subtitles_requested.emit(Data.resolve_lines(reaction))
 		Game.save()
 	return true
+
+
+## Banter as the work goes in: one short line on chosen beats, never blocking.
+const WORK_BANTER := {
+	"ondol/0/0": [["Javier","You are drawing on the publican’s floor with chalk."],["Lloyd","It’s called a plan, Javier. Rich people have them."]],
+	"ondol/1/0": [["Lloyd (thought)","Gorae. The channels the smoke runs through. Shallow, sloped, no dead ends."]],
+	"ondol/1/2": [["Javier","Is a nobleman supposed to dig this well?"],["Lloyd","Only the ones in debt."]],
+	"ondol/2/0": [["Javier","I trained twelve years with this blade."],["Lloyd","And now it finally has a career. Six boards, same length, please."]],
+	"ondol/3/0": [["Lloyd (thought)","Board over the channels, tight to the next one. Like a floor in a block game. Satisfying."]],
+	"ondol/3/3": [["Javier","They are perfectly level."],["Lloyd","Of course. I measured them. You cut them, I take the credit."]],
+	"ondol/3/5": [["Lloyd","Last one. Javier, mark today in your diary: the day the hooligan built something."]],
+	"avenue/0/0": [["Lloyd (thought)","A Roman road: dig to firm ground, gravel bed, dressed stone, crown it so rain runs off."]],
+	"shield/2/0": [["Javier","Steel segments. From the snake."],["Lloyd","Recycling, Javier. Very fashionable in my old world."]],
+}
+
+
+func _work_reaction(key: String, stage: int, count: int) -> Array:
+	var lines: Array = []
+	for l in WORK_BANTER.get("%s/%d/%d" % [key, stage, count], []):
+		lines.append({"s": l[0], "t": l[1]})
+	return lines
 
 func _on_surveyed(_at: Vector3) -> void:
 	work("skill")
@@ -792,6 +845,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if quest.type == "project":
 		if Input.is_action_just_pressed("stake"): work("stake")
+		return
+	if quest.type == "blocks":
+		_tick_blocks(quest)
 		return
 	if str(quest.get("type", "")) != "reach":
 		return
@@ -809,6 +865,36 @@ func _physics_process(_delta: float) -> void:
 	var radius := float(quest.get("radius", 10.0))
 	if Vector2(dx, dz).length() < radius:
 		_complete(quest)
+
+
+## A building quest: count the blocks Lloyd has placed near the site.
+func _tick_blocks(quest: Dictionary) -> void:
+	if _ready_id != str(quest.get("id", "")) or _completing_id != "" or _dialogue_open():
+		return
+	var b := Builder.get_instance()
+	if b == null:
+		return
+	var n := b.count_near(_place(str(quest.at)), float(quest.get("radius", 14.0)))
+	if n != int(Game.state.get("quest_progress", 0)):
+		Game.state.quest_progress = n
+		Events.quest_progress.emit(quest, n)
+	if n >= int(quest.get("count", 1)):
+		_complete(quest)
+
+
+## Building quests bring their own delivery, so Lloyd is never short.
+func _top_up_materials(quest: Dictionary) -> void:
+	var b := Builder.get_instance()
+	if b == null:
+		return
+	var need := int(quest.get("count", 30))
+	var gave := false
+	for k in Blocks.START_STOCK:
+		if int(b.stock().get(k, 0)) < need:
+			b.give(k, need - int(b.stock().get(k, 0)))
+			gave = true
+	if gave:
+		Events.toast.emit("Building materials delivered to the site")
 
 
 func _dialogue_open() -> bool:
@@ -871,6 +957,9 @@ func marker() -> Vector3:
 
 		"project":
 			return work_point()
+
+		"blocks":
+			return _place(str(quest.get("at", "")))
 
 	return Vector3.INF
 

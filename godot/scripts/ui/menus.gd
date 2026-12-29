@@ -64,6 +64,9 @@ var _journal_people_button: Button
 var _system_button: Button
 var _powers_panel: VBoxContainer
 var _journal_map: Control
+var _story_panel: ScrollContainer
+var _story_text: RichTextLabel
+var _story_button: Button
 
 var _city_plan: Control
 var _city_button: Button
@@ -478,6 +481,9 @@ func _build_journal() -> void:
 	header.add_child(_city_button)
 	_city_button.visible = Data.places.has("manor")
 	header.add_child(_system_button)
+	_story_button = _menu_button("Story", _on_story_toggle)
+	_story_button.custom_minimum_size = Vector2(110, 0)
+	header.add_child(_story_button)
 	_journal_people_button = _menu_button("Estate", _on_people_toggle)
 	_journal_people_button.custom_minimum_size = Vector2(140.0, 0.0)
 	header.add_child(_journal_people_button)
@@ -547,6 +553,19 @@ func _build_journal() -> void:
 	_powers_panel.custom_minimum_size = Vector2(MAP_SIZE,MAP_SIZE)
 	_powers_panel.hide()
 	content.add_child(_powers_panel)
+	_story_panel = ScrollContainer.new()
+	_story_panel.name = "Story"
+	_story_panel.custom_minimum_size = Vector2(MAP_SIZE, MAP_SIZE)
+	_story_panel.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_story_panel.visible = false
+	content.add_child(_story_panel)
+	_story_text = RichTextLabel.new()
+	_story_text.bbcode_enabled = true
+	_story_text.fit_content = true
+	_story_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_story_text.add_theme_font_size_override("normal_font_size", 16)
+	_story_text.add_theme_font_size_override("bold_font_size", 19)
+	_story_panel.add_child(_story_text)
 	_journal_people_list = VBoxContainer.new()
 	_journal_people_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_journal_people_list.add_theme_constant_override("separation", 10)
@@ -729,6 +748,8 @@ func _refresh_journal() -> void:
 
 func _show_city() -> void:
 	if not _city_plan: return
+	_story_panel.hide()
+	_story_button.text = "Story"
 	_powers_panel.hide()
 	_journal_people.hide()
 	_journal_map.show()
@@ -740,6 +761,8 @@ func _show_city() -> void:
 
 func _toggle_system() -> void:
 	if _city_plan and _city_plan.visible: _show_city()
+	_story_panel.hide()
+	_story_button.text = "Story"
 	_journal_people.hide()
 	_journal_people_button.text = "Estate"
 	_powers_panel.visible = not _powers_panel.visible
@@ -781,8 +804,59 @@ func _refresh_system() -> void:
 	if p.saving:
 		_powers_panel.add_child(_label("Power Saving Mode active",16,SUBTLE))
 
+## Journal "Story" page: the plot so far in plain words, who's who, how to
+## play, and where the original story goes next.
+func _on_story_toggle() -> void:
+	if _city_plan and _city_plan.visible: _show_city()
+	_powers_panel.hide()
+	_journal_people.hide()
+	_system_button.text = "System"
+	_journal_people_button.text = "Estate"
+	var show := not _story_panel.visible
+	_story_panel.visible = show
+	_journal_map.visible = not show
+	_story_button.text = "Map" if show else "Story"
+	if show:
+		_refresh_story()
+
+
+func story_text() -> String:
+	var gold := ACCENT.to_html(false)
+	var t := "[b][color=#%s]The story so far[/color][/b]\n" % gold
+	var index := int(Game.state.get("quest_index", 0))
+	var any := false
+	for q in Data.quests:
+		if int(q.get("index", 0)) >= index: break
+		if q.has("recap"):
+			t += "[b]%s.[/b] %s\n\n" % [str(q.title), str(q.recap)]
+			any = true
+	if not any:
+		t += "Suho Kim, a civil engineer buried in debt, has just woken up as Lloyd Frontera, the most hated young noble in a fantasy novel. The book ends with his family ruined. He intends to change the ending, and get rich doing it.\n\n"
+	var cur: Dictionary = Game.story.current() if Game.story else {}
+	if not cur.is_empty():
+		t += "[b][color=#%s]Right now[/color][/b]\n%s: %s\n\n" % [gold, str(cur.title), str(cur.objective)]
+	t += "[b][color=#%s]Who’s who[/color][/b]\n" % gold
+	for c in Data.raw.get("cast", []):
+		t += "[b]%s[/b] — %s\n" % [c[0], c[1]]
+	t += "\n[b][color=#%s]How to play[/color][/b]\n" % gold
+	t += "• Follow the gold marker on the compass and the gold brackets on the ground.\n"
+	t += "• The top-left panel always shows the current step; the key to press appears in the middle of the screen when you are close enough.\n"
+	t += "• [%s] shovel  •  [%s] job step  •  [%s] survey  •  [%s] summon  •  [%s] talk  •  [%s] skip chatter  •  [%s] first/third person\n" % [Inputs.label("attack"), Inputs.label("stake"), Inputs.label("skill"), Inputs.label("burst"), Inputs.label("interact"), Inputs.label("next_banter"), "H"]
+	t += "• Estate Builder (after the first heated floor): [%s] to switch to blocks, [%s] break, [%s] place, mouse wheel or 3–0 to choose. Swing the shovel at bare ground to dig clay and stone. Timber, stone, clay, straw and glass arrive every morning at 7.\n" % [Inputs.label("build_mode"), Inputs.label("attack"), Inputs.label("lock_on")]
+	t += "\n[b][color=#%s]Where the story goes next[/color][/b]\n" % gold
+	for n in Data.raw.get("next", []):
+		t += "• %s\n" % n
+	return t
+
+
+func _refresh_story() -> void:
+	_story_text.text = story_text()
+
+
 func _on_people_toggle() -> void:
 	if _city_plan and _city_plan.visible: _show_city()
+	_story_panel.hide()
+	_story_button.text = "Story"
 	_powers_panel.hide()
 	_system_button.text = "System"
 	var show := not _journal_people.visible

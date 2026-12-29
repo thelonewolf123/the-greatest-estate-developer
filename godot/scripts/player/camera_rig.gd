@@ -96,7 +96,11 @@ func _process(delta: float) -> void:
 	if target != null and is_instance_valid(target):
 		var eyes := in_eyes()
 		_lower = lerpf(_lower,.18 if target is Player and (target as Player).quiet else 0.0,1-exp(-9*delta))
-		var want := target.global_position + Vector3.UP * (1.64-_lower if eyes else FOLLOW_HEIGHT)
+		# Physics interpolation is on: a body's global_position in _process is the
+		# last physics step, which stutters against the interpolated mesh whenever
+		# a frame lands between ticks (web, high refresh rates). Follow the
+		# interpolated transform the renderer draws.
+		var want := _follow_point() + Vector3.UP * (1.64-_lower if eyes else FOLLOW_HEIGHT)
 		var fov := 74.0 if eyes else 63.0
 		if eyes and Input.is_action_pressed("sprint") and (target as CharacterBody3D).velocity.length() > 6:
 			fov += 5
@@ -112,6 +116,12 @@ func _process(delta: float) -> void:
 
 	rotation = Vector3(pitch, yaw, 0.0)
 	_update_shake(delta)
+
+
+func _follow_point() -> Vector3:
+	if target.is_physics_interpolated_and_enabled():
+		return target.get_global_transform_interpolated().origin
+	return target.global_position
 
 
 const SCENE_RATE := 3.0

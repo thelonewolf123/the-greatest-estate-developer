@@ -9,8 +9,8 @@ func shot(id: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("/private/tmp/fps-"+id+".png")
 
-func check(value: bool, label: String) -> void:
-	print(("PASS " if value else "FAIL ")+label)
+func check(value: bool, label: String, detail := "") -> void:
+	print(("PASS " if value else "FAIL ")+label+(" ("+detail+")" if detail != "" and not value else ""))
 	if not value: failed = true
 
 func _ready() -> void:
@@ -42,7 +42,7 @@ func _ready() -> void:
 			if p.struck: break
 			await frames(1)
 		await get_tree().process_frame
-		check(ant.hp<hp and p.shovel.wrist.position.distance_to(start)>.15,mode+" contact")
+		check(ant.hp<hp and p.shovel.wrist.position.distance_to(start)>.15,mode+" contact", "hp %s->%s moved %.3f" % [hp, ant.hp, p.shovel.wrist.position.distance_to(start)])
 		var damaged: float = ant.hp
 		await shot(mode+"-hit")
 		await frames(30)

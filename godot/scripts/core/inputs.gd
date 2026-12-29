@@ -44,7 +44,7 @@ const BINDINGS := {
 	"rotate_site": [KEY_R, "jb:4"],               # View / Create
 	"menu": [KEY_ESCAPE, "jb:6"],                # Menu / Options
 	"journal": [KEY_TAB, KEY_K, "jb:11"],        # D-pad up
-	"pickup": [KEY_G, "jb:12"],                  # D-pad down
+	"build_mode": [KEY_G, "jb:12"],              # D-pad down: blocks instead of the shovel
 	"drop": [KEY_X, "jb:13"],                    # D-pad left
 	"stake": [KEY_B, "jb:14"],                   # D-pad right
 	"mark": [KEY_M, "jb:15"],
@@ -67,19 +67,19 @@ const LABELS := {
 	"keyboard": {"move_forward": "WASD", "look": "Mouse", "jump": "Space", "dash": "Alt",
 		"attack": "LMB", "interact": "F", "skill": "E", "burst": "Q", "lock_on": "RMB",
 		"rotate_site": "R", "menu": "Esc", "journal": "Tab", "advance": "Space",
-		"pickup": "G", "drop": "X", "stake": "B", "mark": "M", "lens": "L", "knowledge": "N",
+		"build_mode": "G", "drop": "X", "stake": "B", "mark": "M", "lens": "L", "knowledge": "N",
 		"field_size": "[ / ]", "time_speed": "T", "greet": "V", "antagonize": "Z",
 		"cut": "Hold C", "cut_progress": "C", "plant": "Hold P", "plant_progress": "P"},
 	"xbox": {"move_forward": "L-Stick", "look": "R-Stick", "jump": "A", "dash": "B",
 		"attack": "RT", "interact": "Y", "skill": "RB", "burst": "LB", "lock_on": "LT",
 		"rotate_site": "View", "menu": "Menu", "journal": "D-Pad Up", "advance": "A",
-		"pickup": "D-Pad Down", "drop": "D-Pad Left", "stake": "D-Pad Right",
+		"build_mode": "D-Pad Down", "drop": "D-Pad Left", "stake": "D-Pad Right",
 		"mark": "D-Pad Up+", "lens": "L3", "knowledge": "Menu › Knowledge",
 		"field_size": "D-Pad Up/Down", "time_speed": "Menu › Time"},
 	"playstation": {"move_forward": "L-Stick", "look": "R-Stick", "jump": "✕", "dash": "○",
 		"attack": "R2", "interact": "△", "skill": "R1", "burst": "L1", "lock_on": "L2",
 		"rotate_site": "Create", "menu": "Options", "journal": "D-Pad Up", "advance": "✕",
-		"pickup": "D-Pad Down", "drop": "D-Pad Left", "stake": "D-Pad Right",
+		"build_mode": "D-Pad Down", "drop": "D-Pad Left", "stake": "D-Pad Right",
 		"mark": "D-Pad Up+", "lens": "L3", "knowledge": "Options › Knowledge",
 		"field_size": "D-Pad Up/Down", "time_speed": "Options › Time"},
 }
