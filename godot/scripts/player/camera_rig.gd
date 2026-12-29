@@ -102,6 +102,12 @@ func _process(delta: float) -> void:
 		# interpolated transform the renderer draws.
 		var want := _follow_point() + Vector3.UP * (1.64-_lower if eyes else FOLLOW_HEIGHT)
 		var fov := 74.0 if eyes else 63.0
+		if not eyes and Game.open_mode() and is_instance_valid(focus) and not focus is Enemy:
+			# Conversations in the open world: move in on whoever is speaking.
+			var gap := Vector2(focus.global_position.x - want.x, focus.global_position.z - want.z).length()
+			var slide := clampf(1.0 - 1.9 / maxf(gap, .1), 0.0, .85)
+			want = want.lerp(focus.global_position + Vector3.UP * (FOLLOW_HEIGHT + .12), slide)
+			fov = 50.0
 		if eyes and Input.is_action_pressed("sprint") and (target as CharacterBody3D).velocity.length() > 6:
 			fov += 5
 		camera.fov = lerpf(camera.fov,fov,1-exp(-8*delta))

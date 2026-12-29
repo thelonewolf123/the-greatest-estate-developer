@@ -11,7 +11,7 @@ extends RefCounted
 ## say: [cold, civil, warm, about themselves]
 
 const FOLK := {
-	"bettany": {"name": "Bettany Crake", "trade": "Innkeeper", "home": 3, "work": 3, "in": [1.2, -5.7], "op": -45,
+	"bettany": {"name": "Bettany Crake", "trade": "Innkeeper", "home": 3, "work": 3, "in": [4.3, -4.0], "op": -45,
 		"look": [1.68, "8b3a3a", "3b2d2a", "a5502c", ["skirt", "apron", "bun"]],
 		"say": ["The door you came in by still works. Try it from the other side.", "What'll it be? Paid first, mind.", "Sit. Your boots are filthy and your money's no good before supper.", "My mother ran this house, and her mother. Neither of them ever bought a door twice in one year."]},
 	"wat": {"name": "Old Wat Crake", "trade": "Bettany's father", "home": 3, "work": 3, "in": [-5.6, -3.6], "op": -10,
@@ -143,7 +143,10 @@ const MUTTER := {
 	"warm": ["Morning, my lord!", "There he goes. Always looking at the ground, that one.", "My feet thank you, my lord.", "Mind out, let the man through, he's thinking."],
 	"rain": ["Lovely. More mud.", "My left boot's still in there from Tuesday.", "Get in before the street gets in with you."],
 	"night": ["Can't see my own hand. Could be anyone's hand.", "Straight home and touch the wall as you go."],
-	"stag_cold": ["I'd go to the Stag, but I'm warmer in the street.", "The Stag? In this? I'd rather keep my toes.", "Bettany's lost half her tables to that floor."],
+	"stag_cold": ["I'd go to the Stag, but I'm warmer in the street.", "The Stag? I'd rather keep my toes.", "Bettany's lost half her tables to that floor."],
+	"inn_cold": ["I'm sitting on my hands. It isn't manners, it's survival.", "Pass the blanket. No, the big one.", "If I drink it fast it can't freeze.", "I've one warm shin. I'm taking turns.", "Is that my foot or yours?"],
+	"inn_warm": ["Budge up, this board's the good one.", "I only came in to dry one sock. That was yesterday.", "He's asleep. Leave him. He's thawing.", "Same again, and I'll have it on the floor.", "I've undone a button. In public!"],
+	"crew": ["That's deep enough. Is that deep enough?", "Mind your toes. Not you, the stone.", "I've dug worse holes for worse people.", "Who moved my line?", "Are we stopping for bread?", "Left a bit. Your other left.", "It's level. The world's crooked."],
 	"street_bad": ["Garrick's stuck again. You can hear him from the chapel.", "That street ate a pig once."],
 	"street_good": ["Dry feet! In Frontera! I've gone all the way round twice.", "Did you hear the carts? They rattle now. It's beautiful."],
 	"bridge_good": ["Farside onions. Real ones.", "My sister walked over last night. First time in a year."],

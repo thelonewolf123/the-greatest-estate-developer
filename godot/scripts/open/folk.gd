@@ -12,8 +12,11 @@ const PUB_SPOTS := [[-2.3, 1.4], [2.3, 1.0], [-4.9, .6], [4.9, -1.0], [6.7, -2.6
 const SQUARE := Vector3(-48, 6, 25)
 
 var actors := {}
+var speaking := ""                 ## whose line is on screen
+var listening := ""                ## who Lloyd is in conversation with
 var _mutter_cool := 4.0
 var _hour := -1
+var _placed := false
 var _town: OpenTown
 
 
@@ -254,6 +257,11 @@ func _process(delta: float) -> void:
 				_assign(a, spot)
 				a.path = PackedVector3Array()
 				a.step = 0
+		if not _placed:             # the day is already under way when a save is loaded
+			_placed = true
+			for key in actors:
+				var a: Actor = actors[key]
+				place(key, a.goal if a.goal.y > 9.0 else _ground(a.goal), a.face if a.face != INF else 0.0)
 	var me: Vector3 = Game.player.global_position
 	_mutter_cool -= delta
 	for key in actors:
@@ -266,14 +274,20 @@ func _tick(a: Actor, me: Vector3, walk_delta: float, delta: float) -> void:
 	a.visible = d < NEAR and not asleep
 	a.use.enabled = a.visible
 	if d > NEAR and a.goal.distance_to(me) > NEAR:
-		a.global_position = _ground(a.goal)
+		a.global_position = a.goal if a.goal.y > 9.0 else _ground(a.goal)
 		if a.face != INF: a.rotation.y = a.face
 		a.body.pause(true)
 		return
 	a.body.pause(not a.visible)
+	a.body.visible = not blocks_view(a.global_position)
 	if a.bubble_left > 0.0:
 		a.bubble_left -= delta
 		if a.bubble_left <= 0.0: a.bubble.visible = false
+	if d < 14.0 and (a.key == speaking or a.key == listening):
+		a.path = PackedVector3Array()
+		a.rotation.y = lerp_angle(a.rotation.y, atan2(me.x - a.global_position.x, me.z - a.global_position.z), 1.0 - exp(-6.0 * delta))
+		a.body.play(["Talk", "Idle"] if a.key == speaking else ["Idle"])
+		return
 	var flat := Vector2(a.goal.x - a.global_position.x, a.goal.z - a.global_position.z)
 	if flat.length() > .25:
 		_walk(a, walk_delta)
@@ -290,17 +304,27 @@ func _tick(a: Actor, me: Vector3, walk_delta: float, delta: float) -> void:
 		_mutter(a)
 
 
+## True for someone standing between the camera and Lloyd, or in its lens.
+static func blocks_view(at: Vector3) -> bool:
+	var p: Player = Game.player
+	if p.camera_rig == null or p.camera_rig.camera == null: return false
+	var cam: Vector3 = p.camera_rig.camera.global_position
+	var head := at + Vector3.UP * 1.2
+	if head.distance_to(cam) < .95: return true
+	if p.camera_rig.in_eyes(): return false
+	var me := p.global_position + Vector3.UP * 1.2
+	if at.distance_to(p.global_position) < .75: return false
+	var u := clampf((head - cam).dot(me - cam) / maxf((me - cam).length_squared(), .01), 0.0, 1.0)
+	return u < .8 and (cam + (me - cam) * u).distance_to(head) < .55
+
+
 func _ground(p: Vector3) -> Vector3:
-	if p.y > 9.0: return p                      # an upstairs room
 	return Vector3(p.x, _town.surface(p.x, p.z) if _town else Game.height_at(p.x, p.z), p.z)
 
 
 func _walk(a: Actor, delta: float) -> void:
 	if a.path.is_empty():
-		if a.goal.y > 9.0:
-			a.path = PackedVector3Array([a.goal])
-		else:
-			a.path = OpenRoute.find(a.global_position, a.goal)
+		a.path = OpenRoute.find(a.global_position, a.goal)
 		a.step = 0
 	while a.step < a.path.size() - 1 and Vector2(a.path[a.step].x - a.global_position.x, a.path[a.step].z - a.global_position.z).length() < .45:
 		a.step += 1
@@ -316,7 +340,10 @@ func _walk(a: Actor, delta: float) -> void:
 		dir += away.normalized().rotated(Vector3.UP, .9) * 1.2
 	if dir.length() > .01:
 		var stepv := dir.normalized() * minf(pace * delta, maxf(dir.length(), .01))
-		a.global_position = _ground(a.global_position + stepv)
+		var next := _ground(a.global_position + stepv)
+		if absf(to.y - next.y) > .8 or absf(a.global_position.y - next.y) > .8:     # stairs and upper floors
+			next.y = lerpf(a.global_position.y, to.y, minf(1.0, stepv.length() / maxf(Vector2(to.x - a.global_position.x, to.z - a.global_position.z).length(), .05)))
+		a.global_position = next
 		a.rotation.y = lerp_angle(a.rotation.y, atan2(dir.x, dir.z), minf(1.0, 8.0 * delta))
 	a.body.play("Run" if pace > 2.0 else "Walk")
 
@@ -337,6 +364,14 @@ func _mutter(a: Actor) -> void:
 	var op := OpenRules.opinion(s, a.key)
 	var pools := []
 	var m: Dictionary = OpenPeople.MUTTER
+	if a.key in ["baron", "baroness", "pell", "grummet"]: return
+	if a.spot.begins_with("site_"):
+		say(a.key, str(m.crew[randi() % m.crew.size()]))
+		return
+	if a.global_position.distance_to(OpenTown.STAG) < 11.0:
+		var inn: Array = m.inn_warm if s.works.floor.st == "done" else m.inn_cold
+		say(a.key, str(inn[randi() % inn.size()]))
+		return
 	pools.append(m.cold if op < -5 else m.mild if op < 40 else m.warm)
 	if WeatherSystem.raining(Sim.world) and s.works.street.st != "done": pools.append(m.rain)
 	if (_hour >= 20 or _hour < 5) and int(s.lamps) == 0: pools.append(m.night)

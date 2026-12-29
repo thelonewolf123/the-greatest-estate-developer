@@ -42,6 +42,9 @@ func _ready() -> void:
 	_well(Vector3(30, 6, 29))
 	_farside()
 	_shabby()
+	_bedroom()
+	_hall_table()
+	for at in [OpenSite.desk("floor"), OpenSite.desk("street")]: _desk(at)
 	refresh()
 
 
@@ -495,6 +498,127 @@ func _well(at: Vector3) -> void:
 	add_child(well)
 	well.position = at
 	well.name = "ChapelWell"
+
+
+## A paper tag on a string: the lenders have been round.
+func _tag(root: Node3D, at: Vector3, number: String, yaw := 0.0) -> void:
+	var l := Label3D.new()
+	l.text = "PELL & DAUGHTERS\nITEM " + number
+	l.font_size = 40
+	l.pixel_size = .0012
+	l.outline_size = 0
+	l.modulate = Color("5b2a22")
+	l.position = at
+	l.rotation.y = yaw
+	l.visibility_range_end = 9
+	root.add_child(l)
+	var back := Vector3(sin(yaw), 0, cos(yaw)) * -.012
+	boxes(root, [b(at + back, Vector3(.42, .15, .008), Color("f0e2bd"), yaw), b(at + back + Vector3(0, .13, 0), Vector3(.008, .12, .008), Color("8a6a4a"), yaw)], false, 1.0, 14)
+
+
+## Lloyd's room: what a man owns the morning it is carried off.
+func _bedroom() -> void:
+	var root := Node3D.new()
+	root.name = "Bedroom"
+	add_child(root)
+	var f := 9.6
+	var l := []
+	# Pale patches where a rug and three paintings used to be.
+	l.append(b(Vector3(8.6, f + .012, -93.0), Vector3(3.4, .01, 4.6), Color("a5683f")))
+	for i in 2: l.append(b(Vector3(4.6 + i * 5.4, f + 1.75, -85.2), Vector3([.9, .8][i], [1.1, 1.0][i], .02), Color("d9ccb8")))
+	# Standing mirror.
+	var m := Vector3(5.75, f, -97.2)
+	l.append(b(m + Vector3(0, 1.0, 0), Vector3(.09, 1.8, .92), DARK, 0, 0, .07))
+	l.append(b(m + Vector3(.05, 1.02, 0), Vector3(.04, 1.6, .74), Color("9fb9c4"), 0, 0, .07))
+	l.append(b(m + Vector3(.075, 1.35, .1), Vector3(.012, .5, .02), Color("5f7480"), 0, .7, .07))
+	for sz in [-1, 1]: l.append(b(m + Vector3(0, .06, sz * .4), Vector3(.6, .1, .08), DARK))
+	# Desk under a drift of unopened letters.
+	var d := Vector3(12.75, f, -94.4)
+	l.append(b(d + Vector3(0, .76, 0), Vector3(.8, .07, 1.5), OAK))
+	for sx in [-1, 1]:
+		for sz in [-1, 1]: l.append(b(d + Vector3(sx * .32, .37, sz * .66), Vector3(.08, .74, .08), DARK))
+	for i in 41:
+		var a := fposmod(i * .618, 1.0)
+		var c := fposmod(i * .377, 1.0)
+		var on: bool = i < 30
+		l.append(b(d + (Vector3(a * .62 - .31, .8 + (i % 7) * .017, c * 1.2 - .6) if on else Vector3(-.7 + a * .5, .015 + i * .0005, c * 1.7 - .85)), Vector3(.2, .014, .13), Color("f2e6c8").darkened(.07 * (i % 3)), i * 1.3))
+		if i % 2 == 0: l.append(b(d + (Vector3(a * .62 - .31, .809 + (i % 7) * .017, c * 1.2 - .6) if on else Vector3(-.7 + a * .5, .025, c * 1.7 - .85)), Vector3(.03, .012, .03), Color("a03328"), i * 1.3))
+	l.append(b(d + Vector3(-.85, .45, 0), Vector3(.5, .06, .5), OAK))
+	l.append(b(d + Vector3(-1.08, .8, 0), Vector3(.06, .7, .5), DARK))
+	for sz in [-1, 1]: l.append(b(d + Vector3(-.85, .22, sz * .2), Vector3(.46, .44, .06), DARK))
+	# Wardrobe, one door open, nine coats.
+	var w := Vector3(2.65, f, -89.6)
+	l.append(b(w + Vector3(-.27, 1.15, 0), Vector3(.08, 2.3, 1.9), OAK.darkened(.3)))
+	for sz in [-1, 1]: l.append(b(w + Vector3(.05, 1.15, sz * .95), Vector3(.7, 2.3, .07), OAK))
+	for y in [.08, 2.28]: l.append(b(w + Vector3(.05, y, 0), Vector3(.8, .1, 2.05), DARK))
+	l.append(b(w + Vector3(.42, 1.15, -.48), Vector3(.05, 2.1, .92), OAK))
+	l.append(b(w + Vector3(.8, 1.15, 1.02), Vector3(.8, 2.1, .05), OAK, -.25))
+	l.append(b(w + Vector3(.05, 2.02, 0), Vector3(.04, .04, 1.8), Color("b3914e")))
+	for i in 9: l.append(b(w + Vector3(.05, 1.42 - (i % 3) * .05, -.78 + i * .19), Vector3(.46, 1.1 + (i % 3) * .1, .13), [Color("7a2e3a"), Color("2f4a62"), Color("8a6a2a"), Color("4d3a5e"), Color("2f5a4a")][i % 5]))
+	# The window over the town.
+	var v := Vector3(7.2, f + 1.65, -85.22)
+	l.append(b(v, Vector3(1.9, 1.7, .06), DARK))
+	for sx in [-1, 1]:
+		l.append(b(v + Vector3(sx * 1.05, .02, -.08), Vector3(.34, 1.95, .1), Color("7a2e3a")))
+		l.append(b(v + Vector3(sx * .47, 0, -.04), Vector3(.05, 1.6, .05), DARK))
+	l.append(b(v + Vector3(0, 1.02, -.1), Vector3(2.6, .06, .06), Color("b3914e")))
+	l.append(b(v + Vector3(0, 0, -.045), Vector3(1.8, .05, .05), DARK))
+	# Boots, dated by their mud.
+	for i in 2:
+		var at := Vector3(7.9 + i * .22, f, -99.5 + i * .1)
+		l.append(b(at + Vector3(0, .24, 0), Vector3(.13, .44, .15), Color("3a2a20"), .3 * i))
+		l.append(b(at + Vector3(0, .07, .09), Vector3(.14, .14, .3), Color("6b5138"), .3 * i))
+		l.append(b(at + Vector3(0, .17, 0), Vector3(.145, .12, .165), Color("7d6245"), .3 * i))
+	# Packed already.
+	for i in 5: l.append(b(Vector3(12.6 - (i % 3) * .75, f + .28 + (i / 3) * .56, -90.4 + (i % 2) * .15), Vector3(.7, .54, .6), Color("8a6a42").darkened(.06 * i), .1 * i))
+	l.append(b(Vector3(9.6, f + .15, -90.2), Vector3(.3, .3, 2.6), Color("7a2e3a"), PI / 2 + .12))
+	boxes(root, l, false, 1.0, 60)
+	var glass := boxes(root, [b(v + Vector3(0, 0, -.034), Vector3(1.78, 1.56, .02), Color("cfe3ee")), b(v + Vector3(0, -.42, -.038), Vector3(1.78, .7, .02), Color("93a07c")), b(v + Vector3(-.35, -.3, -.041), Vector3(.5, .3, .02), Color("a5634a")), b(v + Vector3(.4, -.36, -.041), Vector3(.6, .24, .02), Color("8a5038"))], false, 1.0, 60)
+	(glass.multimesh.mesh as BoxMesh).material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var sun := OmniLight3D.new()
+	sun.position = Vector3(7.2, f + 1.8, -87.2)
+	sun.light_color = Color("dfeaf2")
+	sun.light_energy = 1.5
+	sun.omni_range = 9
+	sun.distance_fade_enabled = true
+	sun.distance_fade_begin = 28
+	root.add_child(sun)
+	_tag(root, m + Vector3(.13, 1.75, .28), "22", PI / 2)
+	_tag(root, w + Vector3(.46, 1.5, -.5), "20", PI / 2)
+	_tag(root, Vector3(10, f + 1.0, -97.72), "19", 0.0)
+	_tag(root, d + Vector3(-.41, .6, .4), "21", -PI / 2)
+	_tag(root, Vector3(12.2, f + .4, -90.02), "14 TO 18", 0.0)
+
+
+## Miss Pell's travelling desk, set up in the middle of someone else's hall.
+func _hall_table() -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var at := Vector3(23.4, 6, -96.6)
+	var l := [b(at + Vector3(0, .78, 0), Vector3(1.3, .06, .8), DARK), b(at + Vector3(.1, .83, .05), Vector3(.5, .05, .36), Color("26303c")), b(at + Vector3(.1, .86, .05), Vector3(.46, .02, .32), Color("f0e2bd"))]
+	for sx in [-1, 1]: l.append(b(at + Vector3(sx * .55, .38, 0), Vector3(.06, .8, .66), DARK, 0, .3 * sx))
+	for i in 8: l.append(b(at + Vector3(-.4 + (i % 4) * .06, .83 + (i / 4) * .02, .2 - (i / 4) * .12), Vector3(.05, .02 + (i % 3) * .02, .05), Color("d5d9de")))
+	# What has already come downstairs.
+	for i in 7: l.append(b(Vector3(29.5 + (i % 3) * .95, 6.35 + (i / 3) * .68, -89.4 + (i % 2) * .5), Vector3(.86, .66, .8), Color("8a6a42").darkened(.05 * i), .12 * i))
+	l.append(b(Vector3(28.4, 6.6, -91.4), Vector3(.12, 1.2, 1.5), Color("b3914e"), .2, 0, .25))
+	l.append(b(Vector3(28.46, 6.62, -91.4), Vector3(.12, 1.0, 1.3), Color("4d5f52"), .2, 0, .25))
+	boxes(root, l, false, 1.0, 60)
+	_tag(root, Vector3(29.9, 6.5, -88.86), "1 TO 13", 0.0)
+
+
+## A sloping drawing table with a sheet pinned to it.
+func _desk(at: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = at
+	add_child(root)
+	var l := [b(Vector3(0, .95, 0), Vector3(1.35, .05, .85), OAK, 0, .32), b(Vector3(0, .985, .01), Vector3(1.0, .02, .66), Color("f2e8cc"), 0, .32),
+		b(Vector3(.1, 1.0, .02), Vector3(.6, .012, .02), Color("4a6a86"), .3, .32), b(Vector3(-.2, 1.0, .1), Vector3(.02, .012, .34), Color("4a6a86"), .1, .32), b(Vector3(.56, .92, .3), Vector3(.14, .16, .14), Color("9a5d3a"))]
+	for sx in [-1, 1]:
+		l.append(b(Vector3(sx * .55, .46, .16), Vector3(.07, .92, .07), DARK, 0, .1))
+		l.append(b(Vector3(sx * .55, .52, -.22), Vector3(.07, 1.06, .07), DARK, 0, -.1))
+	l.append(b(Vector3(0, .3, -.02), Vector3(1.1, .06, .06), DARK))
+	boxes(root, l, false, 1.0, 70)
+	solid(root, Vector3(0, .22, 0), Vector3(1.3, .44, .7))   # low, so it never hides its own prompt
 
 
 func _farside() -> void:

@@ -16,7 +16,7 @@ const QUESTS := [
 ## "javier", "work:floor" (the next job on that site), "site:floor".
 const STEPS := [
 	["wake", 0, "Look round the room and work out where you are", ""],
-	["javier", 0, "Talk to the man in the doorway", "javier"],
+	["javier", 0, "Talk to the man at the top of the stairs", "javier"],
 	["down", 0, "Go down the stairs, towards the arguing", "folk:pell"],
 	["town", 1, "See the town for yourself. Somebody out there has a problem worth paying for", ""],
 	["wat", 1, "Ask the old man by the fire what's wrong", "folk:wat"],
@@ -47,11 +47,11 @@ const STEPS := [
 
 ## Things to look at in the bedroom: [id, x, y, z, prompt, line].
 const ROOM := [
-	["mirror", 6.0, 9.6, -97.2, "Look in the mirror", "Good coat. Good hair. Somebody else's face, wearing an expression I'd cross the road to avoid. There's a tag on the frame. ITEM 22, CRACKED (PRIOR)."],
-	["desk", 12.4, 9.6, -94.4, "Read the letters", "Forty-one letters, none of them opened. The top one says FINAL NOTICE. So does the next. They get shorter as they go, like a man running out of breath."],
-	["window", 10.0, 9.6, -86.4, "Look out of the window", "Mud. A gate. A forge smoking out of its own front door. A cart stuck in the main street with three men giving it advice. Twenty roofs and not one gutter. Nobody designed this. That's the finding."],
-	["boots", 7.7, 9.6, -99.6, "Examine the boots", "Good boots. Dried mud to the knee, and under that, older mud. You could date it, like a tree."],
-	["wardrobe", 6.0, 9.6, -92.6, "Open the wardrobe", "ITEM 20. Nine coats and not a single account book. I've found the family's problem and it's hanging up."],
+	["mirror", 6.5, 9.6, -97.2, "Look in the mirror", "Good coat. Good hair. Somebody else's face, wearing an expression I'd cross the road to avoid. There's a tag on the frame. ITEM 22, CRACKED (PRIOR)."],
+	["desk", 11.6, 9.6, -94.0, "Read the letters", "Forty-one letters, none of them opened. The top one says FINAL NOTICE. So does the next. They get shorter as they go, like a man running out of breath."],
+	["window", 7.2, 9.6, -86.2, "Look out of the window", "Mud. A gate. A forge smoking out of its own front door. A cart stuck in the main street with three men giving it advice. Twenty roofs and not one gutter. Nobody designed this. That's the finding."],
+	["boots", 7.8, 9.6, -99.0, "Examine the boots", "Good boots. Dried mud to the knee, and under that, older mud. You could date it, like a tree."],
+	["wardrobe", 3.9, 9.6, -89.7, "Open the wardrobe", "ITEM 20. Nine coats and not a single account book. I've found the family's problem and it's hanging up."],
 ]
 
 var folk: OpenFolk
@@ -200,11 +200,17 @@ func scene(lines: Array, cb := Callable(), focus: Node3D = null) -> void:
 		if l.size() > 2 and l[2] is String: d.bg = l[2]
 		out.append(d)
 	_last_choice = ""
+	# Chatter still queued belongs to the walk here, not to this conversation.
+	var sub := get_tree().get_first_node_in_group("subtitles") as Subtitles
+	if sub: sub.drop()
 	if focus: _live_anchor = focus
 	else: _live_anchor = javier
+	folk.listening = (focus as OpenFolk.Actor).key if focus is OpenFolk.Actor else ""
 	Events.scene_focus.emit(_live_anchor if focus else null)
 	play_lines(out, null, func() -> void:
 		_live_anchor = null
+		folk.speaking = ""
+		folk.listening = ""
 		Events.scene_focus.emit(null)
 		javier.talking = false
 		if cb.is_valid(): cb.call(_last_choice))
@@ -219,12 +225,14 @@ func aside(lines: Array) -> void:
 func _on_line_shown(line: Dictionary) -> void:
 	if _live_anchor == null or folk == null: return
 	var who := str(line.get("speaker", ""))
+	folk.speaking = ""
 	if who == "Javier":
 		Events.scene_focus.emit(javier)
 		return
 	for key in OpenPeople.FOLK:
 		if str(OpenPeople.FOLK[key].name) == who:
 			var a: Node3D = folk.actors[key]
+			folk.speaking = key
 			if a.visible and a.global_position.distance_to(Game.player.global_position) < 16.0: Events.scene_focus.emit(a)
 			return
 
@@ -269,7 +277,7 @@ func go(id: String) -> void:
 
 
 func refresh_objective() -> void:
-	Events.objective_changed.emit(current())
+	Events.quest_progress.emit(current(), 0)
 
 
 ## What must be in the world while a step is current (also after a reload).
@@ -280,7 +288,7 @@ func _enter(id: String, resumed := false) -> void:
 	match id:
 		"wake": _room_things()
 		"javier":
-			javier.stand(Vector3(12.6, 9.7, -101.0), PI)
+			javier.stand(Vector3(6.7, 9.7, -101.9), .46)
 		"down":
 			if Game.player.global_position.y > 8.0:
 				javier.lead([Vector3(6.2, 9.6, -101.6), Vector3(3.9, 9.6, -103.6), Vector3(3.8, 7.8, -99.4), Vector3(3.8, 6.1, -94.0), Vector3(5.8, 6, -90.3), Vector3(13.4, 6, -90.2), Vector3(17.6, 6, -94.6)])
@@ -289,6 +297,7 @@ func _enter(id: String, resumed := false) -> void:
 		"floor_look", "floor_draw": open_site("floor")
 		"bridge_look", "bridge_draw": open_site("bridge")
 	if id in ["street_look", "street_money", "street_draw"]: open_site("street")
+	folk.send("bettany", "@-47.2,4.6,0.1" if id == "town" else "@-45.7,6.6,1.0" if id == "floor_deal" else "")
 	if id in ["wake", "javier", "down"]: _family_table()
 	else:
 		for k in ["pell", "grummet", "baron", "baroness"]:
@@ -327,8 +336,8 @@ func _opening() -> void:
 	Game.player.respawn_point = Vector3(22, 6.4, -80)
 	Game.player.camera_rig.yaw = 0.6
 	Game.player.camera_rig.pitch = -0.18
-	javier.teleport(Vector3(13.6, 9.75, -103.6))
-	javier.stand(Vector3(13.6, 9.7, -103.6), 0.0)
+	javier.teleport(Vector3(6.7, 9.75, -101.9))
+	javier.stand(Vector3(6.7, 9.7, -101.9), .46)
 	folk.send("grummet", "work")
 	st().flags["bed_carry"] = true
 	folk.refresh()
@@ -371,11 +380,11 @@ func _room_things() -> void:
 
 
 static func glint_mesh() -> Mesh:
-	var m := SphereMesh.new()
-	m.radius = .05
-	m.height = .1
-	m.radial_segments = 8
-	m.rings = 4
+	var m := SphereMesh.new()       # four sides and one ring: a small diamond
+	m.radius = .055
+	m.height = .17
+	m.radial_segments = 4
+	m.rings = 1
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color("ffdf8f")

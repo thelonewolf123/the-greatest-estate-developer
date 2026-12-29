@@ -76,18 +76,18 @@ static func measure(title: String, v: int, remark: String) -> Control:
 	box.add_theme_constant_override("separation", 2)
 	var row := HBoxContainer.new()
 	box.add_child(row)
-	var l := text(title, 15, INK, false)
+	var l := text(title, 17, INK, false)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
-	row.add_child(text("?" if v < 0 else str(v), 15, grade_color(v), false))
+	row.add_child(text("?" if v < 0 else str(v), 17, grade_color(v), false))
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
-	bar.custom_minimum_size.y = 8
+	bar.custom_minimum_size.y = 10
 	bar.value = 100 if v < 0 else v
 	bar.add_theme_stylebox_override("background", panel(Color("cdb98f"), 4, 0))
 	bar.add_theme_stylebox_override("fill", panel(Color(UNKNOWN, .45) if v < 0 else grade_color(v), 4, 0))
 	box.add_child(bar)
-	if remark != "": box.add_child(text(remark, 13, FADED))
+	if remark != "": box.add_child(text(remark, 15, FADED))
 	return box
 
 

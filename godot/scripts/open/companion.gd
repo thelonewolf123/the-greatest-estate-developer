@@ -4,7 +4,6 @@ extends CharacterBody3D
 ## stands guard, joins a fight, helps on site, and has something to say about
 ## most of it. His remarks are written for this mode.
 
-const GAP := 2.3
 const GRAVITY := 24.0
 
 var model: CreatureModel
@@ -15,6 +14,8 @@ var talking := false
 var _path := PackedVector3Array()
 var _repath := 0.0
 var _stuck := 0.0
+var _settled := false
+var _still := 0.0
 var _last := Vector3.ZERO
 var _strike := 0.0
 var _swing := 0.0
@@ -80,7 +81,7 @@ func _ready() -> void:
 	model.play("Idle")
 	use = Interactable.new()
 	use.prompt_text = "Talk to Javier"
-	use.radius = 2.4
+	use.radius = 2.0
 	use.priority = -1
 	use.position.y = .2
 	add_child(use)
@@ -159,9 +160,13 @@ func _physics_process(delta: float) -> void:
 		gap = 1.7
 		speed_cap = 7.5
 	elif post == Vector3.INF:
-		var side := p.facing().cross(Vector3.UP) * 1.1
-		goal = p.global_position - p.facing() * .8 + side
-		gap = GAP if Vector2(p.velocity.x, p.velocity.z).length() < .5 else 1.5
+		# At Lloyd's shoulder as the camera sees it, never in front of the lens.
+		var moving := Vector2(p.velocity.x, p.velocity.z).length() > .5
+		var right: Vector3 = p.camera_rig.right_flat() if p.camera_rig else p.facing().cross(Vector3.UP)
+		goal = p.global_position + right * 1.7 + (p.camera_rig.forward_flat() if p.camera_rig else p.facing()) * (.1 if moving else .5)
+		var settled := _settled and not moving and global_position.distance_to(p.global_position) < 3.4 and not OpenFolk.blocks_view(global_position)
+		gap = 9.0 if settled else .5 if not moving else 1.1
+		_settled = settled or (not moving and Vector2(goal.x - global_position.x, goal.z - global_position.z).length() < .6)
 		speed_cap = clampf(Vector2(p.velocity.x, p.velocity.z).length() * 1.05, 2.6, 12.0)
 	var to := goal - global_position
 	var flat := Vector3(to.x, 0, to.z)
@@ -187,6 +192,10 @@ func _physics_process(delta: float) -> void:
 	var pace := Vector2(velocity.x, velocity.z).length()
 	model.play("Work" if _swing > 0 else "Run" if pace > 3.4 else "Walk" if pace > .25 else "Idle")
 	_watch(p, delta)
+	model.visible = not OpenFolk.blocks_view(global_position)
+	# He's always about; offer the prompt only when Lloyd stops to talk.
+	_still = _still + delta if Vector2(p.velocity.x, p.velocity.z).length() < .2 else 0.0
+	use.enabled = _still > .5 or post != Vector3.INF
 
 
 func _go(goal: Vector3, flat: Vector3, far: float, speed: float, delta: float) -> void:
@@ -206,7 +215,8 @@ func _go(goal: Vector3, flat: Vector3, far: float, speed: float, delta: float) -
 	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-9.0 * delta))
 	if global_position.distance_to(_last) < .01:
 		_stuck += delta
-		if _stuck > 1.6 and post == Vector3.INF: _catch_up(Game.player as Player)
+		if _stuck > 1.6 and post == Vector3.INF and far < 3.0: _settled = true      # close enough; don't push at the furniture
+		elif _stuck > 1.6 and post == Vector3.INF: _catch_up(Game.player as Player)
 	else: _stuck = 0.0
 	_last = global_position
 

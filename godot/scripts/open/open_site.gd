@@ -13,7 +13,7 @@ const NAMES := {"floor": "the warm floor", "street": "the street", "bridge": "th
 const READINGS := {
 	"floor": [
 		[-52.6, 9.2, -4.6, "Four fifths of the heat leaves here"],
-		[-46.8, 6.7, 4.6, "Floor void 0.40 m"],
+		[-46.2, 6.5, 8.0, "Floor void 0.40 m"],
 		[-44.5, 6.7, -1.0, "Air at head height 14°, at the floor 4°"],
 		[-54.5, 6.7, 2.4, "Boards 28 mm over oak joists"],
 	],
@@ -222,7 +222,7 @@ func _draw_ground() -> void:
 	_ground = null
 	var me: Vector3 = Game.player.global_position
 	var list := []
-	var inside := me.y > Game.height_at(me.x, me.z) + 1.5
+	var inside := OpenRoute.inside(me) >= 0 or me.y > Game.height_at(me.x, me.z) + 1.5
 	if not inside:
 		for ix in range(-7, 8):
 			for iz in range(-7, 8):
@@ -330,7 +330,7 @@ func strike() -> bool:
 	Juice.burst(get_parent(), t.at + Vector3.UP * .15, Color("7a5434"), 9, 2.4, .05, .5)
 	if Game.player.camera_rig: Game.player.camera_rig.shake(.05)
 	_hits += 1
-	_work(str(t.work), OpenRules.HAND_WORK * .5)
+	_work(str(t.work), _share(str(t.work), "dig"))
 	return true
 
 
@@ -353,11 +353,20 @@ func _task_done() -> void:
 		carrying = ""
 		Events.sfx.emit("place", t.at)
 		Juice.burst(get_parent(), t.at + Vector3.UP * .1, Color("b9b0a0"), 7, 1.6, .05, .4)
-		_work(str(t.work), OpenRules.HAND_WORK)
+		_work(str(t.work), _share(str(t.work), "carry"))
 	else:
 		Events.sfx.emit("place", t.at)
-		_work(str(t.work), OpenRules.HAND_WORK)
+		_work(str(t.work), _share(str(t.work), "hold"))
 	_sync()
+
+
+## Worker-hours one of Lloyd's own actions is worth. The floor is small enough
+## to count: five swings a channel, eleven stones, four seams.
+func _share(w: String, kind: String) -> float:
+	if w != "floor": return OpenRules.HAND_WORK * (.5 if kind == "dig" else 1.0)
+	var need := float(st().works.floor.need)
+	var n: int = [3, 4, 5][int(st().works.floor.design.get("spacing", 1))]
+	return need * {"dig": .36 / (n * 5), "carry": .5 / 11, "hold": .14 / 4}[kind]
 
 
 func _work(w: String, amount: float) -> void:
@@ -419,7 +428,9 @@ func _process(delta: float) -> void:
 			story.refresh_objective()
 	var float_y := sin(spin * 2.0) * .004
 	for id in _finds:
-		if is_instance_valid(_finds[id].glint): _finds[id].glint.position.y += float_y
+		if is_instance_valid(_finds[id].glint):
+			_finds[id].glint.position.y += float_y
+			_finds[id].glint.rotation.y = spin * 2.0
 
 
 func _physics_process(delta: float) -> void:

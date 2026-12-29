@@ -37,8 +37,27 @@ func fail(t: String) -> void:
 
 func shot(tag: String) -> void:
 	if shots == "" or DisplayServer.get_name() == "headless": return
-	await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [shots, tag])
+	RenderingServer.render_loop_enabled = false
+	print("SHOT ", tag)
+
+var _snapped := {}
+## One still the first time a point is passed.
+func snap_near(at: Vector3, r: float, tag: String) -> void:
+	if shots == "" or _snapped.has(tag) or flat(p.global_position, at) > r: return
+	_snapped[tag] = true
+	await shot(tag)
+func passing() -> void:
+	await snap_near(Vector3(22, 0, -78), 5, "way_court")
+	await snap_near(Vector3(-20, 0, -55), 16, "way_row")
+	await snap_near(Vector3(-48, 0, 26), 5, "way_square")
+	await snap_near(Vector3(-48, 0, 48), 6, "way_street")
+	await snap_near(Vector3(-110, 0, 60), 10, "way_track")
+	await snap_near(Vector3(-156, 0, 60), 6, "way_river")
+	await snap_near(Vector3(-195, 0, 60), 6, "way_bridge")
 
 func _axis(a: String, b: String, v: float) -> void:
 	if v > .05: Input.action_press(a, clampf(v, 0, 1)); Input.action_release(b)
@@ -75,6 +94,7 @@ func dialogue() -> void:
 			pick.emit_signal("pressed")
 			await pf(16)
 			continue
+		if frames % 5 == 0: await snap_near(p.global_position, 1, "talk_%s" % S.st().step)
 		var words: int = main.dialogue._length
 		await secs(1.0 + words / 22.0)            # reading speed
 		await tap("advance")
@@ -119,6 +139,7 @@ func walk(goal_fn: Callable, arrive: float, cap := 120.0, route := []) -> bool:
 			else: still = 0
 			check = p.global_position
 		await pf(); t += 1.0 / 60
+		if shots != "": await passing()
 	release()
 	fail("walk timed out %.1f m from goal %s, me %s" % [flat(p.global_position, goal_fn.call()), str(goal_fn.call()), str(p.global_position)])
 	return false
@@ -158,7 +179,7 @@ func look(w: String) -> void:
 		await walk(func(): return next, 1.4)
 		if not S.site._finds.has(target): break
 		if not S.site._finds[target].use.enabled:
-			await tap("skill"); await secs(.6)
+			await tap("skill"); await secs(.6); await snap_near(p.global_position, 1, "lens_" + w)
 		if S.site._finds[target].use.enabled: await use(S.site._finds[target].use)
 		else: fail("lens did not show " + target)
 		await secs(2.0)
@@ -201,6 +222,9 @@ func build(w: String) -> void:
 		if busy(): await dialogue()
 		var t := S.site.task()
 		if t.is_empty(): await secs(1); continue
+		var f := OpenRules.fraction(S.st(), w)
+		if f > .25 and f < .36: await snap_near(p.global_position, 1, "build_%s_1" % w)
+		if f > .6 and f < .75: await snap_near(p.global_position, 1, "build_%s_2" % w)
 		if t.kind == "dig":
 			await walk(func(): var n := S.site.task(); return n.at if n.has("at") else Vector3.INF, 1.6, 40)
 			await face(t.at); await tap("attack"); await secs(.5)
@@ -254,12 +278,13 @@ func _ready() -> void:
 		if a.begins_with("keep="): keep = a.trim_prefix("keep="); DirAccess.make_dir_recursive_absolute(keep)
 		if a.begins_with("seed="): rng.seed = int(a.trim_prefix("seed="))
 		if a.begins_with("shots="): shots = a.trim_prefix("shots="); DirAccess.make_dir_recursive_absolute(shots)
+	if shots != "": RenderingServer.render_loop_enabled = false     # software rendering is slow: draw only the stills
 	G = get_tree().root.get_node("Game")
 	var save_dir := "play_open_%d" % OS.get_process_id()
 	G.use_test_save_root(save_dir)
 	var slot := ProjectSettings.globalize_path("user://test_saves/%s/saves/open.json" % save_dir)
 	DirAccess.make_dir_recursive_absolute(slot.get_base_dir())
-	if from != "": DirAccess.copy_absolute("%s/%s.json" % [keep, from], slot)
+	if from != "" and DirAccess.copy_absolute("%s/%s.json" % [keep, from], slot) != OK: print("PLAY FAILED: no kept save"); get_tree().quit(1); return
 	main = load("res://scenes/main.tscn").instantiate()
 	get_parent().add_child.call_deferred(main)
 	for i in 20: await get_tree().physics_frame

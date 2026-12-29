@@ -120,6 +120,16 @@ func skip_scene() -> void:
 		_queue.pop_front()
 	_next()
 
+## Forget chatter that is still queued (a conversation is starting).
+func drop() -> void:
+	if _cut: return
+	_queue.clear()
+	_line = {}
+	_box.visible = false
+	_box.modulate.a = 0.0
+	_remember()
+
+
 func _next() -> void:
 	if _cut:
 		panel.stop()

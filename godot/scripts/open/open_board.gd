@@ -107,7 +107,7 @@ func _build() -> void:
 	_sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.add_child(_sheet)
-	_facts = OpenUi.text("", 13, OpenUi.FADED)
+	_facts = OpenUi.text("", 15, OpenUi.FADED)
 	mid.add_child(_facts)
 
 	var right := _paper(row, .95)
@@ -115,14 +115,14 @@ func _build() -> void:
 	_measures.add_theme_constant_override("separation", 8)
 	right.add_child(_measures)
 	right.add_child(OpenUi.line())
-	_bill = OpenUi.text("", 15)
+	_bill = OpenUi.text("", 17)
 	right.add_child(_bill)
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(gap)
-	_verdict = OpenUi.text("", 16, OpenUi.INK)
+	_verdict = OpenUi.text("", 19, OpenUi.INK)
 	right.add_child(_verdict)
-	_sign = OpenUi.button("Sign the drawing", _on_sign, 18, true)
+	_sign = OpenUi.button("Sign the drawing", _on_sign, 20, true)
 	right.add_child(_sign)
 
 
@@ -144,17 +144,17 @@ func _fill() -> void:
 	_rows.clear()
 	for key in OpenWorks.OPTIONS[work]:
 		var opt: Array = OpenWorks.OPTIONS[work][key]
-		_options.add_child(OpenUi.text(opt[0], 15, OpenUi.GOLD, false))
+		_options.add_child(OpenUi.text(opt[0], 17, OpenUi.GOLD, false))
 		var flow := HFlowContainer.new()
 		flow.add_theme_constant_override("h_separation", 6)
 		flow.add_theme_constant_override("v_separation", 6)
 		_options.add_child(flow)
 		var buttons := []
 		for i in opt[1].size():
-			var b := OpenUi.button(opt[1][i][0], _pick.bind(key, i), 15)
+			var b := OpenUi.button(opt[1][i][0], _pick.bind(key, i), 16)
 			flow.add_child(b)
 			buttons.append(b)
-		var note := OpenUi.text("", 13, OpenUi.FADED)
+		var note := OpenUi.text("", 15, OpenUi.FADED)
 		_options.add_child(note)
 		_rows[key] = {"buttons": buttons, "note": note}
 	var known := []
