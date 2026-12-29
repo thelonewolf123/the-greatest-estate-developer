@@ -124,6 +124,7 @@ func _start(new_game: bool) -> void:
 	add_child(spawner)
 
 	add_child(preload("res://scripts/world/project_sites.gd").new())
+	add_child(Builder.new())
 
 	var weather := WeatherView.new()
 	weather.name = "Weather"

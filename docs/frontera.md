@@ -30,7 +30,14 @@ The first cutscene starts when Lloyd reaches the Copper Stag. Ordinary banter co
 
 [On-site construction](estate-flues.png) · [Accounts](estate-journal.png)
 
-- Inside the Copper Stag, **B** signs the order and marks the flue. Swing the shovel with **left click** at the marked spot. Follow the brackets and use **B** to direct Javier and seal the floor. At night you can rest here once the floor is warm.
+- Inside the Copper Stag, **B** signs the order. The Ondol (heated floor) is five steps, each shown in the top-left panel and, once you stand on the gold brackets, in the middle of the screen with the key to press:
+  1. **B** chalks the flue lines.
+  2. **Left click** three times digs the three heating channels (a glowing outline shows the next trench).
+  3. **B** asks Javier to cut the floorboards. He slices a stack of boards with his sword.
+  4. **B** six times lays the boards one at a time. A glowing board shows where the next one goes; the gold brackets move with it.
+  5. **B** at the firebox seals the floor and lights the fire. Smoke rises from the flue and the floor glows.
+
+  At night you can rest here once the floor is warm.
 - On the eastern road use **E** to survey, then **Q** to call Ppodong with contract seeds. Assign the soldiers and inspect drainage with **B**. The reinforced stretch opens two new orders per day.
 - At the training yard use **B** to hire twelve hands. The first thirty soldiers join after the duel.
 - At the coal face use **E** for ground radar and **Q** for Bangul (18 mana). Direct Javier and check the supports with **B**. Site summons automatically select the correct partner.
@@ -39,6 +46,19 @@ The first cutscene starts when Lloyd reaches the Copper Stag. Ordinary banter co
 At the first daily settlement from 07:00 onward, each group of three builders can finish one outstanding floor. Each earns 20 silver before materials (8) and wages (3). Miners help with floors until the abandoned chambers are inspected. Then each miner sells one load for 5 silver and earns 1. Finished floors appear in town houses in plot order. Further orders cover work beyond town. These amounts and the starting debt of 1,200 silver are game balance choices.
 
 Older saves retain story, abilities and time. The game reconstructs completed contracts from quest progress. Legacy colony goods do not convert to silver. An unfinished heating job starts inside the tavern.
+
+## Estate Builder
+
+Finishing the Ondol unlocks the Estate Builder, a block-building mode in the spirit of Minecraft.
+
+- **G** (D-pad down) swaps the shovel for blocks. **Left click** knocks a block out and refunds it; **right click** places one where the outline shows (green fits, red does not). The mouse wheel or keys **3–0** choose among eight blocks: oak planks, timber beams, cobblestone, fired brick, lime plaster, thatch, glass and mana lanterns. On a controller, RT breaks, LT places and LB/RB choose.
+- Blocks cost timber, stone, clay, straw or glass. Swing the shovel at bare ground (outside build mode) to dig clay and sometimes stone. Every morning at 07:00 the estate delivers more.
+- Blocks are solid: Lloyd can climb what he builds. Every block saves with the game.
+- The last quest of Season One, **Salt and Smoke**, asks for a 30-block smokehouse beside the orc camp, and delivers the materials for it.
+
+## Journal: Story page
+
+**Tab → Story** tells the plot so far in plain words (one paragraph per finished quest), lists who’s who, sums up the controls and lists where the original story goes next.
 
 ## Lloyd’s abilities
 
@@ -81,6 +101,7 @@ The table uses the first cue adapted for each quest. Dialogue is condensed, auto
 | 1684 | 01:17:17 | Two Weeks Later | Ant Nest |
 | 1741 | 01:19:38 | A Life Debt | Baron’s Manor |
 | 1813 | 01:22:10 | Three Hunting Shifts | Sand and Steel |
+| — | — | Salt and Smoke (building quest written for the game) | Sand and Steel |
 
 ## Rebuild and check
 
@@ -94,6 +115,11 @@ godot --headless --path godot --fixed-fps 60 res://tools/test_city.tscn
 godot --headless --path godot --fixed-fps 60 res://tools/test_live.tscn
 godot --headless --path godot --fixed-fps 60 res://tools/test_panels.tscn
 godot --headless --path godot --fixed-fps 60 res://tools/test_story.tscn
+godot --headless --path godot --fixed-fps 60 res://tools/test_builder.tscn
+godot --headless --path godot res://tools/test_smooth.tscn
+godot --headless --path godot res://tools/play_first.tscn -- /tmp/pf 3
 ```
+
+`test_smooth` walks Lloyd at 144 frames per second and fails if the camera stutters against the 60 Hz physics. `play_first` plays the opening quests with real input and prints what the objective panel says at every step.
 
 The bake checks the road centre lines against the navigation grid. The story test checks each route, then teleports between destinations and advances dialogue. The test drives the actual project controls. Deliveries use the estate treasury. The live test checks a mid-project reload and the daily accounts. The old valley is available to simulation regression tests via `godot/tools/run_tests.sh`.

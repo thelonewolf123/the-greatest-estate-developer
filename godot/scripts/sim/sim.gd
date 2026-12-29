@@ -95,6 +95,14 @@ func step(count: int = 1) -> void:
 		ticked.emit(world.clock.tick)
 
 
+## The current tick plus how far the clock is toward the next one, for views
+## that move things every frame from simulation time (no 10 Hz stepping).
+func smooth_tick() -> float:
+	if world == null:
+		return 0.0
+	return float(world.clock.tick) + clampf(_accum / TICK_SECONDS, 0.0, 1.0)
+
+
 func _process(delta: float) -> void:
 	if not running or world == null or speed <= 0.0:
 		return

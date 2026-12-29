@@ -274,5 +274,103 @@ export const CHAPTERS = [
    L('I’m saying I can make the meat last for days without spoiling.'),
    chief('Is that so?'),
   ],{reward:{flag:'season_one'}}),
+  stop(1900,'smokehouse','Salt and Smoke','orcs','Build a smokehouse beside the tribe’s camp',[],
+   {type:'blocks',count:30,radius:16,outro:[]}),
  ]),
+]
+
+
+// ---------------------------------------------------------------------------
+// Unvoiced extras (subtitles only, written for this adaptation).
+//   QUIPS: asides that play once a quest's intro is done.
+//   AFTER: asides that play when a quest is finished.
+//   RECAP: the journal's "Story so far", one paragraph per finished quest.
+// ---------------------------------------------------------------------------
+const S_ = (s,t) => ({s,t})
+export const QUIPS = {
+  road: [S_('Lloyd (thought)','Gold marker on the compass. Follow it to the Copper Stag. Apologise. Somehow.'),
+         S_('System','Tip • Hold Shift to run. Press Y to skip a line of chatter. Tab opens the journal.')],
+  pub: [S_('Javier','The publican is holding a chair leg, Master Lloyd.'),S_('Lloyd','Then I’ll talk fast.')],
+  contract: [S_('System','Tip • Walk onto the glowing gold brackets and press the key on the prompt.')],
+  ondol: [S_('Lloyd (thought)','Ondol. A firebox at one end, channels under the floor, a chimney at the other. The smoke heats the stone on its way out.'),
+          S_('System','Tip • Every step of a job shows in the top-left panel and in the middle of the screen when you are close enough.')],
+  orders: [S_('Javier','People are queuing to lie on the floor of a pub.'),S_('Lloyd','Warm floors, cold cash. Welcome to real estate.')],
+  warrant: [S_('Lloyd (thought)','Two loan sharks at the manor. Good. I could use the practice.')],
+  summon: [S_('System','Summoning unlocked. Results may vary. Results will be a hamster.'),S_('Ppodong','Squeak.')],
+  earth: [S_('System','Tip • Walk into the glowing clay samples to collect them.')],
+  challenge: [S_('Javier','Sir Newman has served the baron for twenty years.'),S_('Lloyd','Then he’s had twenty years to learn how to lose.')],
+  sleep: [S_('Lloyd (thought)','Fifty laps. In this body. The original Lloyd thought stairs were a form of torture.')],
+  drill: [S_('System','Tip • Follow the gold marker along the eastern route. Lloyd’s lungs will complain. Ignore them.')],
+  duel: [S_('System','Tip • Left click swings the shovel. Alt dodges once you know Javier’s footwork.'),S_('Javier','Try not to hit yourself.')],
+  letters: [S_('Ppodong','Squeak squeak.'),S_('Lloyd','He says the wall had more paperwork in it than our tax office.')],
+  avenue: [S_('System','Tip • Press E to survey the road, then Q to call Ppodong. Your summons do the heavy lifting.'),S_('Lloyd (thought)','Straight lines. No curves. Curves cost money.')],
+  debtor: [S_('Javier','Why the back window?'),S_('Lloyd','Because people who owe money never use the front door.')],
+  crew: [S_('Lloyd (thought)','Twelve workers, fair wages, paid on time. In this world that’s practically a miracle.')],
+  fuel: [S_('Javier','A coal mine. You intend to dig a mountain.'),S_('Lloyd','Only the profitable parts.')],
+  shield: [S_('System','Tip • Survey with E, call Bangul with Q, then direct Javier with B at each marker.')],
+  scan: [S_('System','Tip • The coal seams glow when surveyed. Walk into them to inspect.')],
+  queen: [S_('Javier','There may be hundreds of them.'),S_('Lloyd','Then we’d better be thousands of times more annoying.')],
+  escape: [S_('System','Tip • Carry Javier to daylight. Follow the gold marker. Breathe less. Dig more.')],
+  return: [S_('Lloyd (thought)','Inspecting the tunnels myself. The man in charge goes first. Also, the man in charge counts the gold first.')],
+  arash: [S_('Javier','He is very polite.'),S_('Lloyd','He says “oink” at the end of every sentence, Javier.'),S_('Javier','Politely.')],
+  protein: [S_('Lloyd (thought)','A whole tribe organised around the fear of losing muscle. I respect the commitment.')],
+  smokehouse: [S_('Lloyd','Salt draws the water out. Smoke keeps the flies off and the meat good for weeks.'),
+               S_('Chief','And this keeps the muscles?'),S_('Lloyd','It keeps the muscles. Possibly adds some.'),
+               S_('System','Tip • Press G for the Estate Builder. Place 30 blocks near the camp: stone walls, a roof, a lantern for the smoke-keeper.')],
+}
+export const AFTER = {
+  ondol: [S_('System','Tip • You can now build anywhere: press G for blocks. Dig the ground with the shovel for clay and stone.')],
+  duel: [S_('Javier','You won with a shovel.'),S_('Lloyd','I won with engineering. The shovel was just the delivery method.')],
+  escape: [S_('Javier','You carried me.'),S_('Lloyd','Don’t get used to it. My back is worth more than your pride.')],
+  smokehouse: [S_('Chief','The meat lasts for days. Oink.'),S_('Chief','Take one hundred and twenty of my warriors. They will dig. They will lift. They will not lose muscle.'),
+               S_('Lloyd (thought)','Free labour, paid in jerky. My debt just got a lot more manageable.'),
+               S_('Javier','Master Lloyd. You are smiling the bad smile again.'),
+               S_('System','Season One complete. Keep building: the estate is yours.')],
+}
+export const RECAP = {
+  road: 'Suho Kim, a civil engineering student from Korea buried in debt, wakes up inside a novel he finished last night: Knight of Blood and Iron. He is now Lloyd Frontera, the baron’s good-for-nothing eldest son, who in the book drinks, gambles and dies penniless while his family loses everything to a swindler. Javier Asrahan, the novel’s true hero, is stuck escorting him.',
+  pub: 'Lloyd goes to apologise at the Copper Stag, the pub he smashed up while drunk. The publican’s mother is sick from the cold, and one fireplace can’t heat the building. Lloyd sees a business: heated floors.',
+  contract: 'Lloyd talks the publican into the first order, loses a relationship point with Javier for complimenting his face, and learns the System rewards him with RP when people approve of him.',
+  ondol: 'Lloyd builds an Ondol, a Korean underfloor heater: a firebox, flue channels dug under the floor, boards and clay on top. Javier cuts the timber with his sword. The pub is warm, the publican’s mother sleeps, and Lloyd unlocks the Estate Builder.',
+  orders: 'Word spreads. Lloyd takes new floor-heating orders, collecting half the price in advance, and brings the deposits to his father, Baron Arcos Frontera.',
+  warrant: 'Moneylenders barge into the manor. Lloyd quotes the law back at them, with Javier’s sword as punctuation, and the deposits pay off much of the interest.',
+  summon: 'Spending RP, Lloyd discovers the summon menu and gets Ppodong, a hamster who grows to giant size on red sunflower seeds. A giant hamster is basically an excavator.',
+  earth: 'Ppodong digs out a whole clay bank overnight. Lloyd collects the clay for more Ondol jobs.',
+  challenge: 'Sir Newman, a senior knight, objects to Lloyd using soldiers for his business and challenges him to a duel in one month. In the novel, Newman betrayed the baron.',
+  sleep: 'Lloyd needs to learn the sword. Javier refuses until Lloyd cures his insomnia by reading him a textbook on reinforced concrete. Javier sleeps. Then he makes Lloyd run fifty laps.',
+  drill: 'A month of running, teaching the village engineers and sword practice. Even Javier admits Lloyd is serious.',
+  duel: 'Lloyd beats Newman with four weapons: a shovel, Javier’s footwork, a System skill and a mana trick that becomes the Asrahan Core Technique, which he also teaches Javier.',
+  letters: 'Ppodong finds letters hidden in a wall proving Newman helped the swindler ruin the baron. Newman is exiled.',
+  avenue: 'Lloyd builds a road east toward the mountains, Roman style, with Ppodong cutting the roadbed and soldiers laying stone. Orders for heated floors keep coming.',
+  debtor: 'Lloyd tracks down the swindler and, instead of sending him to court, puts him on a payroll that keeps 80 percent of his wages for repayment. Estimated freedom: 520 years.',
+  crew: 'With fair pay and on-time work, villagers who used to hate Lloyd now queue to work for him. He hires a crew.',
+  fuel: 'To stop the hills being stripped for firewood, Lloyd opens a coal mine at the end of the eastern road. Ppodong is exhausted, so Lloyd needs a new summon.',
+  shield: 'The new summon is Bangul, a pink snake who eats rock and leaves steel behind. Javier, a knight, cuts her steel into tunnel supports and complains the entire time.',
+  scan: 'Surveying the coal, Lloyd finds a void that was never in the novel: an ant colony.',
+  queen: 'Lloyd and Javier fight into the nest. A methane blast destroys the colony, Javier shields Lloyd, and the tunnel collapses behind them.',
+  escape: 'With little air, Lloyd doubles his mana core, digs out and carries Javier to daylight. The baron never stopped searching.',
+  return: 'Back in the tunnels, Lloyd finds Arash, a young orc the ants had paralysed and stored as food.',
+  arash: 'Arash owes Lloyd his life, and says “oink” at the end of his sentences. Lloyd asks for orc workers; Arash says warriors only follow warriors.',
+  protein: 'At the Sand and Steel tribe, the chief won’t spare workers: they hunt three times a day because meat spoils and they fear losing muscle. Lloyd promises meat that lasts for days.',
+  smokehouse: 'Lloyd builds a smokehouse at the orc camp. Salted, smoked meat keeps for weeks, the hunting shifts shrink, and the chief lends Lloyd his warriors. The estate finally has the workforce it needs.',
+}
+// Who's who, for the journal.
+export const CAST = [
+  ['Lloyd Frontera','Suho Kim in the body of the baron’s heir. Engineer, schemer, loves money, hates being idle and is never allowed to be.'],
+  ['Javier Asrahan','The novel’s true hero and Lloyd’s escort. Polite to everyone except Lloyd. Insomniac. Excellent at cutting things.'],
+  ['The System','A voice only Lloyd hears. Grants skills for Relationship Points and mocks him for free.'],
+  ['Baron Arcos Frontera','Lloyd’s gentle father, drowning in a swindler’s debt.'],
+  ['Ppodong','Hamster summon. Red seeds make him huge, blue seeds make him small. Digs like a fleet of excavators.'],
+  ['Bangul','Snake summon. Eats rock, produces steel. Nobody wants to know how.'],
+  ['Sir Newman','A knight with twenty years of service and one secret betrayal.'],
+  ['Arash','A young orc of the Sand and Steel tribe. Oink.'],
+]
+// The journal's "What comes next" list: arcs from the original story that the
+// estate can grow into.
+export const NEXT = [
+  'Draining the Maritz Wetlands into farmland',
+  'An aqueduct carrying clean water from Lake Kapua, with a hippo summon called Hamang',
+  'A suspension bridge in the royal capital, and a queen who calls Lloyd a potato',
+  'Apartments built with the forest elves before the first snow',
+  'Terraced fields, a county sewer system and a very angry Viscount Lacona',
 ]

@@ -108,6 +108,8 @@ func _build_visual() -> void:
 	lloyd.setup("res://assets/models/citizens/lloyd.glb", 1.83, {}, true)
 	lloyd.play("Idle")
 	shovel = preload("res://scripts/player/shovel.gd").new()
+	# Placed on the camera every rendered frame; interpolating it again would lag.
+	shovel.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(shovel)
 	shovel.setup(self)
 
@@ -223,6 +225,7 @@ func _process(delta: float) -> void:
 		body.visible = not camera_rig.in_eyes()
 		shovel.global_transform = camera_rig.camera.global_transform
 		shovel.pose(self,swing_time/swing_length if swing_length>0 else 0.0,delta)
+		if building(): shovel.visible = false
 	_animate_body(delta)
 	_regen(delta)
 	if not input_locked:
@@ -356,6 +359,8 @@ func cooldown_left(id: String) -> float:
 
 
 func _handle_powers() -> void:
+	if building():
+		return
 	if Input.is_action_just_pressed("skill") and _has_skill("survey") and _skill_cool <= 0:
 		if Game.spend_mana(_skill_num("survey","mana",6)):
 			_skill_cool = _skill_num("survey","cooldown",4)
@@ -370,7 +375,15 @@ func _handle_powers() -> void:
 			Powers.activate(action)
 
 
+func building() -> bool:
+	var b := Builder.get_instance()
+	return b != null and b.active
+
+
 func _handle_attack() -> void:
+	if building():
+		swing_length = 0
+		return
 	if swing_length > 0:
 		swing_time += get_physics_process_delta_time()
 		if not struck and swing_time >= swing_length*7.0/16:
@@ -436,6 +449,13 @@ func _strike() -> void:
 	if not hits.is_empty():
 		connected = true
 		camera_rig.shake(.095)
+	if hits.is_empty() and camera_rig and camera_rig.camera:
+		# Nothing to hit: the shovel bites the ground ahead (clay and stone for building).
+		var b := Builder.get_instance()
+		var cam := camera_rig.camera
+		if b and b.dig(cam.global_position, -cam.global_transform.basis.z):
+			Inputs.rumble(.1, .2, .05)
+			return
 	Events.sfx.emit("enemy_hit" if not hits.is_empty() else "dash", global_position)
 	Inputs.rumble(.15,.35 if not hits.is_empty() else .1,.07)
 
@@ -487,6 +507,8 @@ func facing() -> Vector3:
 var _switch_cool := 0.0
 
 func _handle_lock_on() -> void:
+	if building():
+		return
 	_switch_cool = maxf(0.0, _switch_cool - get_physics_process_delta_time())
 	if camera_rig != null and is_instance_valid(camera_rig) and camera_rig.lock_target != null \
 			and not input_locked and not _dead and _switch_cool <= 0.0:

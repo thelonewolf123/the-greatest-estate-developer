@@ -399,7 +399,16 @@ func _tick_vitals(delta: float) -> void:
 	_mana_label.text = "Mana %d / %d" % [roundi(mana), roundi(mana_max)]
 
 
+var _task_prompt := ""
+
+
 func _tick_prompt() -> void:
+	if _prompt_text == "" and _task_prompt != "":
+		_prompt.visible = true
+		if _prompt_label.text != _task_prompt:
+			_prompt_label.text = _task_prompt
+		_hold.visible = false
+		return
 	if _prompt_text == "":
 		_prompt.visible = false
 		return
@@ -644,7 +653,7 @@ func _refresh_quest() -> void:
 	_quest_objective.text = _format_objective(objective)
 
 	var kind := str(_quest_current.get("type", ""))
-	if kind == "collect" or kind == "kill":
+	if kind == "collect" or kind == "kill" or kind == "blocks":
 		var count := maxi(1, int(_quest_current.get("count", 1)))
 		var done := clampi(_quest_progress_value, 0, count)
 		_quest_progress.text = "%d / %d" % [done, count]
@@ -684,18 +693,28 @@ func _on_quest_completed(_quest: Dictionary) -> void:
 
 
 func _tick_quest() -> void:
+	_task_prompt = ""
 	if _quest_current.get("type") == "project" and Game.story:
 		var step: Array = Game.story.project_step()
 		if not step.is_empty():
 			var e: Dictionary = Sim.world.flags.estate
 			var distance := Game.player.global_position.distance_to(Game.story.work_point())
-			var prompt := Inputs.prompt(step[0],step[1])
-			if e.remaining > 0: prompt = "Work in progress • " + str(e.delivery)
-			elif distance >= 2.25: prompt = "%s • %d m" % [step[1],ceili(distance)]
-			_quest_objective.text = "%s\n%s" % [_quest_current.objective,"%d/%d   %s" % [int(e.stage)+1,Game.Estate.PLANS[_quest_current.id].size(),prompt]]
+			var plan: Array = Game.Estate.PLANS[_quest_current.id]
+			var reps: Vector2i = Game.story.step_progress()
+			var label := str(step[1])
+			if reps.y > 1: label += "  %d/%d" % [reps.x, reps.y]
+			var prompt := Inputs.prompt(step[0], label)
+			if e.remaining > 0: prompt = "Working…  " + label
+			elif distance >= 2.25: prompt = "%s  •  walk to the gold marker, %d m" % [label, ceili(distance)]
+			elif Game.story.can_work(step[0]):
+				# In range: say it in the middle of the screen too, with what it does.
+				_task_prompt = Inputs.prompt(step[0], label)
+				var hint := Game.Estate.step_hint(step)
+				if hint != "": _task_prompt += "\n" + hint
+			_quest_objective.text = "%s\nStep %d of %d   %s" % [_quest_current.objective, int(e.stage)+1, plan.size(), prompt]
 	if _quest_current.is_empty():
 		return
-	if str(_quest_current.get("type", "")) == "collect" or str(_quest_current.get("type", "")) == "kill":
+	if str(_quest_current.get("type", "")) in ["collect", "kill", "blocks"]:
 		var current := int(Game.state.get("quest_progress", 0))
 		if current != _quest_progress_value:
 			_quest_progress_value = current

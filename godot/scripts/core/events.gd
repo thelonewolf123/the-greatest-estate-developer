@@ -15,6 +15,8 @@ signal player_respawned
 signal input_mode_changed(mode: String, family: String)
 # story / world
 signal surveyed(position: Vector3)
+## One press of work on an estate project (a trench dug, a board laid).
+signal project_worked(key: String, stage: int, count: int, at: Vector3)
 signal quest_started(quest: Dictionary)
 signal quest_progress(quest: Dictionary, progress: int)
 signal quest_completed(quest: Dictionary)

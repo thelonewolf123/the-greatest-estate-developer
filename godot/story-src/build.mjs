@@ -16,6 +16,11 @@ const lines = (arr, where) => (arr || []).forEach((l, i) => {
 })
 for (const ch of S.CHAPTERS) for (const q of ch.quests) {
   const w = q.id
+  if (S.QUIPS?.[q.id]) q.quips = S.QUIPS[q.id]
+  if (S.AFTER?.[q.id]) q.after = S.AFTER[q.id]
+  if (S.RECAP?.[q.id]) q.recap = S.RECAP[q.id]
+  need(q.recap, `${w}: recap for the journal`)
+  for (const l of [...(q.quips||[]), ...(q.after||[])]) need(S.SPEAKERS[l.s], `${w}: unknown speaker ${l.s} in quips/after`)
   need(!qids.has(q.id), `duplicate quest ${q.id}`); qids.add(q.id)
   need(q.title && q.objective && q.type, `${w}: title/objective/type`)
   if (q.type === 'talk') need(S.NPCS[q.target], `${w}: npc ${q.target}`)
@@ -44,7 +49,8 @@ if (errs.length) { console.error(errs.join('\n')); process.exit(1) }
 
 const out = { title: S.TITLE, start: S.START, setpieces: S.SETPIECES, speakers: S.SPEAKERS, skills: S.SKILLS, enemies: S.ENEMIES,
   collectibles: S.COLLECTIBLES, kill_resources: S.KILL_RESOURCES, resource_nodes: S.RESOURCE_NODES, roamers: S.ROAMERS,
-  resources: S.RESOURCES, kingdom: S.KINGDOM, villages: S.VILLAGES, buildings: S.BUILDINGS, npcs: S.NPCS, chapters: S.CHAPTERS }
+  resources: S.RESOURCES, kingdom: S.KINGDOM, villages: S.VILLAGES, buildings: S.BUILDINGS, npcs: S.NPCS, chapters: S.CHAPTERS,
+  cast: S.CAST || [], next: S.NEXT || [] }
 mkdirSync(new URL('../data/story/', import.meta.url), { recursive: true })
 writeFileSync(new URL('../data/story/story.json', import.meta.url), JSON.stringify(out))
 const q = S.CHAPTERS.reduce((n, c) => n + c.quests.length, 0)

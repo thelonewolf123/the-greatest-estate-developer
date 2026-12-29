@@ -2,9 +2,20 @@ extends SimSystem
 
 # Balances are gameplay values in silver. Contract deposits fund mandatory
 # projects even if the player has spent every available coin on debt.
+#
+# A step is [action, text, where, count, hint]. `where` is metres along the
+# site's axis (z for the Ondol, x elsewhere), an [x, z] pair, or a list of
+# pairs, one per repetition. `count` repeats the step (one board, one trench
+# each press); `hint` is the line under the prompt that says what to do.
+const ONDOL_BOARDS := [[0,-2.2],[0,-1.32],[0,-.44],[0,.44],[0,1.32],[0,2.2]]
 const PLANS := {
-	"contract":[["stake","Sign the publican’s order",0]],
-	"ondol":[["stake","Mark the return flue",1.5],["attack","Dig the heating channels",0],["stake","Have Javier cut the floorboards",-2],["stake","Seal the floor and light the firebox",1]],
+	"contract":[["stake","Sign the publican’s order",0,1,"Lloyd’s signature. The publican’s is already there, somehow."]],
+	"ondol":[
+		["stake","Chalk the flue lines",[0,1.5],1,"Mark where the hot air will run under the floor."],
+		["attack","Dig the heating channels",[0,0],3,"Swing the shovel at the chalk lines. Three trenches."],
+		["stake","Ask Javier to cut the floorboards",[0,-2],1,"Javier’s sword is sharper than any saw. Don’t tell him that."],
+		["stake","Lay a floorboard",ONDOL_BOARDS,6,"Javier stacked the boards. Set each one over the channels."],
+		["stake","Seal the edges and light the firebox",[1.52,1.4],1,"Clay the seams, then light the stove under the floor."]],
 	"avenue":[["skill","Survey the road grade",-7],["burst","Call Ppodong to cut the roadbed",0],["stake","Assign the soldiers to lay stone",6],["stake","Inspect the drainage ditch",10]],
 	"crew":[["stake","Sign twelve workers onto the payroll",0]],
 	"shield":[["skill","Scan the rock ahead",-4],["burst","Send Bangul through the seam",0],["stake","Direct Javier to cut steel segments",3],["stake","Brace the tunnel and inspect the lining",6]]
@@ -18,7 +29,7 @@ func _init() -> void:
 
 static func prepare(w: SimWorld, index: int) -> void:
 	if w.flags.has("estate"):
-		w.flags.estate.merge({"floors":0,"coal":0})
+		w.flags.estate.merge({"floors":0,"coal":0,"count":0})
 		return
 	# Import narrative progress once. Keep the clock, RNG and weather.
 	w.flags.erase("settlement")
@@ -32,12 +43,33 @@ static func prepare(w: SimWorld, index: int) -> void:
 		if not archived.is_empty(): w.flags.retired_colony = archived
 	var e := {"cash":30,"debt":1200,"sales":0,"expenses":0,"wages":0,"paid":0,
 		"floors":0,"coal":0,"orders":0,"workers":0,"soldiers":0,"builders":0,"stage":0,"remaining":0,
-		"last_day":w.clock.day(),"done":{},"active":"","delivery":"","shift":""}
+		"last_day":w.clock.day(),"done":{},"active":"","delivery":"","shift":"","count":0}
 	w.flags.estate = e
 	for i in mini(index,Data.quests.size()):
 		var key := str(Data.quests[i].id)
 		if COST.has(key): deliver(e,key)
 		finish(e,key)
+
+## How many times a step repeats.
+static func step_count(step: Array) -> int:
+	return int(step[3]) if step.size() > 3 else 1
+
+
+## Hint line under a step's prompt.
+static func step_hint(step: Array) -> String:
+	return str(step[4]) if step.size() > 4 else ""
+
+
+## A step's offset from the site centre for repetition `i`, as [x, z].
+static func step_offset(key: String, step: Array, i: int) -> Vector2:
+	var at = step[2]
+	if at is Array and not at.is_empty() and at[0] is Array:
+		var pick: Array = at[clampi(i, 0, at.size() - 1)]
+		return Vector2(float(pick[0]), float(pick[1]))
+	if at is Array:
+		return Vector2(float(at[0]), float(at[1]))
+	return Vector2(0, float(at)) if key == "ondol" else Vector2(float(at), 0)
+
 
 static func transact(e: Dictionary, income: int, cost: int, wage := 0) -> void:
 	e.cash += income-cost-wage
@@ -55,6 +87,7 @@ static func finish(e: Dictionary, key: String) -> void:
 	if e.done.has(key): return
 	e.done[key] = true
 	e.stage = 0
+	e.count = 0
 	e.remaining = 0
 	e.active = ""
 	e.delivery = ""
