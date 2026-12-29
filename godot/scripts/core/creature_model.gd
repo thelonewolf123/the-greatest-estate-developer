@@ -22,6 +22,43 @@ const NO_OUTLINE: Array[String] = ["Shine", "Pupil", "Iris", "Mouth"]
 const OUTLINE_WIDTH := 0.006  ## metres at the model's final size
 
 
+## The cast's sleeve turnbacks are open tubes wider than the wrist, which left
+## a gap of daylight between cuff and hand. A tapered liner on each forearm
+## closes it, in the turnback's own cloth (linen for Lloyd, coat for Javier).
+func _close_cuffs(cast_name: String) -> void:
+	var skeletons := _instance.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty():
+		return
+	var skeleton := skeletons[0] as Skeleton3D
+	var want := "Coat" if cast_name == "Javier" else "Linen"
+	var cloth: Material = null
+	for mi in _mesh_instances(_instance):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i)
+			if m != null and m.resource_name == want:
+				cloth = m
+	for side in ["L", "R"]:
+		var bone := skeleton.find_bone("forearm_" + side)
+		if bone < 0:
+			continue
+		var attach := BoneAttachment3D.new()
+		attach.bone_name = "forearm_" + side
+		skeleton.add_child(attach)
+		var liner := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.026      # towards the hand (+Y down the bone)
+		cyl.bottom_radius = 0.04
+		cyl.height = 0.046
+		cyl.radial_segments = 20
+		cyl.rings = 1
+		cyl.cap_top = false
+		liner.mesh = cyl
+		liner.position = Vector3(0, 0.214, 0.004)
+		if cloth != null:
+			liner.material_override = cloth
+		attach.add_child(liner)
+
+
 ## toon = anime cel shading: banded diffuse, toon specular and an inverted-hull
 ## ink outline in a darkened shade of each material.
 func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = false) -> void:
@@ -56,6 +93,8 @@ func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = fals
 		_tint(_instance, tint)
 	if toon:
 		_toon(_instance, _instance.scale.x, not cast_name.is_empty())
+	if not cast_name.is_empty():
+		_close_cuffs(cast_name)
 	_find_player(_instance)
 
 
