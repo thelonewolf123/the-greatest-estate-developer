@@ -111,6 +111,7 @@ func walk(goal_fn: Callable, arrive: float, cap := 120.0, route := []) -> bool:
 	var still := 0
 	for r in route:
 		var g := 0
+		if flat(p.global_position, r) > 12: await walk(func(): return r, 3.0)
 		while flat(p.global_position, r) > .7 and g < 900:
 			if busy(): await dialogue()
 			steer(r - p.global_position); await pf(); g += 1
@@ -133,8 +134,10 @@ func walk(goal_fn: Callable, arrive: float, cap := 120.0, route := []) -> bool:
 			ct = 0
 			if flat(p.global_position, check) < .35:
 				still += 1
-				if still == 3: fail("stuck at %s heading for %s (%.1f m)" % [str(p.global_position), str(goal), flat(p.global_position, goal)])
-				if still >= 3: Input.action_press("jump"); await pf(8); Input.action_release("jump")
+				if still == 1:          # step round whatever it is, as anyone would
+					for a in ["move_left", "move_right"][rng.randi() % 2].split(","): Input.action_press(a); await pf(26); Input.action_release(a)
+				if still == 4: fail("stuck at %s heading for %s (%.1f m)" % [str(p.global_position), str(goal), flat(p.global_position, goal)])
+				if still >= 4: Input.action_press("jump"); await pf(8); Input.action_release("jump")
 				if still > 8: return false
 			else: still = 0
 			check = p.global_position
@@ -156,7 +159,7 @@ func use(i: Interactable, tries := 40) -> bool:
 		if it.current == i:
 			await tap("interact", 4 + int(i.hold_time * 62))
 			return true
-		steer(i.global_position - p.global_position) if flat(i.global_position, p.global_position) > .8 else release()
+		steer(i.global_position - p.global_position) if flat(i.global_position, p.global_position) > minf(1.6, i.radius * .7) else release()
 		await pf(4)
 	release()
 	fail("prompt never showed for '%s' at %s (me %s, offered %s)" % [i.prompt_text, str(i.global_position), str(p.global_position), it.current.prompt_text if it.current else "-"])
@@ -217,6 +220,7 @@ func hire(keys: Array) -> void:
 func build(w: String) -> void:
 	var guard := 0
 	var hands := 0
+	var acts := 0
 	while str(S.st().step) == w + "_build" and guard < 400:
 		guard += 1
 		if busy(): await dialogue()
@@ -239,7 +243,8 @@ func build(w: String) -> void:
 		else:
 			await walk(func(): return t.at, 1.2, 40)
 			await secs(.2); await use(S.site._task_use)
-		if w != "floor" and hands >= 4:        # done our share: let the crew work, fast
+		acts += 1
+		if w != "floor" and (hands >= 4 or acts > 16):        # done our share: let the crew work, fast
 			if main.time_control.level < 3: await tap("time_speed")
 			if main.time_control.is_night(Sim.world.clock.hour_f()): await sleep()
 			await secs(2)
@@ -258,6 +263,20 @@ func sleep() -> void:
 		while main.time_control.resting and g < 2400: await pf(); g += 1
 		note("slept; day %d %02d:00, %d silver" % [S.day(), S.hour(), S.st().cash])
 	else: fail("could not sleep: " + main.time_control.rest_blocked())
+
+func ask_javier(what: String) -> void:
+	choice_order.push_front(what)
+	await secs(1.5)
+	await walk(func(): return S.javier.global_position, 1.8, 20)
+	await secs(1)
+	p.face_towards(S.javier.global_position)
+	await use(S.javier.use)
+	await dialogue()
+	choice_order.pop_front()
+	var g := 0
+	while main.time_control.resting and g < 60 * 240:
+		await pf(); g += 1
+	note("waited; day %d %02d:00, %d silver, crew %d" % [S.day(), S.hour(), S.st().cash, OpenRules.crew(S.st()).size()])
 
 func wait_until(day: int, hour: int) -> void:
 	var g := 0
@@ -340,16 +359,17 @@ func _ready() -> void:
 			"ferry": await talk("wenna")
 			"tobiah": await talk("tobiah")
 			"cross": await talk("elspeth")
-			"calm": await wait_until(6, 17); await secs(2); await dialogue()
+			"calm": await ask_javier("wait"); await secs(3); await dialogue()
 			"storm":
 				var t := S.site.task()
-				if t.has("at"): await walk(func(): return t.at, 1.3); await secs(.4); await use(S.site._task_use)
+				if t.has("at"): await walk(func(): return t.at, 1.3, 60, [Vector3(-162, 0, 60)] if p.global_position.x > -163 else []); await secs(.4); await use(S.site._task_use)
 			"after": await secs(30); await dialogue()
 			"pay":
 				if S.st().cash >= int(S.st().get("instalment", 300)): await talk("pell")
-				else: await wait_until(S.day() + 1, 8)
+				else: await ask_javier("evening"); await secs(1)
 			"done": break
 		await pf(10)
+	if keep != "": G.save(); DirAccess.copy_absolute(slot, "%s/%s.json" % [keep, S.st().step])
 	note("END at %s, day %d %02d:00, %d silver, rep %.0f, problems %d" % [S.st().step, S.day(), S.hour(), S.st().cash, S.st().rep, problems])
 	print("PLAY ", "OK" if problems == 0 and str(S.st().step) == until else "FAILED")
 	for f in DirAccess.get_files_at(slot.get_base_dir()): DirAccess.remove_absolute(slot.get_base_dir() + "/" + f)

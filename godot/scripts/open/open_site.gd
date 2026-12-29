@@ -275,7 +275,7 @@ func task() -> Dictionary:
 		var z: float = [57.4, 62.6, 60.0][n]
 		var x := -170.0 - n * 5.0 if st().works.bridge.st == "done" else OpenTown.BANK_E - 1.0
 		var y := town.surface(x, 60.0) if st().works.bridge.st == "done" else Game.height_at(x, z)
-		return {"work": "storm", "kind": "hold", "at": Vector3(x, y, clampf(z, 58.8, 61.2) if st().works.bridge.st == "done" else z), "text": "Shove the driftwood clear", "prompt": "Shove the trunk clear", "hold": 1.6}
+		return {"work": "storm", "kind": "hold", "at": Vector3(x, y, [59.4, 60.6, 60.0][n] if st().works.bridge.st == "done" else z), "text": "Shove the driftwood clear", "prompt": "Shove the trunk clear", "hold": 1.6}
 	var w := OpenRules.active_site(st())
 	if w == "": return {}
 	if not step.begins_with(w) and step != "done" and not step in ["pay", "calm", "after"]: return {}
@@ -311,10 +311,9 @@ func _street_task(f: float) -> Dictionary:
 
 
 func _bridge_task(f: float) -> Dictionary:
-	var y := Game.height_at(-163, 58)
 	if f < .4:
 		return {"work": "bridge", "kind": "dig", "at": Vector3(-164.6, Game.height_at(-164.6, 59.5), 59.5), "text": "Drive the footing piles with %s" % Inputs.label("attack")}
-	return {"work": "bridge", "kind": "carry", "at": Vector3(-165.2, Game.height_at(-165.2, 60), 60), "pile": Vector3(-158.4, y, 64.5),
+	return {"work": "bridge", "kind": "carry", "at": Vector3(-165.2, Game.height_at(-165.2, 60), 60), "pile": Vector3(-158.4, Game.height_at(-158.4, 64.5), 64.5),
 		"text": "Hand it down to the crew" if carrying != "" else "Fetch a block from the stack", "prompt": "Hand it to the crew", "pick": "Lift a block"}
 
 
@@ -363,7 +362,7 @@ func _task_done() -> void:
 ## Worker-hours one of Lloyd's own actions is worth. The floor is small enough
 ## to count: five swings a channel, eleven stones, four seams.
 func _share(w: String, kind: String) -> float:
-	if w != "floor": return OpenRules.HAND_WORK * (.5 if kind == "dig" else 1.0)
+	if w != "floor": return {"dig": .4, "carry": 1.2, "hold": 1.2}[kind]
 	var need := float(st().works.floor.need)
 	var n: int = [3, 4, 5][int(st().works.floor.design.get("spacing", 1))]
 	return need * {"dig": .36 / (n * 5), "carry": .5 / 11, "hold": .14 / 4}[kind]

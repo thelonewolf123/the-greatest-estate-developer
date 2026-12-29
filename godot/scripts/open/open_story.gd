@@ -99,6 +99,7 @@ func start(new_game := false) -> void:
 			estate.hour_passed.connect(func(d: int, h: int, ev: Array) -> void:
 				for e in ev: _pending_events.append([d, h, e])
 				side.on_hour(h))
+	site.rebuild()
 	if new_game:
 		st().step = "wake"
 		_opening()
@@ -293,10 +294,13 @@ func _enter(id: String, resumed := false) -> void:
 			if Game.player.global_position.y > 8.0:
 				javier.lead([Vector3(6.2, 9.6, -101.6), Vector3(3.9, 9.6, -103.6), Vector3(3.8, 7.8, -99.4), Vector3(3.8, 6.1, -94.0), Vector3(5.8, 6, -90.3), Vector3(13.4, 6, -90.2), Vector3(17.6, 6, -94.6)])
 			else: javier.follow()
-		"cart", "street_look", "street_money", "street_draw", "street_build": _cart()
+		"cart", "street_look", "street_money", "street_draw": _cart()
+		"street_build", "street_open": _cart(true)
 		"floor_look", "floor_draw": open_site("floor")
 		"bridge_look", "bridge_draw": open_site("bridge")
 	if id in ["street_look", "street_money", "street_draw"]: open_site("street")
+	# In a crowd, the person this step needs answers first.
+	for k in folk.actors: folk.actors[k].use.priority = 1 if str(_row(id)[3]) == "folk:" + k else 0
 	folk.send("bettany", "@-47.2,4.6,0.1" if id == "town" else "@-45.7,6.6,1.0" if id == "floor_deal" else "")
 	if id in ["wake", "javier", "down"]: _family_table()
 	else:
@@ -448,12 +452,23 @@ func _javier_chat() -> void:
 		"bridge_look", "tobiah": lines = [["Javier", "The last bridge went on a Thursday. Eleven people were about to cross it. They stopped to argue about a cheese."]]
 		"calm", "storm": lines = [["Javier", "My knee aches, sir. It's never been wrong about weather, and never right about anything else."]]
 		_: lines = [["Javier", ["You've been working, sir. It suits you. I don't know who to tell.", "Your father asked me this morning whether you'd been replaced. I said I was looking into it.", "I used to follow you so I could apologise to people. I'd fallen out of practice at simply walking."][clampi(op, 0, 2)]]]
-	lines.append(["Javier", "Was there something, sir?", [["news", "What needs doing?"], ["think", "What do you think of all this?"], ["bye", "Carry on."]]])
+	var ask := [["news", "What needs doing?"], ["think", "What do you think of all this?"]]
+	if str(s.step) == "calm" and (day() < OpenRules.STORM_DAY or hour() < 16): ask.append(["wait", "Let the days go by until the weather turns."])
+	if str(s.step) == "pay" and int(s.cash) < int(s.get("instalment", 300)): ask.append(["evening", "Let's wait for this evening's takings."])
+	ask.append(["bye", "Carry on."])
+	lines.append(["Javier", "Was there something, sir?", ask])
 	scene(lines, func(c: String) -> void:
 		if c == "news": scene([["Javier", _advice()]], Callable(), javier)
 		elif c == "think": scene([["Javier", _opinion()]], Callable(), javier)
+		elif c == "wait": _wait_for(OpenRules.STORM_DAY, 17)
+		elif c == "evening": _wait_for(day() if hour() < 18 else day() + 1, 19)
 		return
 	, javier)
+
+
+func _wait_for(d: int, h: int) -> void:
+	var tc := get_tree().get_first_node_in_group("time_control") as TimeControl
+	if tc: tc.rest_until((d - 1) * 24.0 + h + .05)
 
 
 func _advice() -> String:
@@ -714,8 +729,10 @@ func _all_facts(w: String) -> Dictionary:
 
 # --- quest 3: the street ------------------------------------------------------------------------------
 
-func _cart() -> void:
-	if town.has_node("Cart"): return
+func _cart(beside := false) -> void:
+	if town.has_node("Cart"):
+		if beside: _set_cart_aside()
+		return
 	var c := Node3D.new()
 	c.name = "Cart"
 	town.add_child(c)
@@ -731,6 +748,14 @@ func _cart() -> void:
 	l.append(OpenTown.b(Vector3(0, .8, 2.2), Vector3(.1, .1, 1.7), OpenTown.DARK))
 	OpenTown.boxes(c, l, false, 1.0, 90)
 	OpenTown.solid(c, Vector3(0, .9, 0), Vector3(1.9, 1.7, 3.0))
+	if beside: _set_cart_aside()
+
+
+## Out of the hole and onto the verge while the street is dug up.
+func _set_cart_aside() -> void:
+	var c: Node3D = town.get_node("Cart")
+	c.position = Vector3(-42.6, 6.0, 69)
+	c.rotation = Vector3(0, .5, 0)
 
 
 func _garrick() -> void:
@@ -842,7 +867,7 @@ func _tobiah() -> void:
 		["Tobiah Fen", "Forty years, and nobody's asked which way they fell. Go and look, then. My table's there if you want to draw. Mind the river. She's nicer from up here."],
 	], func(_c: String) -> void:
 		like("tobiah", 12)
-		var grant: int = 170 + {"poor": 0, "fair": 20, "good": 40, "fine": 60}.get(str(st().works.street.grade), 0)
+		var grant: int = 200 + {"poor": 0, "fair": 20, "good": 40, "fine": 60}.get(str(st().works.street.grade), 0)
 		st().flags["grant"] = grant
 		pay(grant, "Guild grant for a crossing")
 		aside([["Javier", "A note from Miss Marsh, sir. The guild has voted you %d silver for a bridge. The minutes record a gasp." % grant]])

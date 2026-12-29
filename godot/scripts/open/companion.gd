@@ -82,7 +82,6 @@ func _ready() -> void:
 	use = Interactable.new()
 	use.prompt_text = "Talk to Javier"
 	use.radius = 2.0
-	use.priority = -1
 	use.position.y = .2
 	add_child(use)
 	var rigs := model.find_children("*", "Skeleton3D", true, false)

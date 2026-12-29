@@ -8,7 +8,7 @@ signal talked(key: String)
 const NEAR := 62.0
 const PACE := 1.35
 const BUBBLE_TIME := 3.6
-const PUB_SPOTS := [[-2.3, 1.4], [2.3, 1.0], [-4.9, .6], [4.9, -1.0], [6.7, -2.6], [-7.0, 1.8], [1.3, -3.1], [-1.4, -3.2], [6.9, 3.4], [-2.2, -1.6], [2.4, 3.6], [-6.6, 4.6], [7.4, .6], [-7.6, -2.2]]
+const PUB_SPOTS := [[-3.2, 4.8], [3.0, 5.2], [-1.2, 5.6], [5.4, 2.0], [-5.6, -1.4], [.2, -2.6], [7.2, -4.4], [8.0, 2.2], [-2.3, 1.4], [2.3, 1.0], [-4.9, .6], [4.9, -1.0], [6.7, -2.6], [-7.0, 1.8], [1.3, -3.1], [-1.4, -3.2], [6.9, 3.4], [-2.2, -1.6], [2.4, 3.6], [-6.6, 4.6], [7.4, .6], [-7.6, -2.2]]
 const SQUARE := Vector3(-48, 6, 25)
 
 var actors := {}
@@ -164,7 +164,11 @@ func _assign(a: Actor, spot: String) -> void:
 			if a.key == "harl": tool = "hammer"
 			if a.key == "bettany": tool = "broom" if n % 2 else ""
 		"pub":
-			var at: Array = PUB_SPOTS[n % PUB_SPOTS.size()]
+			var seat := 0                  # one place each, in the order they are listed
+			for k in actors:
+				if k == a.key: break
+				if actors[k].spot == "pub": seat += 1
+			var at: Array = PUB_SPOTS[seat % PUB_SPOTS.size()]
 			a.goal = OpenTown.STAG + Vector3(at[0], 0, at[1])
 			a.face = atan2(-at[0], -at[1])
 			a.anim = "Eat" if n % 3 == 0 else "Talk" if n % 3 == 1 else "Idle"

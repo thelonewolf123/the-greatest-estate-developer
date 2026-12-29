@@ -51,6 +51,7 @@ func _dim(a: Vector2, b: Vector2, t: String) -> void:
 
 
 func _draw() -> void:
+	if size.x < 40 or size.y < 40: return
 	draw_rect(Rect2(Vector2.ZERO, size), Color("f6ecd3"))
 	var g := 0.0
 	while g < size.x:
@@ -154,10 +155,10 @@ func _street() -> void:
 	for k in 21:
 		var u := k / 20.0 * 2 - 1
 		top.append(Vector2(mid + u * width * .5, ground - crown * (1 - u * u) + sink * exp(-pow((absf(u) - .3) * 5, 2)) + sink * .3))
-	var shape := top.duplicate()
-	shape.append(Vector2(mid + width * .5, ground + deep + 6))
-	shape.append(Vector2(mid - width * .5, ground + deep + 6))
-	draw_colored_polygon(shape, [Color("8a6f50"), Color("a89a80"), Color("8d8778")][int(design.base)])
+	var fill: Color = [Color("8a6f50"), Color("a89a80"), Color("8d8778")][int(design.base)]
+	for k in 20:
+		var bottom := ground + deep + 6 + sink
+		draw_rect(Rect2(top[k].x, minf(top[k].y, top[k + 1].y), top[k + 1].x - top[k].x + .5, bottom - minf(top[k].y, top[k + 1].y)), fill)
 	if int(design.base) > 0:
 		for k in 46: draw_circle(Vector2(mid - width * .5 + width * fposmod(k * .618, 1.0), ground + 8 + fposmod(k * .377, 1.0) * deep), 2.6 if int(design.base) == 1 else 4.4, STONE.darkened(.15 * (k % 3)))
 	var stones: int = [0, 14, 9][int(design.surface)]

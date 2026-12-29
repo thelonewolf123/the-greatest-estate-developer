@@ -39,6 +39,7 @@ func _ready() -> void:
 	_base_water = Game.world.water_level
 	_water = Game.world.get_node("Water")
 	_clear_path()
+	_draw_track()
 	_well(Vector3(30, 6, 29))
 	_farside()
 	_shabby()
@@ -369,8 +370,8 @@ func _draw_bridge() -> void:
 		for i in 9: pile.append(b(Vector3(-156, 6.9 + (i / 3) * .3, 66 + (i % 3) * .34), Vector3(4.2, .28, .3), OAK))
 		for i in 8: pile.append(b(Vector3(-155 + (i % 4) * .8, 6.9 + (i / 4) * .5, 53), Vector3(.7, .5, .7), STONE))
 		boxes(root, pile)
-	if w.st in ["done", "building"] and f > .75:
-		_deck_solid(root, w.design, 1.0 if w.st == "done" else (f - .55) / .45)
+	if w.st in ["done", "broken"] or (w.st == "building" and f > .75):
+		_deck_solid(root, w.design, (f - .55) / .45 if w.st == "building" else 1.0)
 	_bridge_nav(w.st == "done")
 
 
@@ -434,17 +435,39 @@ static func bridge_parts(d: Dictionary, f: float) -> Array:
 	return out.slice(0, int(out.size() * f))
 
 
+## One smooth strip to walk on, with a rail each side, so there is no joint to
+## catch a boot.
 func _deck_solid(root: Node3D, d: Dictionary, upto: float) -> void:
 	var width: float = [2.0, 3.0, 5.0][int(d.get("width", 1))]
-	var step := 2.0
-	var count := int((BANK_E - BANK_W + 4.0) / step * clampf(upto, 0, 1))
-	for i in count:
-		var x := BANK_E + 2.0 - (i + .5) * step
-		var y := deck_y(x, d)
-		var roll := atan2(deck_y(x + 1, d) - deck_y(x - 1, d), 2.0)
-		solid(root, Vector3(x, y - .13, BRIDGE_Z), Vector3(step * 1.08 / cos(roll), .4, width), roll)
-		for s in [-1, 1]:
-			solid(root, Vector3(x, y + .7, BRIDGE_Z + s * width * .5), Vector3(step * 1.05, 1.3, .16), roll)
+	var spans := [[BANK_E + 2.5, lerpf(BANK_E + 2.5, BANK_W - 2.5, clampf(upto, 0, 1))]]
+	if state().works.bridge.st == "broken":
+		var mid := (BANK_E + BANK_W) * .5
+		spans = [[BANK_E + 2.5, mid + 13.0], [mid - 13.0, BANK_W - 2.5]]
+	var faces := PackedVector3Array()
+	for sp in spans:
+		var n := ceili(absf(sp[1] - sp[0]))
+		for i in n:
+			var x0 := lerpf(sp[0], sp[1], i / float(n))
+			var x1 := lerpf(sp[0], sp[1], (i + 1) / float(n))
+			var y0 := deck_y(x0, d) + .07
+			var y1 := deck_y(x1, d) + .07
+			var hw := width * .5
+			_quad(faces, Vector3(x0, y0, BRIDGE_Z - hw), Vector3(x1, y1, BRIDGE_Z - hw), Vector3(x1, y1, BRIDGE_Z + hw), Vector3(x0, y0, BRIDGE_Z + hw))
+			for s in [-1, 1]:
+				var z: float = BRIDGE_Z + s * hw
+				_quad(faces, Vector3(x0, y0 - .2, z), Vector3(x1, y1 - .2, z), Vector3(x1, y1 + 1.2, z), Vector3(x0, y0 + 1.2, z))
+	var body := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	col.shape = shape
+	body.add_child(col)
+	root.add_child(body)
+
+
+static func _quad(faces: PackedVector3Array, a: Vector3, c: Vector3, e: Vector3, g: Vector3) -> void:
+	for v in [a, c, e, a, e, g]: faces.append(v)
 
 
 func _bridge_nav(open: bool) -> void:
@@ -475,20 +498,98 @@ func _old_piles(root: Node3D) -> void:
 
 
 ## Trees and rocks on the line of the crossing and its approach.
+## The carters' track from the south gate to the river, and on through Farside.
+const TRACK := [Vector2(-48, 93), Vector2(-54, 98), Vector2(-74, 97), Vector2(-95, 93), Vector2(-114, 84), Vector2(-130, 72), Vector2(-146, 62), Vector2(-163, 60)]
+const FAR_TRACK := [Vector2(-226, 60), Vector2(-236, 61), Vector2(-246, 62), Vector2(-251, 60)]
+
+
+static func track_distance(p: Vector2) -> float:
+	var best := INF
+	for line in [TRACK, FAR_TRACK]:
+		for i in line.size() - 1:
+			best = minf(best, Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1]).distance_to(p))
+	return best
+
+
 func _clear_path() -> void:
 	for i in Game.world._prop_items.size():
 		var it: Array = Game.world._prop_items[i]
 		var x := float(it[1])
 		var z := float(it[3])
-		if (x > -262 and x < -90 and absf(z - lerpf(60, 92, clampf((x + 150) / 55, 0, 1))) < 5.5) or (x > -262 and x < -226 and absf(z - 62) < 20):
+		if x < -268 or x > -40 or z < 38 or z > 112: continue
+		if track_distance(Vector2(x, z)) < 5.0 or (x > -262 and x < -226 and absf(z - 62) < 20) or (x > -172 and x < -152 and absf(z - 60) < 13):
 			Game.world.set_prop_hidden(i, true)
-			var c: Vector2i = Game.nav.cell_of(Vector3(x, 0, z)) if Game.nav else Vector2i.ZERO
-			if Game.nav and Game.height_at(x, z) > 0.5:
-				for dx in [-1, 0, 1]:
-					for dz in [-1, 0, 1]:
-						var cc := c + Vector2i(dx, dz)
-						Game.nav.nav_data[cc.y * Game.nav.size + cc.x] = 1
-						Game.nav._astar.set_point_solid(cc, false)
+	if Game.nav == null: return
+	for line in [TRACK, FAR_TRACK]:
+		for i in line.size() - 1:
+			var n := int((line[i] as Vector2).distance_to(line[i + 1]))
+			for k in n + 1:
+				var q: Vector2 = (line[i] as Vector2).lerp(line[i + 1], k / float(maxi(n, 1)))
+				for dx in [-2, 0, 2]:
+					for dz in [-2, 0, 2]: _open_cell(q.x + dx, q.y + dz)
+	for x in range(-262, -226, 2):
+		for z in range(46, 82, 2):
+			if Game.height_at(x, z) > .8: _open_cell(x, z)
+	for x in range(-170, -152, 2):
+		for z in range(48, 74, 2):
+			if Game.height_at(x, z) > 1.5: _open_cell(x, z)
+	for z in [84, 86, 88, 90, 92]:        # the gate towers are a hand wider than the grid thinks
+		for x in [-52, -44]: _shut_cell(x, z)
+
+
+func _open_cell(x: float, z: float) -> void:
+	var c: Vector2i = Game.nav.cell_of(Vector3(x, 0, z))
+	Game.nav.nav_data[c.y * Game.nav.size + c.x] = 1
+	Game.nav._astar.set_point_solid(c, false)
+	Game.nav._astar.set_point_weight_scale(c, 1.0)
+
+
+func _shut_cell(x: float, z: float) -> void:
+	var c: Vector2i = Game.nav.cell_of(Vector3(x, 0, z))
+	Game.nav.nav_data[c.y * Game.nav.size + c.x] = 0
+	Game.nav._astar.set_point_solid(c, true)
+
+
+## Two wheel ruts and a strip of grass, so the way to the river reads as a way.
+func _draw_track() -> void:
+	var root := Node3D.new()
+	root.name = "Track"
+	add_child(root)
+	var list := []
+	for line in [TRACK, FAR_TRACK]:
+		var last := Vector2.INF
+		for i in line.size() - 1:
+			var a: Vector2 = line[i]
+			var c: Vector2 = line[i + 1]
+			var n := ceili(a.distance_to(c) / 1.5)
+			for k in n:
+				var p := a.lerp(c, k / float(n))
+				if last == Vector2.INF: last = p - (c - a).normalized()
+				var dir := (p - last).normalized() if p != last else (c - a).normalized()
+				last = p
+				var side := Vector2(-dir.y, dir.x)
+				var yaw := atan2(dir.x, dir.y)
+				var rise := Game.height_at(p.x + dir.x * .75, p.y + dir.y * .75) - Game.height_at(p.x - dir.x * .75, p.y - dir.y * .75)
+				for s in [-1, 0, 1]:
+					var q: Vector2 = p + side * .82 * s
+					var y := Game.height_at(q.x, q.y)
+					list.append(b(Vector3(q.x, y + (.02 if s else .0), q.y), Vector3(.5 if s else 1.3, .05, 1.62), Color("5b4430").lerp(Color("6f553a"), fposmod(k * .37, 1.0)) if s else Color("84693f"), yaw, -atan2(rise, 1.5)))
+	# A fingerpost outside the gate.
+	var py := Game.height_at(-54.5, 94.2)
+	list.append(b(Vector3(-54.5, py + 1.2, 94.2), Vector3(.14, 2.5, .14), DARK))
+	list.append(b(Vector3(-55.2, py + 2.1, 94.2), Vector3(1.5, .34, .07), OAK))
+	list.append(b(Vector3(-54.3, py + 1.65, 94.6), Vector3(.07, .34, 1.3), OAK, .3))
+	boxes(root, list, false, 1.0, 170)
+	for row in [["FERRY  600 paces", Vector3(-55.2, py + 2.1, 94.25), 0.0], ["PINEWOOD", Vector3(-54.24, py + 1.65, 94.62), PI / 2 + .3]]:
+		var l := Label3D.new()
+		l.text = row[0]
+		l.font_size = 40
+		l.pixel_size = .0036
+		l.position = row[1]
+		l.rotation.y = row[2]
+		l.modulate = Color("f3e3bd")
+		l.visibility_range_end = 26
+		root.add_child(l)
 
 
 # --- fixed scenery ----------------------------------------------------------------------

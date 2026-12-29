@@ -190,6 +190,11 @@ func _refresh() -> void:
 	if crew.size() > 0: pace += ", about %s for your crew of %d" % ["a day" if days < 1.2 else "%.1f days" % days, crew.size()]
 	var advance := work == "floor"        # Bettany's first half pays for the floor
 	_bill.text = "Materials: %s\nCost: %d silver%s\n%s" % [", ".join(bits), cost, "" if advance else "  (you have %d)" % int(st().cash), pace]
+	var bill := OpenRules.wage_bill(st())
+	if not advance and bill > 0:
+		var income := 0
+		for r in OpenRules.daily_income(st()): income += int(r[1])
+		_bill.text += "\nEach evening: wages %d, coming in %d. Leaves %d in the purse tonight" % [bill, income, int(st().cash) - cost + income - bill]
 	_verdict.text = "“%s”" % OpenWorks.verdict(a)
 	_verdict.add_theme_color_override("font_color", OpenUi.INK if a.complete and int(a.worst) >= OpenWorks.PASS else OpenUi.BAD)
 	var short: bool = not advance and int(st().cash) < cost

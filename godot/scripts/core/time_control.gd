@@ -168,10 +168,27 @@ func start_rest() -> void:
 	_apply()
 
 
+## Let the days go by until this many hours since the game began (the open
+## world offers it when there is nothing to do but wait).
+var _until := -1.0
+
+func rest_until(total_hours: float) -> void:
+	if resting or blocked_reason() != "":
+		return
+	_until = total_hours
+	resting = true
+	_last_hour = Sim.world.clock.hour_f()
+	Game.player.set("input_locked", true)
+	if Game.player.has_method("stop"):
+		Game.player.call("stop")
+	_apply()
+
+
 func stop_rest(why := "") -> void:
 	if not resting:
 		return
 	resting = false
+	_until = -1.0
 	if Game.player != null and is_instance_valid(Game.player):
 		Game.player.set("input_locked", false)
 	_apply()
@@ -232,7 +249,11 @@ func _tick_rest(delta: float, hour: float) -> void:
 		Game.heal(float(Game.state.get("hp_max", 100.0)) * share)
 		var mana_max := float(Game.state.get("mana_max", 60.0))
 		Game.state.mana = minf(mana_max, float(Game.state.get("mana", 0.0)) + mana_max * share)
-	if hour >= WAKE_HOUR and hour < 12.0:
+	if _until >= 0.0:
+		_rest_label.text = "Day %d   %02d:%02d\n%s to stop waiting" % [Sim.world.clock.day() + 1, int(hour), int(fmod(hour, 1.0) * 60.0), Inputs.label("dash")]
+		if Sim.world.clock.total_hours() >= _until or _danger():
+			stop_rest()
+	elif hour >= WAKE_HOUR and hour < 12.0:
 		stop_rest("Morning. Lloyd wakes rested.")
 	elif _danger():
 		stop_rest("Something is coming — Lloyd wakes!")
