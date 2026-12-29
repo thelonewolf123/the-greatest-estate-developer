@@ -178,6 +178,26 @@ func wanted() -> Array:
 	return out
 
 
+## What Javier has noticed about town: the first trouble nobody has looked into.
+const TIPS := {
+	"well": "Maud Tansley has passed us twice today with the same two buckets, sir. There's a well outside the chapel, not forty steps from her door.",
+	"fiddle": "The fiddler hums at the Stag. He used to have a fiddle. You'll remember. Everyone else does.",
+	"forge": "The forge smokes out of the door, sir. I'd always assumed a chimney was the point.",
+	"goat": "There's a goat on the woodshed behind the bakery. I thought I'd mention it, and see whether it became our problem.",
+	"bread": "The bakery's bread has started leaving on its own, sir. Downhill.",
+	"tilda": "Tilda's been measuring the guildhall with a piece of string. I believe she'd like to be asked about it.",
+	"scales": "Ottilie the potter says Vane's pound is a slim pound.",
+	"lamps": "Old Jory says good evening to ten lamp posts. None of them are lit, and none of them answer.",
+	"mortar": "Something's been at the west wall, sir. Hew's taking it personally.",
+	"letters": "The post rider's limping, with three letters left in the bag.",
+}
+
+func tip() -> String:
+	for id in TIPS:
+		if available(id): return TIPS[id]
+	return ""
+
+
 # --- helpers ------------------------------------------------------------------------------
 
 func _use(id: String, pos: Vector3, prompt: String, cb: Callable, hold := 0.0, radius := 2.2) -> Interactable:

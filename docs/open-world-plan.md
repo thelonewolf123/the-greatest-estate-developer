@@ -28,9 +28,9 @@ A two-hour slice built on the current game, from section 17 of Hk's design ("Wha
 
 ## Stages
 
-1. **The main story** (in the first pull request). Five quests from the bedroom to the instalment: the heated floor at the Copper Stag, Market Street, the fifty-eight-metre bridge, the flood that tests it, and the money on the table. All thirty-four people with routines, crews, wages, prices, opinion, Javier, and a save of its own.
-2. **Trouble and side work.** Ten side quests found by seeing or hearing them, the gravelbacks, and swordplay.
-3. **A fuller week.** More that changes overnight, more for the crew to do, and tuning the two hours after people have played it.
+1. **The main story** (done). Five quests from the bedroom to the instalment: the heated floor at the Copper Stag, Market Street, the fifty-eight-metre bridge, the flood that tests it, and the money on the table. All thirty-four people with routines, crews, wages, prices, opinion, Javier, and a save of its own.
+2. **Trouble and side work** (done). Ten odd jobs found by seeing or hearing them, the gravelbacks, swordplay and Javier's lessons.
+3. **After people have played it.** Pacing the two hours, difficulty of the fights, speed on real machines, and whatever players trip over.
 
 Each stage is playable from a new game, saves and reloads, has its own test scene, and is exported to `site/`.
 

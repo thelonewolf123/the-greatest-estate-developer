@@ -1504,6 +1504,10 @@ func _on_journal_action() -> bool:
 
 ## Returns true when something was dismissed.
 func _on_back() -> bool:
+	var book := get_tree().get_first_node_in_group("open_book")
+	if book and book.is_open():
+		book.close()
+		return true
 	if _vis(_confirm):
 		_cancel_confirm()
 		return true

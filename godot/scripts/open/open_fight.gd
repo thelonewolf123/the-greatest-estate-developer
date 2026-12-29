@@ -277,6 +277,8 @@ func _count() -> void:
 	foes = 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e is Enemy and e.hp > 0.0 and not e.dormant and e._is_engaged() and e.global_position.distance_to(player.global_position) < 18.0: foes += 1
+	# Where Javier would carry him.
+	player.respawn_point = OpenTown.STAG + Vector3(0, .3, 13.5) if st().works.floor.st == "done" else Vector3(22, 6.3, -78)
 	if foes > 0:
 		_keep = 3.5
 		_calm = 0.0

@@ -174,7 +174,7 @@ func main_objective() -> String:
 		"storm":
 			t += "  (%d of 3)" % int(st().flags.get("logs", 0))
 		"calm":
-			t = t.replace("day six", "day %d" % int(st().storm)) + "\nJavier can let the days go by"
+			t = t.replace("day six", "day %d" % int(st().storm)) + "\nThere's time for odd jobs. Javier hears things, and he can let the days go by"
 		"done":
 			if st().works.bridge.st == "broken": t += "\nThe bridge wants drawing again, at Tobiah's table"
 			elif OpenRules.active_site(st()) != "": t += "\n%s: %d%%" % [OpenWorks.TITLES[OpenRules.active_site(st())], roundi(OpenRules.fraction(st(), OpenRules.active_site(st())) * 100)]
@@ -492,7 +492,7 @@ func _javier_chat() -> void:
 	ask.append(["bye", "Carry on."])
 	lines.append(["Javier", "Was there something, sir?", ask])
 	scene(lines, func(c: String) -> void:
-		if c == "news": scene([["Javier", _advice()]], Callable(), javier)
+		if c == "news": scene([["Javier", _advice()]] + ([["Javier", side.tip()]] if side.tip() != "" else []), Callable(), javier)
 		elif c == "think": scene([["Javier", _opinion()]], Callable(), javier)
 		elif c == "lesson": fight.lesson()
 		elif c == "wait": _wait_for(int(st().storm), 17)
@@ -508,7 +508,7 @@ func _wait_for(d: int, h: int) -> void:
 
 func _advice() -> String:
 	var s := st()
-	var bits := [str(objective()).get_slice("\n", 0) + ", by my reckoning."]
+	var bits := [str(main_objective()).get_slice("\n", 0) + ", by my reckoning."]
 	if int(s.cash) < OpenRules.wage_bill(s): bits.append("And we can't cover tonight's wages, which people do notice.")
 	elif not s.paid: bits.append("The instalment is %d, and the purse holds %d." % [int(s.get("instalment", 300)), int(s.cash)])
 	return " ".join(bits)

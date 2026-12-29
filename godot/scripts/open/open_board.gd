@@ -14,6 +14,7 @@ var _measures: VBoxContainer
 var _bill: Label
 var _verdict: Label
 var _sign: Button
+var _down: Button
 var _facts: Label
 var _rows := {}                   ## option key: {buttons, note}
 var _body: Control
@@ -84,7 +85,8 @@ func _build() -> void:
 	_title = OpenUi.text("", 24, Color("f3e3bd"), false)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
-	head.add_child(OpenUi.button("Put the pencil down  (Esc)", close, 15))
+	_down = OpenUi.button("Put the pencil down", close, 15)
+	head.add_child(_down)
 	var row := HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 12)
@@ -160,8 +162,32 @@ func _fill() -> void:
 	var known := []
 	for id in OpenWorks.FINDINGS[work]:
 		if st().facts.has(id): known.append("• " + str(OpenWorks.FINDINGS[work][id].note))
+	_wire()
 	_facts.text = "What you know\n" + "\n".join(known)
 	_refresh()
+
+
+## D-pad and arrow keys: left and right along a row of choices, up and down
+## between rows, off the end of any row to the line to sign on.
+func _wire() -> void:
+	_down.text = "Put the pencil down  (%s)" % ("Esc" if Inputs.mode == "keyboard" else Inputs.label("dash"))
+	var rows := _rows.values()
+	for r in rows.size():
+		var list: Array = rows[r].buttons
+		for i in list.size():
+			var b: Button = list[i]
+			var above: Array = rows[r - 1].buttons if r > 0 else [_down]
+			var below: Array = rows[r + 1].buttons if r < rows.size() - 1 else [_sign]
+			b.focus_neighbor_left = b.get_path_to(list[maxi(0, i - 1)])
+			b.focus_neighbor_right = b.get_path_to(list[i + 1] if i < list.size() - 1 else _sign)
+			b.focus_neighbor_top = b.get_path_to(above[mini(i, above.size() - 1)])
+			b.focus_neighbor_bottom = b.get_path_to(below[mini(i, below.size() - 1)])
+	var last: Array = rows[rows.size() - 1].buttons
+	_sign.focus_neighbor_left = _sign.get_path_to(last[0])
+	_sign.focus_neighbor_top = _sign.get_path_to(last[0])
+	_sign.focus_neighbor_bottom = _sign.get_path_to(_sign)
+	_down.focus_neighbor_bottom = _down.get_path_to(rows[0].buttons[0])
+	_down.focus_neighbor_left = _down.get_path_to(rows[0].buttons[0])
 
 
 func _pick(key: String, i: int) -> void:

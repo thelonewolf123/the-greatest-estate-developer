@@ -5,7 +5,7 @@ extends "res://tools/open/play_open.gd"
 func reached() -> bool: return true
 
 func run() -> void:
-	await secs(1); await dialogue()
+	if from != "": await secs(1); await dialogue()
 	for what in until.split(","):
 		note("--- " + what)
 		await call("do_" + what)
@@ -227,3 +227,42 @@ func do_eyes() -> void:
 	await tap("attack", 2); await secs(.12); await shot("eyes_cut")
 	Input.action_press("lock_on"); await secs(.4); await shot("eyes_guard"); Input.action_release("lock_on")
 	await tap("view_mode")
+
+## The main story up to a step, then whatever jobs the town has going.
+func do_story() -> void:
+	var was := until
+	until = OS.get_environment("STORY_TO") if OS.has_environment("STORY_TO") else "done"
+	await super.run()
+	until = was
+
+## Leaves three jobs half done and keeps the save as "mid"; do_after_reload picks them up from it.
+func do_half() -> void:
+	await at_hour(8)
+	await talk("harl"); await side_use("forge")
+	for i in 2: await side_use("forge", 0); await side_use("forge", 1)
+	await talk("hew"); await side_use("mortar"); expect("mortar", "hunt")
+	await talk("nessa"); await side_use("bread", 0)
+	G.save(); DirAccess.copy_absolute(slot, keep + "/mid.json")
+
+func do_after_reload() -> void:
+	note("reloaded: %s" % S.side.now_line())
+	if int(S.st().side.forge.n) != 2 or S._row()[0] != "calm": fail("the save lost its place")
+	var beasts := get_tree().get_nodes_in_group("enemies").filter(func(e): return e is Gravelback).size()
+	if beasts != 3: fail("%d gravelbacks after a reload, not 3" % beasts)
+	for i in 2: await side_use("forge", 0); await side_use("forge", 1)
+	expect("forge", "tell"); await talk("harl"); expect("forge", "done")
+	for i in 3: await side_use("bread", 0)
+	expect("bread", "jack")
+
+## Losing a fight: carried home, a little poorer, everything still in place.
+func do_lose() -> void:
+	p.teleport(Vector3(-20, 6.3, 32)); await secs(1)
+	var cash: int = S.st().cash
+	for g in S.side.spawn_gravelbacks(Vector3(-20, 6, 37), 2, "", false): g._set_state(Enemy.State.ALERT)
+	G.state.hp = 6.0
+	var g := 0
+	while not S.st().flags.has("knocked") and g < 3600: await pf(); g += 1
+	await secs(1)
+	note("knocked down: hp %.0f, %d silver (was %d), at %s" % [G.state.hp, S.st().cash, cash, str(p.global_position.snapped(Vector3.ONE))])
+	if not S.st().flags.has("knocked") or p.input_locked or G.state.hp < 50: fail("did not come round")
+	if p.global_position.distance_to(Vector3(-20, 6, 32)) < 12: fail("came round among them")
