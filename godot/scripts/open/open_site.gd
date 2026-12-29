@@ -442,4 +442,4 @@ func _physics_process(delta: float) -> void:
 	if _tick > 0.0: return
 	_tick = .15
 	_sync()
-	p.pace_scale = town.footing(p.global_position) * (.78 if carrying != "" else 1.0)
+	p.pace_scale = town.footing(p.global_position) * (.78 if carrying != "" or story.side.carry != "" else 1.0)

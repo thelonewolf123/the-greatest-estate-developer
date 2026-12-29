@@ -28,6 +28,7 @@ var _roots := {}
 var _base_water := -1.2
 var _bridge_body: StaticBody3D
 var _hidden := false
+var _shades: Array[MeshInstance3D] = []
 var _water: Node3D
 
 
@@ -132,8 +133,19 @@ func refresh(force := false) -> void:
 	if force or old.size() < 6 or old[0] != new[0]: _draw_floor()
 	if force or old.size() < 6 or old[1] != new[1]: _draw_street()
 	if force or old.size() < 6 or old[2] != new[2]: _draw_bridge()
+	while _shades.size() < frontera.street_lamps.size():          # dark glass over the lamps nobody has lit
+		var shade := MeshInstance3D.new()
+		shade.mesh = FolkBody.mesh("box", .52, .71, .52)
+		shade.material_override = FolkBody.mat("2b2a2c", .35)
+		add_child(shade)
+		shade.position = frontera.street_lamps[_shades.size()].position + Vector3.UP * .15
+		_shades.append(shade)
 	for i in frontera.street_lamps.size():
-		frontera.street_lamps[i].visible = i < int(s.lamps)
+		var lit: bool = int(s.lamps) >= 10 or s.flags.has("lamp_%d" % i)
+		_shades[i].visible = not lit
+		frontera.street_lamps[i].omni_range = 9.5
+		frontera.street_lamps[i].light_energy = 2.4
+		frontera.street_lamps[i].visible = int(s.lamps) >= 10 or s.flags.has("lamp_%d" % i)
 	_mend()
 
 
@@ -520,6 +532,7 @@ func _clear_path() -> void:
 		if x < -268 or x > -40 or z < 38 or z > 112: continue
 		if track_distance(Vector2(x, z)) < 5.0 or (x > -262 and x < -226 and absf(z - 62) < 20) or (x > -172 and x < -152 and absf(z - 60) < 13) or (x > -230 and x < -160 and absf(z - 60) < 7):
 			Game.world.set_prop_hidden(i, true)
+	_door_leaves()
 	if Game.nav == null: return
 	for line in [TRACK, FAR_TRACK]:
 		for i in line.size() - 1:
@@ -536,6 +549,40 @@ func _clear_path() -> void:
 			if Game.height_at(x, z) > 1.5: _open_cell(x, z)
 	for z in [84, 86, 88, 90, 92]:        # the gate towers are a hand wider than the grid thinks
 		for x in [-52, -44]: _shut_cell(x, z)
+	for x in [-88, -86, -84, -82, -80]:
+		for z in [-32, -30, -28, -26, -18, -16, -14, -12]: _shut_cell(x, z)
+	# Stalls, wells and the odd walls on the green: the baked grid doesn't know them.
+	var things := [Rect2(-57, 30, 2, 2), Rect2(-26.2, 35, 4.4, 3.4), Rect2(3, 33, 10, 1), Rect2(29.4, 28.4, 1.2, 1.2)]
+	for side in [-1, 1]:
+		for i in 4:
+			if not (i == 1 and side == 1): things.append(Rect2(-48 + side * 8 - 1.7, (17 + i * 6 if i < 2 else 47 + (i - 2) * 18) - .6, 3.4, 1.2))
+	for r: Rect2 in things:
+		var g := r.grow(.7)
+		for x in range(int(floor(g.position.x / 2.0)) * 2, int(ceil(g.end.x / 2.0)) * 2 + 1, 2):
+			for z in range(int(floor(g.position.y / 2.0)) * 2, int(ceil(g.end.y / 2.0)) * 2 + 1, 2):
+				if g.has_point(Vector2(x, z)): _shut_cell(x, z)
+
+
+## Open doors stop the camera instead of filling the view. People still pass:
+## the leaves are on a layer that only the camera looks at.
+func _door_leaves() -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 128
+	body.collision_mask = 0
+	add_child(body)
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(.12, 2.66, 1.8)
+	var list: Array = Game.world.meta.buildings
+	for i in list.size():
+		var h: Array = list[i]
+		if h[0] in ["hut", "lodge"]: continue
+		var door := 2.25 if h[0] == "manor" else 1.75 if h[0] == "pub" else 1.22
+		var frame := Transform3D(Basis(Vector3.UP, float(h[5] if h.size() > 5 else 0) * PI / 2), Vector3(h[1], Game.height_at(h[1], h[2]), h[2]))
+		for s in [-1, 1]:
+			var col := CollisionShape3D.new()
+			col.shape = shape
+			body.add_child(col)
+			col.transform = frame * Transform3D(Basis.IDENTITY, Vector3(s * (door - .1), 1.34, h[4] * .5 - 1.11))
 
 
 func _open_cell(x: float, z: float) -> void:

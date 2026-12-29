@@ -132,7 +132,7 @@ func _set_current(target: Interactable) -> void:
 		target = null
 
 	var changed := false
-	if current != null and not is_instance_valid(current):
+	if not is_instance_valid(current) and _hint_text != "":     # a freed one compares equal to null
 		current = null
 		changed = true
 	if target != current:

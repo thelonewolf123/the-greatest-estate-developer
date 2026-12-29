@@ -48,10 +48,26 @@ static func find(from: Vector3, to: Vector3) -> PackedVector3Array:
 		start = _doors[a].frame * Vector3(0, 0, _doors[a].half.y + 1.8)
 		out.append_array(_within(a, from, start))
 	if b >= 0: end = _doors[b].frame * Vector3(0, 0, _doors[b].half.y + 1.8)
-	if Game.nav: out.append_array(Game.nav.find_path(start, end))
+	if Game.nav:
+		# Over the river means over the bridge, on at one end and off at the other.
+		var east := Vector3(OpenTown.BANK_E + 5, 6, OpenTown.BRIDGE_Z)
+		var west := Vector3(OpenTown.BANK_W - 4, 6, OpenTown.BRIDGE_Z)
+		if start.x > OpenTown.BANK_E + 1 and end.x < OpenTown.BANK_W - 1 and _bridge_open():
+			out.append_array(Game.nav.find_path(start, east))
+			out.append(west)
+			out.append_array(Game.nav.find_path(west, end))
+		elif start.x < OpenTown.BANK_W - 1 and end.x > OpenTown.BANK_E + 1 and _bridge_open():
+			out.append_array(Game.nav.find_path(start, west))
+			out.append(east)
+			out.append_array(Game.nav.find_path(east, end))
+		else: out.append_array(Game.nav.find_path(start, end))
 	if b >= 0: out.append_array(_within(b, end, to))
 	out.append(to)
 	return out
+
+
+static func _bridge_open() -> bool:
+	return Game.state.has("open") and Game.state.open.works.bridge.st == "done"
 
 
 static func _within(i: int, from: Vector3, to: Vector3) -> PackedVector3Array:

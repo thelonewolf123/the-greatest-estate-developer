@@ -35,7 +35,7 @@ func _ready() -> void:
 	spring = SpringArm3D.new()
 	spring.name = "SpringArm"
 	spring.spring_length = 6.5
-	spring.collision_mask = 1
+	spring.collision_mask = 129    # the ground and walls, and open doors in the open world
 	spring.margin = 0.3
 	var sphere := SphereShape3D.new()
 	sphere.radius = 0.25
@@ -186,15 +186,15 @@ func _clear_side(line: float) -> float:
 		var back := Basis(Vector3.UP, line + side) * Vector3(0, .14, 1).normalized()
 		var from := us.lerp(them, .4) + Vector3.UP * .25
 		var reach := 4.2
-		var wall := PhysicsRayQueryParameters3D.create(from, from + back * reach, 1, skip)
+		var wall := PhysicsRayQueryParameters3D.create(from, from + back * reach, 129, skip)
 		var hit := space.intersect_ray(wall)
 		if not hit.is_empty(): reach = maxf(.3, from.distance_to(hit.position) - .3)
 		var lens := from + back * reach
 		var score := reach / 4.2
 		for wide: float in [-.35, 0.0, .35]:
 			var at := them + Basis(Vector3.UP, line + side) * Vector3(wide, 0, 0)
-			if space.intersect_ray(PhysicsRayQueryParameters3D.create(lens, at, 1, skip)).is_empty(): score += .5
-		if space.intersect_ray(PhysicsRayQueryParameters3D.create(lens, us, 1, skip)).is_empty(): score += .4
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(lens, at, 129, skip)).is_empty(): score += .5
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(lens, us, 129, skip)).is_empty(): score += .4
 		score -= absf(side) * .12
 		if score > best_score + .05:
 			best_score = score

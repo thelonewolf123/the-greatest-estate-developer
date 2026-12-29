@@ -153,7 +153,7 @@ func face(at: Vector3) -> void:
 	await pf(3)
 
 ## Press the interact key once the prompt for `use` is the one on offer.
-func use(i: Interactable, tries := 40) -> bool:
+func use(i: Interactable, tries := 40, quiet := false) -> bool:
 	var it: Interactor = p.find_children("*", "Interactor", true, false)[0]
 	for n in tries:
 		if busy() or not is_instance_valid(i): return true
@@ -163,13 +163,16 @@ func use(i: Interactable, tries := 40) -> bool:
 		steer(i.global_position - p.global_position) if flat(i.global_position, p.global_position) > minf(1.6, i.radius * .7) else release()
 		await pf(4)
 	release()
+	if quiet: return false
 	fail("prompt never showed for '%s' at %s (me %s, offered %s)" % [i.prompt_text, str(i.global_position), str(p.global_position), it.current.prompt_text if it.current else "-"])
 	return false
 
 func talk(key: String) -> void:
 	var a: Node3D = S.folk.actors[key]
-	await walk(func(): return a.global_position, 2.0)
-	await use(a.use)
+	for attempt in 3:                       # in a crowd somebody else may answer first
+		await walk(func(): return a.global_position, 2.0 if attempt == 0 else 1.2)
+		if await use(a.use, 40, attempt < 2): break
+		await secs(2.0)
 	await dialogue()
 
 func look(w: String) -> void:
@@ -308,7 +311,14 @@ func wait_until(day: int, hour: int) -> void:
 		await secs(3)
 	main.time_control.set_level(0)
 
+var slot := ""
+
 func _ready() -> void:
+	if await boot():
+		await run()
+		finish()
+
+func boot() -> bool:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: until = args[0]
@@ -323,17 +333,20 @@ func _ready() -> void:
 	G = get_tree().root.get_node("Game")
 	var save_dir := "play_open_%d" % OS.get_process_id()
 	G.use_test_save_root(save_dir)
-	var slot := ProjectSettings.globalize_path("user://test_saves/%s/saves/open.json" % save_dir)
+	slot = ProjectSettings.globalize_path("user://test_saves/%s/saves/open.json" % save_dir)
 	DirAccess.make_dir_recursive_absolute(slot.get_base_dir())
-	if from != "" and DirAccess.copy_absolute("%s/%s.json" % [keep, from], slot) != OK: print("PLAY FAILED: no kept save"); get_tree().quit(1); return
+	if from != "" and DirAccess.copy_absolute("%s/%s.json" % [keep, from], slot) != OK: print("PLAY FAILED: no kept save"); get_tree().quit(1); return false
 	main = load("res://scenes/main.tscn").instantiate()
 	get_parent().add_child.call_deferred(main)
 	for i in 20: await get_tree().physics_frame
 	(main.menus._title_first if from != "" else main.menus._title_new_button).emit_signal("pressed")
 	for i in 20: await get_tree().physics_frame
-	if G.mode != "open" or main.player == null: print("PLAY FAILED: title did not start the open world"); get_tree().quit(1); return
+	if G.mode != "open" or main.player == null: print("PLAY FAILED: title did not start the open world"); get_tree().quit(1); return false
 	p = main.player
 	S = main.story
+	return true
+
+func run() -> void:
 	var last := ""
 	var same := 0
 	while str(S.st().step) != until and same < 4 and mins() < 200:
@@ -383,6 +396,7 @@ func _ready() -> void:
 			"cross": await talk("elspeth")
 			"calm": await ask_javier("wait"); await secs(3); await dialogue()
 			"storm":
+				if S.fight.nearest(16.0): await snap_near(p.global_position, 1, "storm_fight"); await fight(70)
 				var t := S.site.task()
 				if t.has("at"): await walk(func(): return t.at, 1.3, 60, [Vector3(-162, 0, 60)] if p.global_position.x > -163 else []); await secs(.4); await use(S.site._task_use)
 			"after": await secs(30); await dialogue()
@@ -392,7 +406,35 @@ func _ready() -> void:
 			"done": break
 		await pf(10)
 	if keep != "": G.save(); DirAccess.copy_absolute(slot, "%s/%s.json" % [keep, S.st().step])
+
+func finish() -> void:
 	note("END at %s, day %d %02d:00, %d silver, rep %.0f, problems %d" % [S.st().step, S.day(), S.hour(), S.st().cash, S.st().rep, problems])
-	print("PLAY ", "OK" if problems == 0 and str(S.st().step) == until else "FAILED")
+	print("PLAY ", "OK" if problems == 0 and reached() else "FAILED")
 	for f in DirAccess.get_files_at(slot.get_base_dir()): DirAccess.remove_absolute(slot.get_base_dir() + "/" + f)
 	get_tree().quit(0 if problems == 0 else 1)
+
+func reached() -> bool: return str(S.st().step) == until
+
+## Fight whatever is about: guard as it strikes, cut when it's over or behind.
+func fight(cap := 60.0) -> void:
+	var F: OpenFight = S.fight
+	var t := 0.0
+	while t < cap:
+		var foe := F.nearest(20.0)
+		if foe == null: break
+		if busy(): await dialogue()
+		var d := flat(foe.global_position, p.global_position)
+		var s: String = foe.state
+		var about_to: bool = (s == "ATTACK" and foe._time_in_state < .13) or (s == "CHARGING" and d < 4.4) or (s == "WINDUP" and foe._time_in_state > .33)
+		if about_to and d < 5.0:
+			release()
+			Input.action_press("lock_on"); await pf(16); Input.action_release("lock_on"); t += .27
+		elif s == "STUNNED" or (d < 2.6 and s in ["RECOVER", "HURT", "CHASE"]):
+			if d > 1.9: steer(foe.global_position - p.global_position); await pf(3); t += .05
+			else: release()
+			main.rig.yaw = atan2(-(foe.global_position.x - p.global_position.x), -(foe.global_position.z - p.global_position.z))
+			await tap("attack", 2); await pf(4); t += .16
+		elif d > 7.0: steer(foe.global_position - p.global_position); await pf(2); t += .03
+		else: release(); await pf(2); t += .03
+	release()
+	if F.nearest(20.0): fail("still fighting after %.0f s (hp %.0f)" % [cap, G.state.hp])

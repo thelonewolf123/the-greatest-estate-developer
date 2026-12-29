@@ -116,7 +116,7 @@ func _page_notes() -> void:
 	_left.add_child(OpenUi.title(str(now.title)))
 	for q in OpenStory.QUESTS:
 		if q[1] == now.title: _left.add_child(OpenUi.text(q[2], 15, OpenUi.FADED))
-	_left.add_child(OpenUi.text(str(now.objective), 17))
+	_left.add_child(OpenUi.text(story.main_objective(), 17))
 	_left.add_child(OpenUi.line())
 	_left.add_child(OpenUi.title("Odd jobs", 19))
 	var jobs: Array = story.side.journal()

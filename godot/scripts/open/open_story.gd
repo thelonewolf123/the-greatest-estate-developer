@@ -60,6 +60,7 @@ var javier: OpenCompanion
 var site: OpenSite
 var board: OpenBoard
 var side: OpenSide
+var fight: OpenFight
 var estate: OpenEstate
 var _last_choice := ""
 var _nodes: Array[Node] = []
@@ -91,6 +92,9 @@ func start(new_game := false) -> void:
 	side = OpenSide.new()
 	side.story = self
 	add_child(side)
+	fight = OpenFight.new()
+	fight.story = self
+	add_child(fight)
 	folk.talked.connect(talk_to)
 	javier.use.interacted.connect(func(_p: Node3D) -> void: _talk_javier())
 	for sys in Sim._systems:
@@ -137,7 +141,15 @@ func current() -> Dictionary:
 	return {"id": r[0], "title": QUESTS[r[1]][1], "objective": objective(), "type": "open", "chapter": -1}
 
 
+## What to do next, with the side job touched last under it.
 func objective() -> String:
+	var t := main_objective()
+	if side and side.now_line() != "": t += "\n\n" + side.now_line()
+	if fight and fight.spar: t = "Javier's lesson: raise your sword as his comes down"
+	return t
+
+
+func main_objective() -> String:
 	var r := _row()
 	var t := str(r[2])
 	match r[0]:
@@ -193,7 +205,7 @@ func project_step() -> Array: return []
 func can_work(_action: String) -> bool: return false
 func work_point() -> Vector3: return Vector3.INF
 func work(action: String) -> bool:
-	return site != null and action == "attack" and site.strike()
+	return action == "attack" and ((side != null and side.strike()) or (site != null and site.strike()))
 
 
 # --- conversations ---------------------------------------------------------------------
@@ -212,6 +224,7 @@ func scene(lines: Array, cb := Callable(), focus: Node3D = null) -> void:
 	# Chatter still queued belongs to the walk here, not to this conversation.
 	var sub := get_tree().get_first_node_in_group("subtitles") as Subtitles
 	if sub: sub.drop()
+	if focus and focus.global_position.distance_to(Game.player.global_position) > 14.0: focus = null      # not in the room
 	if focus: _live_anchor = focus
 	else: _live_anchor = javier
 	folk.listening = (focus as OpenFolk.Actor).key if focus is OpenFolk.Actor else ""
@@ -307,16 +320,25 @@ func _enter(id: String, resumed := false) -> void:
 		"floor_look", "floor_draw": open_site("floor")
 		"bridge_look", "bridge_draw": open_site("bridge")
 	if id in ["street_look", "street_money", "street_draw"]: open_site("street")
+	if id == "storm": side.storm()
+	if not resumed:
+		for job in OpenSide.JOBS:                 # a step can open up trouble elsewhere
+			if side.available(job): side.build(job)
 	if id in ["floor_draw", "street_draw", "bridge_draw"]: _net(id.get_slice("_", 0))
 	if id == "calm" and day() >= int(st().storm) and not st().flags.has("flood_tested"):
 		st().storm = day() + 1             # it came and went before there was a bridge to test
-	# In a crowd, the person this step needs answers first.
-	for k in folk.actors: folk.actors[k].use.priority = 1 if str(_row(id)[3]) == "folk:" + k else 0
+	rank_people()
 	folk.send("bettany", "@-47.2,4.6,0.1" if id == "town" else "@-45.7,6.6,1.0" if id == "floor_deal" else "")
 	if id in ["wake", "javier", "down"]: _family_table()
 	else:
 		for k in ["pell", "grummet", "baron", "baroness"]:
 			if st().flags.has("at_" + k): folk.send(k, "")
+
+
+## In a crowd, the person this step needs answers first.
+func rank_people() -> void:
+	var also: Array = side.wanted()
+	for k in folk.actors: folk.actors[k].use.priority = 1 if str(_row()[3]) == "folk:" + k or k in also else 0
 
 
 func open_site(w: String) -> void:
@@ -466,11 +488,13 @@ func _javier_chat() -> void:
 	var ask := [["news", "What needs doing?"], ["think", "What do you think of all this?"]]
 	if str(s.step) == "calm" and (day() < int(st().storm) or hour() < 16): ask.append(["wait", "Let the days go by until the weather turns."])
 	if str(s.step) == "pay" and int(s.cash) < int(s.get("instalment", 300)): ask.append(["evening", "Let's wait for this evening's takings."])
+	if fight.can_teach(): ask.append(["lesson", "Teach me to use a sword." if not s.flags.has("lesson") else "Another lesson?"])
 	ask.append(["bye", "Carry on."])
 	lines.append(["Javier", "Was there something, sir?", ask])
 	scene(lines, func(c: String) -> void:
 		if c == "news": scene([["Javier", _advice()]], Callable(), javier)
 		elif c == "think": scene([["Javier", _opinion()]], Callable(), javier)
+		elif c == "lesson": fight.lesson()
 		elif c == "wait": _wait_for(int(st().storm), 17)
 		elif c == "evening": _wait_for(day() if hour() < 18 else day() + 1, 19)
 		return
@@ -951,7 +975,7 @@ func _storm_begins() -> void:
 	], func(_c: String) -> void:
 		st().flags["logs"] = 0
 		go("storm")
-		side.spawn_gravelbacks(Vector3(-160, 0, 66), 3), folk.actors.tobiah)
+		, folk.actors.tobiah)
 
 
 func storm_log() -> void:

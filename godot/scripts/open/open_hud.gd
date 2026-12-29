@@ -7,6 +7,7 @@ var _cash: Label
 var _due: Label
 var _shown := -99999
 var _flash := 0.0
+var _keys: Label
 
 
 func _ready() -> void:
@@ -36,6 +37,18 @@ func _ready() -> void:
 	for l in [_day, _cash, _due]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		v.add_child(l)
+	_keys = OpenUi.text("", 17, Color("ffe9bf"), false)
+	_keys.anchor_left = .5
+	_keys.anchor_right = .5
+	_keys.anchor_top = 1
+	_keys.anchor_bottom = 1
+	_keys.offset_top = -206
+	_keys.offset_bottom = -180
+	_keys.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_keys.add_theme_constant_override("outline_size", 6)
+	_keys.add_theme_color_override("font_outline_color", Color(0, 0, 0, .75))
+	add_child(_keys)
 	var tc := get_tree().get_first_node_in_group("time_control")
 	if tc: tc._badge.offset_top = 112
 
@@ -46,6 +59,8 @@ func _process(delta: float) -> void:
 	if world == null: return
 	var ui := get_tree().get_first_node_in_group("dialogue_ui")
 	visible = not (ui and ui.is_open()) and str(s.step) != "wake"
+	var fight := get_tree().get_first_node_in_group("open_fight") as OpenFight
+	_keys.text = fight.hint() if fight else ""
 	var h := world.clock.hour_f()
 	var d := OpenEstate.day(world)
 	_day.text = "Day %d  •  %d:%02d  •  %s" % [d, int(h), int(fmod(h, 1.0) * 6.0) * 10, ["clear", "rain", "storm"][OpenRules.sky(s, d)]]

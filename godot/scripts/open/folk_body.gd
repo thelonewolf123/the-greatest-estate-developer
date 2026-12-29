@@ -159,6 +159,7 @@ func _put(bone: String, m: Mesh, hex: String, at: Vector3, rot := Vector3.ZERO) 
 	mi.position = at
 	mi.rotation = rot
 	mi.visibility_range_end = 55
+	if m.get_aabb().size.y < .45: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # too small to miss
 	_bone(bone).add_child(mi)
 	return mi
 

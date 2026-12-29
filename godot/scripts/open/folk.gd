@@ -372,9 +372,13 @@ func _mutter(a: Actor) -> void:
 	if a.spot.begins_with("site_"):
 		say(a.key, str(m.crew[randi() % m.crew.size()]))
 		return
-	if a.global_position.distance_to(OpenTown.STAG) < 11.0:
+	if a.global_position.distance_to(OpenTown.STAG) < 11.0 and not (a.key == "perrin" and s.flags.has("stag_seen") and not s.side.has("fiddle")):
 		var inn: Array = m.inn_warm if s.works.floor.st == "done" else m.inn_cold
 		say(a.key, str(inn[randi() % inn.size()]))
+		return
+	var trouble: String = (Game.story as OpenStory).side.hint(a.key) if Game.story is OpenStory and (Game.story as OpenStory).side else ""
+	if trouble != "" and randf() < .8:
+		say(a.key, trouble)
 		return
 	pools.append(m.cold if op < -5 else m.mild if op < 40 else m.warm)
 	if WeatherSystem.raining(Sim.world) and s.works.street.st != "done": pools.append(m.rain)

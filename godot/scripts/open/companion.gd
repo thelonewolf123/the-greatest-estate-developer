@@ -19,7 +19,8 @@ var _still := 0.0
 var _last := Vector3.ZERO
 var _strike := 0.0
 var _swing := 0.0
-var _sword: Node3D
+var arm: SwordArm
+var sparring := false
 
 # --- remarks ---------------------------------------------------------------------
 var _cool := {}
@@ -57,7 +58,12 @@ const REMARKS := {
 	"smith": [900, [[["Javier", "Is the forge meant to smoke from the door?"], ["Lloyd", "No. Remember that, there's money in it."]]]],
 	"hurt": [40, [[["Javier", "Behind me, sir. It's what I'm for."]], [["Javier", "You're meant to hit it before it hits you. I'll draw a diagram."]]]],
 	"parry": [90, [[["Javier", "That was a parry. An actual one. I'd like it noted that I saw it."]]]],
-	"kill": [60, [[["Javier", "Tidy."]], [["Javier", "It's down. You can open your eyes."]]]],
+	"kill": [60, [[["Javier", "Tidy."]], [["Javier", "It's down. You can open your eyes."]], [["Javier", "That's one the river can have back."]]]],
+	"lamps": [900, [[["Javier", "I can see the puddles before I'm in them. I hardly know what to do with the warning."]]]],
+	"forge_clear": [900, [[["Javier", "The forge is smoking upwards, sir. I'd got used to sideways."]]]],
+	"goat": [700, [[["Javier", "The goat's on the roof again."], ["Lloyd", "She has stairs now."], ["Javier", "Yes, sir. I believe that's what's called a precedent."]]]],
+	"sleepy": [900, [[["Javier", "You could sleep, sir. You used to be very good at it."]]]],
+	"blocks": [400, [[["Javier", "What is it, sir?"], ["Lloyd", "It's a start."], ["Javier", "I'll tell people that, when they ask."]]]],
 }
 
 
@@ -84,21 +90,7 @@ func _ready() -> void:
 	use.radius = 2.0
 	use.position.y = .2
 	add_child(use)
-	var rigs := model.find_children("*", "Skeleton3D", true, false)
-	if not rigs.is_empty():
-		var hand := BoneAttachment3D.new()
-		rigs[0].add_child(hand)
-		hand.bone_name = "forearm_R"
-		_sword = Node3D.new()
-		hand.add_child(_sword)
-		_sword.position = Vector3(0, .27, .02)
-		for p in [[Vector3(.05, .02, .9), Vector3(0, 0, .55), "d4e0e8"], [Vector3(.22, .035, .04), Vector3(0, 0, .1), "b3914e"], [Vector3(.035, .035, .2), Vector3.ZERO, "4a3020"]]:
-			var mi := MeshInstance3D.new()
-			mi.mesh = FolkBody.mesh("box", p[0].x, p[0].y, p[0].z)
-			mi.material_override = FolkBody.mat(p[2], .4)
-			mi.position = p[1]
-			_sword.add_child(mi)
-		_sword.visible = false
+	arm = SwordArm.attach(model)
 	Events.player_damaged.connect(func(_a: float) -> void: remark("hurt"))
 	Events.enemy_killed.connect(func(_k: String, _at: Vector3) -> void: remark("kill"))
 
@@ -150,13 +142,20 @@ func _physics_process(delta: float) -> void:
 	velocity.y = velocity.y - GRAVITY * delta if not is_on_floor() else -1.0
 	_keep_leading(p)
 	var foe := _foe(p)
-	_sword.visible = foe != null
+	arm.on = foe != null or sparring
+	if foe or _swing > 0.0:
+		arm.move = "a" if _swing > 0.0 else ""
+		arm.at = 1.0 - _swing / .5
 	var goal := post
 	var gap := .3
 	var speed_cap := 3.2
-	if foe:
-		goal = foe.global_position
-		gap = 1.7
+	if sparring:
+		goal = p.global_position
+		gap = 2.2
+	elif foe:
+		# Round the back, where there's no shell.
+		goal = foe.global_position - foe._forward() * 1.5
+		gap = .7
 		speed_cap = 7.5
 	elif post == Vector3.INF:
 		# At Lloyd's shoulder as the camera sees it, never in front of the lens.
@@ -180,16 +179,16 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0, 20 * delta)
 		_path = PackedVector3Array()
 		var yaw := post_yaw if post != Vector3.INF and not talking else atan2(p.global_position.x - global_position.x, p.global_position.z - global_position.z)
-		if foe: yaw = atan2(to.x, to.z)
+		if foe: yaw = atan2(foe.global_position.x - global_position.x, foe.global_position.z - global_position.z)
 		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-6.0 * delta))
 		if foe and _strike <= 0.0:
 			_strike = 1.5
 			_swing = .5
-			foe.take_hit(11.0, "physical", global_position)
+			foe.take_hit(7.0, "physical", global_position)
 			Events.sfx.emit("slice", global_position)
 	move_and_slide()
 	var pace := Vector2(velocity.x, velocity.z).length()
-	model.play("Work" if _swing > 0 else "Run" if pace > 3.4 else "Walk" if pace > .25 else "Idle")
+	model.play("Run" if pace > 3.4 else "Walk" if pace > .25 else "Idle")
 	_watch(p, delta)
 	model.visible = not OpenFolk.blocks_view(global_position)
 	# He's always about; offer the prompt only when Lloyd stops to talk.
@@ -242,7 +241,52 @@ func _foe(p: Player) -> Enemy:
 		if d < bd and (e._is_engaged() or d < 6.0):
 			bd = d
 			best = e
+	if best and p.fight:                         # leave Lloyd the one in front of him if there's a spare
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e is Enemy and e != best and e.hp > 0.0 and not e.dormant and e._is_engaged() and e.global_position.distance_to(p.global_position) < 14.0: return e
 	return best
+
+
+# --- sword lessons ------------------------------------------------------------------------
+
+## One slow swing at Lloyd's head. Returns -1 if he walks away from it.
+func swing_at(p: Player, slow: float) -> int:
+	sparring = true
+	arm.move = ""
+	var wait := 1.0 + randf() * 1.1
+	var t := 0.0
+	while t < wait or global_position.distance_to(p.global_position) > 3.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if not is_inside_tree() or t > 12.0 or global_position.distance_to(p.global_position) > 14.0: return -1
+	arm.move = "raise"
+	Events.sfx.emit("ui_move", Vector3.INF)
+	Juice.burst(get_parent(), global_position + Vector3.UP * 2.2, Color("fff2c0"), 5, 1.2, .04, .35)
+	t = 0.0
+	while t < .62 * slow:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	arm.move = "c"
+	t = 0.0
+	var landed := false
+	while t < .5:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		arm.at = lerpf(.3, 1.0, t / .5)
+		if not landed and arm.at >= .46:
+			landed = true
+			if global_position.distance_to(p.global_position) < 3.6: p.take_blow(2.0, self)
+	arm.move = ""
+	return 1
+
+
+func parried() -> void:
+	velocity = -Vector3(sin(rotation.y), 0, cos(rotation.y)) * 4.0
+
+
+func sheathe() -> void:
+	sparring = false
+	arm.move = ""
 
 
 # --- noticing things --------------------------------------------------------------------
@@ -312,7 +356,7 @@ func _notice_places(at: Vector3) -> void:
 	var s: Dictionary = Game.state.open
 	if not s.flags.has("met_javier"): return
 	var hour := Sim.world.clock.hour()
-	if hour >= 22 or hour < 4: remark("night")
+	if hour >= 22 or hour < 4: remark("night" if int(s.lamps) == 0 else "lamps" if OpenTown.STREET.has_point(Vector2(at.x, at.z)) else "sleepy")
 	if WeatherSystem.raining(Sim.world): remark("rain")
 	if int(s.cash) < 6: remark("broke")
 	if int(s.cash) > 260: remark("rich")
@@ -320,5 +364,7 @@ func _notice_places(at: Vector3) -> void:
 	if at.distance_to(Vector3(22, 6, -78)) < 8: remark("manor_yard")
 	if at.distance_to(Vector3(24, 6, 34)) < 7: remark("chapel")
 	if at.distance_to(Vector3(-70, 6, -48)) < 7 and not s.flags.has("forge_fixed"): remark("smith")
+	elif at.distance_to(Vector3(-70, 6, -48)) < 9 and s.flags.has("forge_fixed"): remark("forge_clear")
+	if at.distance_to(Vector3(-24, 6, 36)) < 14 and s.flags.has("goat_back"): remark("goat")
 	if absf(at.z - OpenTown.BRIDGE_Z) < 3 and at.x < -172 and at.x > -218 and s.works.bridge.st == "done": remark("on_bridge")
 	elif at.x < -158 and at.x > -172 and absf(at.z - 60) < 14 and s.works.bridge.st in ["none", "open"]: remark("river_bank")

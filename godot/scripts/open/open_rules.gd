@@ -179,6 +179,7 @@ static func crew_power(s: Dictionary, weather := 0) -> float:
 		var p: Dictionary = s.folk[k]
 		t += float(p.skill) * lerpf(0.55, 1.15, float(p.morale) / 100.0)
 		if k == "hew": lead = 1.12          # an old mason saves everybody an hour of guessing
+	if s.flags.has("forge_fixed"): lead *= 1.1    # Harl keeps the tools sharp
 	return t * lead * [1.0, 0.7, 0.0][weather]
 
 
@@ -260,6 +261,9 @@ static func daily_income(s: Dictionary) -> Array:
 		out.append(["Market tolls, carts that arrive", roundi([9, 14, 18][int(w.street.design.width)] * {"poor": .4, "fair": .85, "good": 1.0, "fine": 1.15}[w.street.grade])])
 	if w.bridge.st == "done":
 		out.append(["Farside trade over the bridge", [6, 20, 28][int(w.bridge.design.width)]])
+	if s.flags.has("fiddle") and w.floor.st == "done": out.append(["The Stag, people staying for the fiddle", 3])
+	if int(s.lamps) >= 10: out.append(["Evening stalls under the lamps", 5])
+	if s.flags.has("well_fixed"): out.append(["Washing done in town, not at the river", 2])
 	return out
 
 
@@ -323,7 +327,9 @@ static func _evening(s: Dictionary, day: int, events: Array) -> void:
 
 static func _morning(s: Dictionary, _day: int, weather: int, events: Array) -> void:
 	for k in s.price:
-		s.price[k] = lerpf(float(s.price[k]), float(OpenWorks.MATERIALS[k][1]) * (1.0 if s.works.street.st != "done" else 0.88), 0.5)
+		s.price[k] = lerpf(float(s.price[k]), float(OpenWorks.MATERIALS[k][1]) * (1.0 if s.works.street.st != "done" else 0.88) * (0.82 if str(s.flags.get("scales", "")) == "deal" else 1.0), 0.5)
+	if s.flags.has("bread"):
+		for k in crew(s): s.folk[k].morale = clampf(float(s.folk[k].morale) + 4.0, 0.0, 100.0)
 	if s.works.floor.st == "done" and s.works.floor.grade != "poor" and int(s.orders) < 6:
 		s.orders += 1
 	events.append(["morning", str(weather)])

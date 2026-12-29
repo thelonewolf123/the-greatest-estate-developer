@@ -15,6 +15,7 @@ func _ready() -> void:
 	_people()
 	_books()
 	_days()
+	_side()
 	_saves()
 	print("T done, checks: %d, failures: %d" % [checks, fails])
 	get_tree().quit(1 if fails else 0)
@@ -112,6 +113,42 @@ func _days() -> void:
 		ok(b.works.bridge.st == ("done" if good else "broken"), "bridge state after the flood")
 		ok(ev.any(func(e): return e[0] == "due"), "the instalment falls due")
 	ok(OpenRules.weather_on(6) == 2 and OpenRules.weather_on(2) == 1, "the first week's weather")
+
+func _side() -> void:
+	# What the small jobs leave behind shows up in the books.
+	var s := OpenRules.new_state()
+	s.works.floor.st = "done"
+	s.works.floor.grade = "good"
+	var total := func(x: Dictionary) -> int: return OpenRules.daily_income(x).reduce(func(a, r): return a + int(r[1]), 0)
+	var plain: int = total.call(s)
+	s.flags["fiddle"] = "mended"
+	s.flags["well_fixed"] = true
+	s.lamps = 9
+	ok(total.call(s) == plain + 5, "the fiddle and the well pay a little")
+	s.lamps = 10
+	ok(total.call(s) == plain + 10, "ten lamps make an evening market")
+	OpenRules.hire(s, "dob", 5)
+	var before := OpenRules.crew_power(s)
+	s.flags["forge_fixed"] = true
+	ok(OpenRules.crew_power(s) > before * 1.05, "sharp tools dig faster")
+	s.folk.dob.morale = 50.0
+	s.flags["bread"] = true
+	OpenRules._morning(s, 2, 0, [])
+	ok(float(s.folk.dob.morale) > 52.0, "breakfast cheers people up")
+	var honest := OpenRules.new_state()
+	var deal := OpenRules.new_state()
+	deal.flags["scales"] = "deal"
+	for d in 6:
+		OpenRules._morning(honest, d, 0, [])
+		OpenRules._morning(deal, d, 0, [])
+	ok(float(deal.price.stone) < float(honest.price.stone) * .9, "Cosmo at cost is cheaper")
+	# Every side job can be started by somebody who exists, after a step that exists.
+	for id in OpenSide.JOBS:
+		var j: Array = OpenSide.JOBS[id]
+		for k in j[1]: ok(OpenPeople.FOLK.has(k), "%s starts with nobody called %s" % [id, k])
+		ok(OpenStory.STEPS.any(func(r): return r[0] == j[2]), "%s waits for a step that isn't there" % id)
+		ok(OpenSide.ENDINGS.has(id), id + " has no ending in the book")
+	ok(OpenSide.JOBS.size() == 10, "ten side jobs")
 
 func _saves() -> void:
 	# A state that went through JSON, with pieces missing, comes back whole.
