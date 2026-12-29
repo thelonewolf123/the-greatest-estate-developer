@@ -1,6 +1,6 @@
 class_name OpenPeople
 extends RefCounted
-## The thirty people of the open-world slice: who they are, where they live and
+## The thirty-four people of the open-world slice: who they are, where they live and
 ## work, what their day looks like and how they talk to Lloyd. Original cast.
 ##
 ## home / work are indices into meta.json "buildings". `post` is a spot outside
@@ -107,6 +107,12 @@ const FOLK := {
 	"grummet": {"name": "Grummet", "trade": "Carries things for Miss Pell", "home": 40, "work": 0, "in": [5.2, -0.6], "op": 5,
 		"look": [1.93, "3a3f3a", "2a2a2a", "4a3020", ["bald", "belly"]],
 		"say": ["Sorry about the bed.", "You learn a lot about people from their wardrobes. I never say what.", "I put the bed back. Bit to the left. The light's better.", "I wanted to be a florist."]},
+	"baron": {"name": "The Baron", "trade": "Your father", "home": 0, "work": 0, "in": [-1.6, -4.2], "op": 15,
+		"look": [1.78, "4a3d5e", "2f2a35", "b8b2a6", ["beard", "belly"]],
+		"say": ["I'm not angry. I've run out.", "I sign things, Lloyd. It's what's got us here.", "I walked down to the Stag last night, in slippers. Slippers! On a floor like toast!", "I was going to be an astronomer. Then I inherited a drainage problem."]},
+	"baroness": {"name": "The Baroness", "trade": "Your mother", "home": 0, "work": 0, "in": [0.4, -5.2], "op": 25,
+		"look": [1.67, "7a3f52", "3a2f38", "8a7a66", ["skirt", "bun", "shawl"]],
+		"say": ["Eat something. Ruin is no reason to skip breakfast.", "You've ink on your cuff. I'd forgotten what that looked like on you.", "I told the cook my son builds things. She had to sit down.", "I hid forty silver in the tea. Your father doesn't drink tea. It's the only safe we have."]},
 }
 
 ## Where people go through the day. Each entry: [hour, spot]. Spots: home,
@@ -121,10 +127,11 @@ const DAYS := {
 	"child": [[7, "work"], [9, "post"], [12, "square"], [14, "post"], [19, "home"]],
 	"washer": [[5, "well"], [7, "post"], [9, "well"], [11, "stroll"], [14, "post"], [17, "well"], [19, "home"]],
 	"far": [[0, "post"]],
+	"family": [[0, "home"], [7, "work"], [22, "home"]],
 	"creditor": [[0, "home"], [8, "work"], [12, "square"], [13, "work"], [19, "pub"], [22, "home"]],
 }
 const DAY_OF := {"bettany": "inn", "wat": "inn", "rufus": "guard", "hilde": "guard", "jory": "lamp", "pim": "child", "maud": "washer",
-	"elspeth": "far", "padric": "far", "pell": "creditor", "grummet": "creditor"}
+	"elspeth": "far", "padric": "far", "pell": "creditor", "grummet": "creditor", "baron": "family", "baroness": "family"}
 
 const TIERS := [[-1000, "Despised"], [-25, "Tolerated"], [15, "Respected"], [45, "Trusted"], [75, "Beloved"]]
 

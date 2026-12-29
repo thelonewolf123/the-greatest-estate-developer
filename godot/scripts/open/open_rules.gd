@@ -24,7 +24,7 @@ static func new_state() -> Dictionary:
 		folk[k] = {"op": float(f.op), "met": false, "crew": false, "morale": 70.0, "days": 0, "skill": float(f.get("skill", 0.0)), "wage": int(f.get("ask", 0))}
 	return {
 		"v": 1, "cash": START_CASH, "debt": DEBT, "paid": false, "failed": false,
-		"main": 0, "step": 0, "facts": {}, "flags": {}, "side": {}, "notes": [],
+		"step": "wake", "facts": {}, "flags": {}, "side": {}, "notes": [],
 		"folk": folk, "rep": 0.0, "hour": -1, "river": 0.0,
 		"works": {"floor": _work(), "street": _work(), "bridge": _work()},
 		"stock": {"stone": 0.0, "timber": 0.0, "lime": 0.0, "gravel": 0.0, "clay": 0.0},
@@ -54,7 +54,7 @@ static func migrate(s: Dictionary) -> Dictionary:
 		s.stock[k] = float(s.stock.get(k, 0.0))
 		s.price[k] = float(s.price.get(k, fresh.price[k]))
 	# JSON turns whole numbers into floats.
-	for k in ["v", "cash", "debt", "main", "step", "hour", "orders", "floors", "houses", "lamps"]:
+	for k in ["v", "cash", "debt", "hour", "orders", "floors", "houses", "lamps"]:
 		s[k] = int(s[k])
 	return s
 

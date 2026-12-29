@@ -84,7 +84,7 @@ func build(look: Array, child := false) -> void:
 	add_child(model)
 	var extras: Array = look[4]
 	model.setup("res://assets/models/citizens/townsfolk.glb", float(look[0]), {
-		"Tunic": "=#" + str(look[1]), "Trousers": "=#" + str(look[2]), "Hair": "=#" + str(look[3])})
+		"Tunic": "=#" + str(look[1]), "Trousers": "=#" + str(look[2]), "Hair": "=#" + str(look[3]), "Skin": "=#" + str(Townsfolk.SKIN[absi(hash(str(look[1]) + str(look[3]))) % Townsfolk.SKIN.size()])})
 	var found := model.find_children("*", "Skeleton3D", true, false)
 	if found.is_empty():
 		return

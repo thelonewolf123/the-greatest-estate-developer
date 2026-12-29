@@ -87,11 +87,13 @@ func _start(new_game: bool) -> void:
 	if new_game or not Game.load_save():
 		Game.reset()
 		Game.state.time = float(Data.raw.get("start", {}).get("hour", 9.0))
+	if Game.open_mode() and new_game:
+		Game.state.time = 7.4
 	_title_orbit = false
 	Game.begin_sim()
 	menus.apply_settings()
 
-	story = Story.new()
+	story = OpenStory.new() if Game.open_mode() else Story.new()
 	story.name = "Story"
 	add_child(story)
 
@@ -116,6 +118,9 @@ func _start(new_game: bool) -> void:
 		var look := mouth - pos
 		rig.yaw = atan2(-look.x, -look.z)
 		rig.pitch = -0.22
+	if Game.open_mode():
+		_start_open(new_game)
+		return
 	npcs = NPCDirector.new()
 	npcs.name = "NPCs"
 	add_child(npcs)
@@ -152,3 +157,36 @@ func _start(new_game: bool) -> void:
 	Events.game_started.emit(new_game)
 	story.start(new_game or not Game.flag("story_started"))
 	Game.set_flag("story_started")
+
+
+## The open-world slice: its own people, town, companion and books on the same
+## world, player, weather and interface.
+func _start_open(new_game: bool) -> void:
+	rig.first_person = false
+	add_child(OpenTown.new())
+	add_child(OpenFolk.new())
+	add_child(OpenCompanion.new())
+	add_child(OpenSite.new())
+	add_child(Builder.new())
+	var weather := WeatherView.new()
+	weather.name = "Weather"
+	add_child(weather)
+	hud = HUD.new()
+	add_child(hud)
+	add_child(OpenHud.new())
+	var place_banner := PlaceBanner.new()
+	place_banner.name = "PlaceBanner"
+	add_child(place_banner)
+	dialogue = DialogueUI.new()
+	add_child(dialogue)
+	subtitles = Subtitles.new()
+	subtitles.name = "Subtitles"
+	add_child(subtitles)
+	time_control = TimeControl.new()
+	time_control.name = "TimeControl"
+	add_child(time_control)
+	add_child(OpenBoard.new())
+	add_child(OpenBook.new())
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Events.game_started.emit(new_game)
+	story.start(new_game)

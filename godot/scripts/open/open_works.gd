@@ -13,14 +13,14 @@ const MATERIALS := {
 }
 
 ## Findings: things to walk up to and inspect. `at` is metres from the work's
-## centre (y optional). `lens` ones only show while surveying.
+## centre (see OpenSite.CENTRE). `lens` ones only show while surveying.
 const FINDINGS := {
 	"floor": {
-		"void": {"title": "The loose board", "at": [1.2, 3.4], "text": "Hollow. A forearm deep down to clay. Whoever built this left me a crawlspace and no idea what it was for.", "note": "Room under the boards for channels, 40 cm deep."},
-		"nest": {"title": "The hearth", "at": [-4.6, -5.6], "text": "Smoke rolls out instead of up. There are twigs in the soot. Something with feathers has bought the upper floor of this chimney.", "note": "A jackdaw's nest is blocking the chimney."},
-		"joist": {"title": "The floor joist", "at": [-2.6, 1.6], "lens": true, "text": "My thumb goes in up to the nail. This joist isn't holding the floor up. It's just nearby.", "note": "One joist is rotten. It won't carry a heavy floor."},
-		"damp": {"title": "The wet corner", "at": [5.4, 4.6], "lens": true, "text": "Water, coming up through the clay. Heat this without a dry bed and I've built a very large kettle.", "note": "Groundwater rises in the north corner."},
-		"clay": {"title": "The ground", "at": [0.4, 0.6], "lens": true, "text": "Stiff blue clay. It'll hold a trench without boards and it'll seal a flue. Free, too, my favourite price.", "note": "Good clay below. Channels will hold their shape."},
+		"void": {"title": "The loose board", "at": [1.0, 5.2], "text": "Hollow. A forearm deep down to clay. Whoever built this left me a crawlspace and no idea what it was for.", "note": "Room under the boards for channels, 40 cm deep."},
+		"nest": {"title": "The hearth", "at": [-4.6, -5.8], "text": "Smoke rolls out instead of up. There are twigs in the soot. Something with feathers has bought the upper floor of this chimney.", "note": "A jackdaw's nest is blocking the chimney."},
+		"joist": {"title": "The floor joist", "at": [-1.5, 3.0], "lens": true, "text": "My thumb goes in up to the nail. This joist isn't holding the floor up. It's just nearby.", "note": "One joist is rotten. It won't carry a heavy floor."},
+		"damp": {"title": "The wet corner", "at": [6.4, 5.4], "lens": true, "text": "Water, coming up through the clay. Heat this without a dry bed and I've built a very large kettle.", "note": "Groundwater rises in the north corner."},
+		"clay": {"title": "The ground", "at": [0.2, -1.2], "lens": true, "text": "Stiff blue clay. It'll hold a trench without boards and it'll seal a flue. Free, too, my favourite price.", "note": "Good clay below. Channels will hold their shape."},
 	},
 	"street": {
 		"ruts": {"title": "The ruts", "at": [1.5, 12], "text": "A hand and a half deep. That's not a road, it's a mould for making carts.", "note": "Loaded carts sink 20 cm. The base has to carry four tonnes."},
