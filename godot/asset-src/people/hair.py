@@ -363,7 +363,7 @@ def layered(G, n, line, flow, length, layers=LAYERS, vol=None, dens=None, part=N
         WHORL[0] = CROWN + np.array([[.0, 0, -.004], [-.008, 0, .016], [.008, 0, .032], [0, 0, .024]])[k % 4]
         def rho(q):
             d = step(inside(q, line, .002), .0005 + edge * k, .011) * (.55 + .4 * step(q[:, 1], 1.67, 1.72)); d = d * (1 + 1.6 * np.exp(-(((q - CROWN) / .024) ** 2).sum(1)))
-            if part is not None: d = d * (1 + 1.5 * np.exp(-((q[:, 0] - part) / .009) ** 2) * (q[:, 2] > .0) * (q[:, 1] > 1.70))
+            if part is not None: d = d * (1 + 5. * np.exp(-((q[:, 0] - part) / .011) ** 2) * (q[:, 2] > -.02) * (q[:, 1] > 1.69))
             if back: d = d * off_ear(q)
             return d if dens is None else d * dens(q, k)
         p, nn, ref = H.scatter(max(6, int(cnt * n)), rho, r); m = len(p); top = step(ref[:, 1], 1.66, 1.72); cr = 1 - .45 * np.exp(-(((ref - CROWN) / .035) ** 2).sum(1)) - (0 if part is None else .35 * np.exp(-((ref[:, 0] - part) / .009) ** 2) * step(ref[:, 1], 1.70, 1.72))
