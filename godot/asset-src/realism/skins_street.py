@@ -68,17 +68,17 @@ def mud():
 
 
 def gravel():
-    metres = 3.0; r = np.random.default_rng(71); H = noise(3, octaves=3, seed=700) * .010 + noise(14, octaves=4, seed=701, gain=.55) * .0040; X, Y = coords()
-    c = ramp(.5 + .5 * noise(6, octaves=6, seed=702, gain=.62), [(0, "#6b5a45"), (.45, "#85725a"), (.75, "#99866b"), (1, "#ab997d")]); full = ss(-.25, .45, noise(4, octaves=3, seed=703))
-    c = mix(c, hexc("#5c4b38"), ss(.1, .7, noise(9, octaves=4, seed=704)) * .4); rough = np.full((N, N), .95, np.float32)
+    metres = 3.0; r = np.random.default_rng(71); H = noise(3, octaves=3, seed=700) * .010 + noise(14, octaves=5, seed=701, gain=.6) * .0060 + noise(60, octaves=3, seed=736) * .0012; X, Y = coords()
+    c = ramp(.5 + .5 * noise(6, octaves=6, seed=702, gain=.62), [(0, "#54483a"), (.45, "#6e6050"), (.75, "#83745f"), (1, "#988974")]); full = ss(-.25, .45, noise(4, octaves=3, seed=703))
+    c = mix(c, hexc("#4a3e31"), ss(-.1, .7, noise(9, octaves=5, seed=704, gain=.6)) * .5); rough = np.full((N, N), .95, np.float32)
     pal = np.array([hexc(x) for x in ["#8f877a", "#756f66", "#a3998a", "#655f58", "#94836c", "#b2a998", "#7f6f5e", "#6d6b69"]])
-    for n, sz, up, seed, need in ((900, (1, 2.6), .0075, 710, .30), (2600, (1, 2.2), .0040, 720, .52)):
+    for n, sz, up, seed, need in ((900, (1, 2.6), .0075, 710, .62), (3000, (1, 2.2), .0040, 720, .85)):
         P = r.random((n, 2)); s = np.exp(r.uniform(np.log(sz[0]), np.log(sz[1]), n)) * (.0085 if n < 1000 else .0042); ids, dist = _pebbles(P, s, metres, r.uniform(0, 3.14, n), r.uniform(.62, .95, n), seed)
-        keep = r.random(n) < need; show = (per(ids, keep) > .5) & (full + per(ids, r.uniform(-.4, .4, n)) > .25); t = np.clip(1 - dist, 0, 1) * show; dome = np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1)); m = ss(.0, .16, t)
+        keep = r.random(n) < need; show = (per(ids, keep) > .5) & (full + per(ids, r.uniform(-.4, .4, n)) > .15); t = np.clip(1 - dist, 0, 1) * show; dome = np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1)); m = ss(.0, .16, t)
         H = H + dome * per(ids, s) * .52 * m + m * .0006 * noise(90, octaves=2, seed=seed + 1); sc = (pal[r.integers(0, len(pal), n)] * r.uniform(.8, 1.12, (n, 1)))[ids].astype(np.float32) * (1 + .14 * noise(80, octaves=3, seed=seed + 2))[..., None]
-        ring = ss(.0, .05, 1.25 - dist) * (1 - m) * show; c = mix(c, hexc("#4b3d2e"), ring * .5); c = mix(c, mix(sc, hexc("#85725a"), .22), m); rough = rough - .12 * m
+        ring = ss(.0, .05, 1.25 - dist) * (1 - m) * show; c = mix(c, hexc("#4b3d2e"), ring * .5); c = mix(c, mix(sc, hexc("#6e6050"), .22), m); rough = rough - .12 * m
     H += white(730, 1.1) * .0005 + white(731, .7) * .0002; c *= (1 + .09 * white(732, .8) + .05 * noise(50, octaves=3, seed=733))[..., None]
-    S = _tufts(ss(.2, .6, noise(4, octaves=4, seed=734)) ** 2, metres, 735, 260); z, i, k, _ = straws(S, H); g = i >= 0; c = np.where(g[..., None], mix(hexc("#4d5528"), hexc("#97965a"), k), c)
+    S = _tufts(ss(-.1, .7, noise(7, octaves=5, seed=734, gain=.65)) ** 2, metres, 735, 110, (.008, .022)); z, i, k, _ = straws(S, H); g = i >= 0; c = np.where(g[..., None], mix(hexc("#4d5528"), hexc("#97965a"), k), c)
     save(10, "gravel", c, z, rough, metres, bump=1.1, reach=.03, shade=.5)
 
 @njit(parallel=True, cache=True)
@@ -110,9 +110,9 @@ def flags():
     slab = noise(7, octaves=5, seed=805, gain=.5, x=X + ox, y=Y + oy); fine = noise(48, octaves=4, seed=806, gain=.6, x=X + ox, y=Y + oy); flake = ss(.0, .06, noise(6, octaves=4, seed=807, x=X + ox, y=Y + oy))
     wear = np.minimum(np.minimum(L, R), np.minimum(T, B)); H = m * (dome * .010 + slab * .0040 + fine * .0009 + flake * .0014 - .004 * ss(.08, .3, wear) + (L - R) * per(ids, r.normal(0, .004, n)) + (T - B) * per(ids, r.normal(0, .005, n)) + per(ids, r.normal(0, .002, n)))
     P, Rr = scatter(9, metres, 808); _, d = cells(P, Rr * 0, metres, .001, (noise(12, octaves=5, seed=809) * .12, noise(12, octaves=5, seed=810) * .12)); ck = (1 - ss(.0006, .0026, d)) * ss(-.1, .1, noise(3, seed=811)); H -= ck * .004 * m
-    earth = .0015 + .0018 * noise(30, octaves=3, seed=812) + .0004 * white(813, 1.1); hard = ss(-.0006, .0012, H - earth) * m; H = np.maximum(H, earth)
-    pal = np.array([hexc(x) for x in ["#8f8878", "#7e786c", "#9a907c", "#858279", "#a0947e", "#77736c"]]); c = (pal[r.integers(0, len(pal), n)] * r.uniform(.86, 1.08, (n, 1)))[ids].astype(np.float32); c *= (1 + .12 * slab + .10 * fine + .04 * white(814, .8))[..., None]
-    c = mix(c, hexc("#6b5b46"), ss(.05, .7, noise(5, octaves=5, seed=815, gain=.6)) * .38); c = mix(c, hexc("#b1a792"), ss(.1, .35, wear) * ss(-.2, .4, slab) * .25); c = mix(c, hexc("#54483a"), (1 - ss(.0, .035, wear)) * .42); c = mix(c, hexc("#3b3127"), ck * .7)
+    earth = .0015 + .0018 * noise(30, octaves=3, seed=812) + .0004 * white(813, 1.1) - .02 * ss(.012, .035, q); hard = ss(-.0006, .0012, H - earth) * m; H = np.maximum(H, earth)
+    pal = np.array([hexc(x) for x in ["#857d6d", "#777165", "#8c8371", "#7d7970", "#908672", "#706c64"]]); c = (pal[r.integers(0, len(pal), n)] * r.uniform(.86, 1.08, (n, 1)))[ids].astype(np.float32); c *= (1 + .12 * slab + .10 * fine + .04 * white(814, .8))[..., None]
+    c = mix(c, hexc("#5a4d3d"), ss(-.2, .6, noise(5, octaves=6, seed=815, gain=.62)) * .52); c = mix(c, hexc("#b1a792"), ss(.1, .35, wear) * ss(-.2, .4, slab) * .25); c = mix(c, hexc("#4a3f33"), (1 - ss(.0, .06, wear)) * .50); c = mix(c, hexc("#3b3127"), ck * .7)
     e = ramp(.5 + .5 * noise(30, octaves=4, seed=816, gain=.6), [(0, "#3b3025"), (1, "#75644e")]); c = mix(e, c, hard); mo = ss(.1, .4, noise(6, octaves=4, seed=817)) * (1 - hard); c = mix(c, hexc("#4d5429"), mo * .5)
     save(11, "flags", c, H, np.where(hard > .5, .80 - .22 * ss(.08, .28, wear) + .10 * fine, .95), metres, bump=1.1, reach=.04, shade=.5)
 

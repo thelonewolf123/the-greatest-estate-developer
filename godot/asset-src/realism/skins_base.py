@@ -163,6 +163,26 @@ def scatter(n, metres, seed, sizes=(1, 1), rounds=60, stretch=(1, 1)):
         P = (P + (d / l[..., None] * need[..., None]).sum(1) * .35 / m) % 1
     return P, R
 
+@njit(parallel=True, cache=True)
+def _facets(X, Y, P, G, C, metres, bend):
+    H, W = X.shape; out = np.empty((H, W), np.float32); n = len(P)
+    for i in prange(H):
+        for j in range(W):
+            a = -1e9; b = -1e9
+            for m in range(n):
+                u = X[i, j] - P[m, 0]; u -= round(u); v = Y[i, j] - P[m, 1]; v -= round(v); u *= metres; v *= metres
+                z = C[m] + u * G[m, 0] + v * G[m, 1] - bend * (u * u + v * v)
+                if z > a: b = a; a = z
+                elif z > b: b = z
+            out[i, j] = a
+    return out
+
+def facets(n, metres, seed, slope, bend, warp=None):
+    """Broken faces: flat planes that cut into each other, as rock splits. Heights in metres."""
+    r = np.random.default_rng(seed); P = scatter(n, metres, seed, (1, 1.6), 20)[0]; X, Y = coords(); s = metres / math.sqrt(n)
+    if warp is not None: X = X + warp[0] / metres; Y = Y + warp[1] / metres
+    return _facets(X.astype(np.float32), Y.astype(np.float32), P, r.normal(0, slope, (n, 2)), r.normal(0, slope * s * .35, n), metres, bend / s)
+
 def per(ids, values): return np.asarray(values, np.float32)[ids]
 
 def offsets(ids, P, metres):
