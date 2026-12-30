@@ -379,7 +379,7 @@ func _residents() -> void:
 		var b := Vector3(route[2],y,route[3])
 		actor.position = a
 		actor.play("Idle" if a==b else "Walk")
-		walkers.append([actor,a,b])
+		walkers.append([actor,a,b,null,false])
 
 
 func _process(delta: float) -> void:
@@ -389,11 +389,17 @@ func _process(delta: float) -> void:
 		var actor := row[0] as CreatureModel
 		var a: Vector3 = row[1]
 		var b: Vector3 = row[2]
-		if a!=b:
-			var leg := fposmod(elapsed*1.38/a.distance_to(b)+i*.37+.22,2.0)
-			actor.position = a.lerp(b,1.0-absf(leg-1.0))
-			var dir := b-a if leg<1 else a-b
-			actor.rotation.y = atan2(dir.x,dir.z)
+		if row[3]==null and Ways.here:
+			row[3] = Ways.join(actor,.3,true)
+			row[3].put(Ways.room(a,4.0,actor))
+		if row[3] and actor.visible:
+			var feet: Ways.Walker = row[3]
+			if a!=b:
+				if feet.there: row[4] = not row[4]
+				actor.position = feet.step(b if row[4] else a,1.38,delta)
+			else: actor.position = feet.make_way(delta)
+			if feet.vel.length()>.08: actor.rotation.y = lerp_angle(actor.rotation.y,atan2(feet.vel.x,feet.vel.z),minf(1.0,delta*7.0))
+			actor.play("Walk" if feet.vel.length()>(.12 if actor.current=="Walk" else .3) else "Idle")
 		var cam := get_viewport().get_camera_3d()
 		if cam:
 			var hour := Sim.world.clock.hour() if Sim.world else 12

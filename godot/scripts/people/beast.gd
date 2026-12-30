@@ -35,7 +35,12 @@ var _lift := 0.0
 
 
 ## Half the width and length of the dark each kind keeps under itself, in its own metres.
-const FOOT := {"hamster": Vector2(.95, 1.05), "ore_serpent": Vector2(1.25, 1.25), "pool_hippo": Vector2(.62, 1.05), "gravelback": Vector2(1.25, 1.9), "beast_ant": Vector2(1.1, 1.6)}
+const FOOT := {"hamster": Vector2(.95, 1.05), "ore_serpent": Vector2(1.0, 1.0), "pool_hippo": Vector2(.62, 1.05), "gravelback": Vector2(1.25, 1.9), "beast_ant": Vector2(1.1, 1.6)}
+
+## Where that dark lies, when the middle of the animal is not over its own origin: Bangul's coil is behind her head.
+const MIDDLE := {"ore_serpent": Vector2(0, -.40)}
+## How far a soft belly settles between the stones.
+const SINK := {"ore_serpent": .035, "pool_hippo": .008, "hamster": .012}
 
 
 ## Lies on whatever it stands on, and stands on top of the cobbles rather than in them.
@@ -58,8 +63,10 @@ func _process(delta: float) -> void:
 	if hit.is_empty(): return
 	var up: Vector3 = hit.normal
 	_lift = Figure.paving(at) / tall if up.y > .99 else 0.0
+	var mid: Vector2 = MIDDLE.get(species, Vector2.ZERO)
 	var f: Vector2 = FOOT.get(species, Vector2.ONE)
-	_under.position = Vector3(0, to_local(hit.position).y + _lift + .012, 0)
+	_under.position = Vector3(mid.x, to_local(hit.position).y + _lift + .012, mid.y)
+	_lift -= float(SINK.get(species, 0.0))
 	_under.scale = Vector3(f.x, 1.0, f.y) / .875
 
 

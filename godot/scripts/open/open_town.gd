@@ -699,6 +699,9 @@ func _hall_table() -> void:
 	l.append(b(Vector3(28.4, 6.6, -91.4), Vector3(.12, 1.2, 1.5), Color("b3914e"), .2, 0, .25))
 	l.append(b(Vector3(28.46, 6.62, -91.4), Vector3(.12, 1.0, 1.3), Color("4d5f52"), .2, 0, .25))
 	boxes(root, l, false, 1.0, 60)
+	solid(root, at + Vector3(0, .42, 0), Vector3(1.3, .84, .8))
+	solid(root, Vector3(30.45, 6.85, -89.15), Vector3(2.8, 1.7, 1.3))
+	solid(root, Vector3(28.43, 6.6, -91.4), Vector3(.5, 1.2, 1.5))
 	_tag(root, Vector3(29.9, 6.5, -88.86), "1 TO 13", 0.0)
 
 
