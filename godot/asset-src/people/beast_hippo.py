@@ -1,5 +1,5 @@
-"""The pool hippo: a knee-high river calf that can empty a pond. Storm-blue hide with
-pale tide lines on the flanks, apricot cheeks and belly, always wet. An original animal."""
+"""Hamang, the baby hippo of the novel: tiny, chubby and pink, round everywhere (body, head,
+rump and legs). It drinks a pond and swells like a water balloon. The design is ours."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from beast_kit import *
 
@@ -10,14 +10,14 @@ EYE = V(.118, .712, .575); ER = .040; EAX = norm(V(.72, .26, .64)); EC = V(.142,
 
 def body():
     b = Body(); A = lambda *a, **k: b.ell(*a, side=False, **k)
-    A("spine", (0, .465, -.10), (.262, .238, .36), k=.1); A("hips", (0, .475, -.36), (.232, .222, .215), k=.12); A("chest", (0, .490, .15), (.222, .212, .22), k=.12); A("spine", (0, .385, -.08), (.225, .175, .31), k=.1); A("neck", (0, .545, .33), (.182, .180, .19), k=.10)
+    A("spine", (0, .455, -.10), (.318, .272, .37), k=.12); A("hips", (0, .470, -.36), (.285, .255, .235), k=.13); A("chest", (0, .485, .15), (.262, .236, .23), k=.13); A("spine", (0, .360, -.08), (.280, .200, .32), k=.12); A("neck", (0, .545, .33), (.182, .180, .19), k=.10)
     A("head", (0, .645, .49), (.158, .128, .170), k=.08); b.cone("head", (0, .630, .52), (0, .600, .70), .122, .108, .07, side=False); A("head", (0, .582, .735), (.150, .090, .100), k=.06); b.ell("head", (.080, .553, .765), (.083, .068, .072), .045)
     A("jaw", (0, .505, .665), (.122, .058, .155), k=.030, tag="jaw"); A("jaw", (0, .495, .52), (.110, .065, .12), k=.07); b.ell("head", (.095, .565, .55), (.078, .085, .105), .07)
     b.ell("nostril", (.062, .652, .785), (.036, .026, .036), .03).ell("nostril", (.066, .668, .806), (.010, .016, .019), .010, (30, 30, 20), op="cut", tag="nostril")
     b.ell("head", (.108, .716, .562), (.054, .050, .060), .035); b.ell("head", EYE + EAX * .012, ER * 1.02, .010, op="cut")
     b.ell("ear", EC, EAR, .022, EROT).ell("ear", (.122, .738, .425), (.030, .034, .026), .03).ell("ear", EC + EN * .022, CUP, .012, EROT, op="cut")
-    b.cone("arm", (.140, .42, .17), (.165, .265, .13), .108, .080, .07).cone("fore", (.165, .265, .13), (.165, .11, .152), .076, .064, .03).ell("hand", (.166, .058, .165), (.074, .058, .078), .03, tag="foot")
-    b.cone("thigh", (.140, .43, -.35), (.172, .275, -.275), .125, .088, .07).cone("shin", (.172, .275, -.275), (.166, .12, -.36), .082, .064, .03).ell("foot", (.166, .056, -.345), (.074, .056, .080), .03, tag="foot")
+    b.cone("arm", (.150, .42, .17), (.170, .265, .13), .128, .098, .08).cone("fore", (.165, .265, .13), (.165, .11, .152), .076, .064, .03).ell("hand", (.166, .058, .165), (.074, .058, .078), .03, tag="foot")
+    b.cone("thigh", (.150, .43, -.35), (.178, .275, -.275), .150, .108, .08).cone("shin", (.172, .275, -.275), (.166, .12, -.36), .082, .064, .03).ell("foot", (.166, .056, -.345), (.074, .056, .080), .03, tag="foot")
     for z0, bn in ((.165, "hand"), (-.345, "foot")):
         for a in (-58, -20, 18, 56): r = np.radians(a); b.ell(bn, (.166 + .066 * np.sin(r), .034, z0 + .010 + .072 * np.cos(r)), (.0275, .034, .034), .012, (0, a, 0), tag="foot")
     b.cone("tail", (0, .545, -.555), (0, .44, -.605), .030, .018, .03, side=False).cone("tail2", (0, .44, -.605), (0, .365, -.61), .018, .015, .01, side=False)
@@ -37,15 +37,15 @@ def flow(p, n): f = np.tile(V(0, -.25, -1), (len(p), 1)); f[p[:, 1] < .28] = (0,
 
 def paint(s):
     b, p, n = s.body, s.p, s.N; q = p.copy(); q[:, 0] = np.abs(q[:, 0]); x, y, z = q.T; big = fbm(p, 5, 3); med = fbm(p, 18, 3, 1); fine = fbm(p, 70, 3, 2)
-    storm, deep, haze, apri, rose, pale = map(hexc, ("#59666b", "#343d43", "#86928f", "#b8937c", "#a87468", "#a3b0ac")); under = smooth(.44, .27, y + (big - .5) * .12 + .10 * smooth(.3, .6, z)) * smooth(.03, .10, y)
-    col = mix(storm, deep, smooth(.45, .70, y + (big - .5) * .25)[:, None] * .75); col = mix(col, haze, (smooth(.55, .8, med) * .30)[:, None]); col = mix(col, apri, (under * .82)[:, None])
+    storm, deep, haze, apri, rose, pale = map(hexc, ("#c98a8c", "#a96a70", "#dcaaa8", "#e2b8a8", "#b86a70", "#ecc9c2")); under = smooth(.44, .27, y + (big - .5) * .12 + .10 * smooth(.3, .6, z)) * smooth(.03, .10, y)
+    col = mix(storm, deep, smooth(.50, .75, y + (big - .5) * .25)[:, None] * .45); col = mix(col, haze, (smooth(.55, .8, med) * .30)[:, None]); col = mix(col, apri, (under * .82)[:, None])
     # Tide lines: pale contour rings, as a pond leaves on a stone.
-    lvl = (y + .035 * np.sin(z * 7) + (fbm(p, 6, 2, 1) - .5) * .13) / .052; ln = smooth(.36, .47, np.abs(lvl - np.floor(lvl) - .5)) * smooth(.30, .36, y) * smooth(.62, .54, y) * smooth(.26, .18, z) * smooth(.06, .14, x); col = mix(col, pale, (ln * smooth(.35, .6, med + .1) * .60)[:, None])
+    lvl = (y + .035 * np.sin(z * 7) + (fbm(p, 6, 2, 1) - .5) * .13) / .052; ln = smooth(.36, .47, np.abs(lvl - np.floor(lvl) - .5)) * smooth(.30, .36, y) * smooth(.62, .54, y) * smooth(.26, .18, z) * smooth(.06, .14, x); col = mix(col, pale, (ln * smooth(.35, .6, med + .1) * .0)[:, None])
     cheek = smooth(.115, .045, np.linalg.norm((q - V(.155, .575, .60)) * V(.6, 1, 1), axis=1)); muz = smooth(.60, .53, y + (med - .5) * .04) * smooth(.52, .60, z); col = mix(col, apri, (np.maximum(cheek * .70, muz * .85))[:, None]); lip = lips(p, .0045); col = mix(col, rose * .55, (lip * .8)[:, None])
     top = smooth(.70, .80, z) * smooth(.60, .66, y); col = mix(col, rose, (top * .30)[:, None]); cup = smooth(.008, -.004, d_ell(q, EC + EN * .022, CUP, euler(*EROT))) * smooth(.74, .76, y); col = mix(col, rose, (cup * .85)[:, None]); nos = smooth(.008, -.002, b.tag(p, "nostril")); col = mix(col, hexc("#2a1512"), nos[:, None])
     ey = np.linalg.norm(q - EYE, axis=1); col = mix(col, rose * .8, (smooth(ER * 1.62, ER * 1.3, ey) * .55)[:, None]); col = mix(col, hexc("#1a1210"), smooth(ER * 1.24, ER * 1.10, ey)[:, None])
-    foot = smooth(.10, .03, y); col = mix(col, deep, (foot * .35)[:, None]); mud = smooth(.16, .0, y + (med - .5) * .12) * .55; col = mix(col, hexc("#5a4937"), mud[:, None])
-    d1, d2, idn = worley(p, 26, 5); weed = (idn > .93) * smooth(.30, .24, d1) * smooth(.55, .62, y) * smooth(.25, .1, z) * smooth(.3, .7, n[:, 1]); col = mix(col, hexc("#5f7433"), .85 * weed[:, None])
+    foot = smooth(.10, .03, y); col = mix(col, deep, (foot * .35)[:, None]); mud = smooth(.10, .0, y + (med - .5) * .10) * .35; col = mix(col, hexc("#5a4937"), mud[:, None])
+    d1, d2, idn = worley(p, 26, 5); weed = (idn > .93) * smooth(.30, .24, d1) * smooth(.55, .62, y) * smooth(.25, .1, z) * smooth(.3, .7, n[:, 1]); col = mix(col, hexc("#5f7433"), .0 * weed[:, None])
     c1, c2, _ = worley(p * V(1, 1.5, .8), 62, 9); crack = smooth(.10, .0, c2 - c1); f1, f2, _ = worley(p, 170, 12); peb = np.clip(f2 - f1, 0, .4) / .4; col = col * (.88 + .24 * fine)[:, None] * (1 - .05 * crack)[:, None]; s.ao = ao_field(b, p, n, .13, -.01); col = col * mix(.45, 1.06, s.ao)[:, None]
     def skin(r): c1, c2, _ = worley(r * V(1, 1.5, .8), 62, 9); f1, f2, _ = worley(r, 210, 12); k = 1 - .75 * smooth(ER * 1.8, ER * 1.3, np.linalg.norm(np.abs(r) * V(1, 1, 1) - EYE, axis=1)); return (.00050 * np.clip((c2 - c1) / .30, 0, 1) + .00042 * np.clip(f2 - f1, 0, .4) / .4) * k + .0012 * fbm(r, 30, 2) + .0008 * noise(r * V(1, 3, .6), 34, 1)
     rough = .50 + .12 * (fine - .5) + .20 * mud + .08 * crack - .06 * smooth(.45, .65, y); rough = mix(rough, .26, np.maximum(lip, smooth(ER * 1.35, ER * 1.1, ey))); rough = mix(rough, .6, weed); return col, np.concatenate([s.normals(skin, .0012), rough[:, None]], 1)

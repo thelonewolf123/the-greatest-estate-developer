@@ -15,7 +15,7 @@ uniform vec4 region_surf[8];                    // x roughness, y metallic, z sh
 uniform vec4 lining : source_color = vec4(.30, .22, .16, 1.0);
 uniform vec4 dirt_colour : source_color = vec4(.30, .23, .15, 1.0);
 uniform float dirt = 1.0;
-uniform float fold_depth = 1.25;
+uniform float fold_depth = 1.0;
 uniform float wet = 0.0;
 uniform float saturation = .80;                 // the game's film curve makes dyes louder than they are
 
@@ -75,16 +75,17 @@ void fragment() {
 
 	base = mix(vec3(dot(base, vec3(.27, .60, .13))), base, saturation);
 	base = max(base, vec3(0.0)) * (1.0 - .45 * wet);
-	float rough = clamp(mix(surf.x, surf.x * f.a * 1.18, .8) + grime * .2 - wear * .10 * surf.y - wet * .35, .16, 1.0);
+	float rough = clamp(mix(surf.x, surf.x * f.a * 1.18, .8) + grime * .2 - wear * .10 * surf.y - wet * .35, mix(.16, .34, surf.y), 1.0);
+	base *= mix(1.0, 0.52, surf.y);                                  // steel is darker than the sky it mirrors
 	float metal = surf.y * (1.0 - grime * .8) * (1.0 - back);
-	vec3 face = back > .5 ? -NORMAL : NORMAL;
+	vec3 face = NORMAL;                                              // Godot has already turned it towards us on a back face
 	p_soft = normalize(face);
 	vec3 nn = bend(face, TANGENT, BINORMAL, clamp(n, vec2(-.95), vec2(.95)));
 	NORMAL = nn;
 	Lit o = estate(base, nn, rough, metal, mix(.12, 1.0, occ), vec3(0.0), VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);
 	o.f0 = mix(vec3(mix(.022, .04, surf.y)) * (1.0 - .5 * surf.z), base, metal);
 	fuzz = surf.z; shut = occ;
-	shelter(o, nn, INV_VIEW_MATRIX, 1.0);
+	shelter(o, normalize(mix(nn, p_soft, 0.6)), INV_VIEW_MATRIX, 1.0);
 	PEOPLE_DONE(o);
 }
 

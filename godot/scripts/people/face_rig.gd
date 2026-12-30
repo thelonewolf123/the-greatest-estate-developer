@@ -5,6 +5,8 @@ extends Node
 
 const MOODS := {
 	"calm": {},
+	"worried": {"BrowSad": .55, "Frown": .15, "BrowUp": .15},
+	"warm": {"Smile": .30, "Squint": .10, "BrowUp": .10},
 	"grin": {"Smile": .85, "Squint": .25, "Teeth": .22, "BrowUp": .15},
 	"shock": {"Wide": 1.0, "BrowUp": 1.0, "Open": .55},
 	"deadpan": {"Blink": .24, "Press": .35, "BrowDown": .12},
@@ -48,6 +50,7 @@ func _ready() -> void:
 	Events.dialogue_line_shown.connect(_on_line)
 	Events.dialogue_finished.connect(_on_end)
 	Events.subtitles_finished.connect(_on_end.bind(null))
+	rest = str(figure.entry.get("rest", rest))
 	feel(rest)
 
 

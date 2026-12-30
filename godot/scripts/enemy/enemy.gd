@@ -296,23 +296,10 @@ func _build_model() -> void:
 		_model.add_child(ant)
 		ant.build(kind)
 	else:
-		_model.setup(model_path, model_height, tint)
+		_model.setup(kind if People.has(kind) else model_path, 0.0 if People.has(kind) else model_height, tint)
 		if kind == "newman":
-			var rig: Skeleton3D = _model.find_children("*","Skeleton3D",true,false)[0]
-			var hand := BoneAttachment3D.new()
-			rig.add_child(hand)
-			hand.bone_name = "forearm_R"
-			for part in [Vector3(.045,.87,.018),Vector3(.24,.035,.045),Vector3(.03,.23,.03)]:
-				var blade := MeshInstance3D.new()
-				var mesh := BoxMesh.new()
-				mesh.size = part
-				blade.mesh = mesh
-				blade.position.y = .79 if part.y>.5 else .35 if part.x>.1 else .24
-				var material := StandardMaterial3D.new()
-				material.albedo_color = Color("#d4e4ec" if part.y>.5 else "#b3914e")
-				material.metallic = .45
-				blade.material_override = material
-				hand.add_child(blade)
+			var arm := SwordArm.attach(_model)
+			arm.on = true
 
 
 func _build_hp_bar() -> void:

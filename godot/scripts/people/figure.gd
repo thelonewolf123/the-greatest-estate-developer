@@ -18,12 +18,17 @@ var _feel_in := 0.0
 var _felt_at := Vector3.INF
 var _was := Vector3.INF
 var _pace := 0.0
+var _far := 0                             ## 0 near enough to talk, 1 across a street, 2 down the valley, 3 out of sight
+var _under: MeshInstance3D                ## the dark between their feet and the floor
+var _owed := 0.0                          ## seconds the motions still have to catch up
+var _beat := 0
 
 
 func build(who: String, height := 0.0) -> bool:
 	id = who
 	entry = People.cast()[who]
-	var scene := load(People.DIR + who + ".glb") as PackedScene
+	var made: Array = entry.get("parts", [who])
+	var scene := load(People.DIR + made[0] + ".glb") as PackedScene
 	if scene == null:
 		push_warning("Figure: '%s' has no model" % who)
 		return false
@@ -31,8 +36,13 @@ func build(who: String, height := 0.0) -> bool:
 	add_child(root)
 	skeleton = root.find_children("*", "Skeleton3D", true, false)[0]
 	skeleton.name = "Skeleton3D"
+	var tall := float(entry.height)
+	if made.size() > 1:
+		_put_on_head(made[1])
+		tall = float(People.parts()[made[0]].height)
+		if height <= 0.0: height = float(entry.height)
 	if height > 0.0:
-		size = height / float(entry.height)
+		size = height / tall
 		root.scale = Vector3.ONE * size
 	skeleton.motion_scale = skeleton.get_bone_global_rest(skeleton.find_bone("hips")).origin.y / People.HIPS
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
@@ -53,11 +63,36 @@ func build(who: String, height := 0.0) -> bool:
 	skeleton.add_child(gaze)
 	for item: Array in entry.get("gear", []):
 		wear(str(item[0]), str(item[1]), item[2], item[3])
+	_under = MeshInstance3D.new()
+	_under.mesh = _patch()
+	_under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_under.visible = false
+	add_child(_under)
 	face = FaceRig.new()
 	face.name = "Expression"
 	face.figure = self
 	add_child(face)
 	return true
+
+
+## The head was cut for the same frame as the body, so its meshes simply join the body's skeleton.
+func _put_on_head(which: String) -> void:
+	var scene := load(People.DIR + which + ".glb") as PackedScene
+	if scene == null:
+		push_warning("Figure: no head '%s'" % which)
+		return
+	var other: Node3D = scene.instantiate()
+	var bones: Skeleton3D = other.find_children("*", "Skeleton3D", true, false)[0]
+	for e in ["eye_L", "eye_R"]:
+		var i := skeleton.find_bone(e)
+		skeleton.set_bone_rest(i, bones.get_bone_rest(bones.find_bone(e)))
+		skeleton.set_bone_pose_position(i, bones.get_bone_rest(bones.find_bone(e)).origin)
+	for mi: MeshInstance3D in bones.find_children("*", "MeshInstance3D", true, false):
+		bones.remove_child(mi)
+		mi.owner = null
+		skeleton.add_child(mi)
+		mi.skeleton = NodePath("..")
+	other.free()
 
 
 ## Hang a thing from a bone: place in metres from the bone and turn in degrees, for a person standing upright.
@@ -70,6 +105,31 @@ func wear(what: String, bone: String, at: Array, turn: Array) -> Node3D:
 	var place := Transform3D(Basis.from_euler(Vector3(deg_to_rad(turn[0]), deg_to_rad(turn[1]), deg_to_rad(turn[2]))), skeleton.get_bone_global_rest(skeleton.find_bone(bone)).origin + Vector3(at[0], at[1], at[2]))
 	mi.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * place
 	return mi
+
+
+static var _patch_mesh: PlaneMesh
+
+static func _patch() -> Mesh:
+	if _patch_mesh == null:
+		_patch_mesh = PlaneMesh.new()
+		_patch_mesh.size = Vector2(1.25, 1.25)
+		var m := ShaderMaterial.new()
+		m.shader = load(People.DIR + "contact.gdshader")
+		_patch_mesh.material = m
+	return _patch_mesh
+
+
+## Lay the patch on whatever they stand on.
+func _touch(space: PhysicsDirectSpaceState3D) -> void:
+	var foot := global_position
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(foot + Vector3.UP * .5, foot + Vector3.DOWN * .5, 1))
+	_under.visible = not hit.is_empty() and _far < 2
+	if hit.is_empty(): return
+	var up: Vector3 = hit.normal
+	var side := up.cross(Vector3.BACK).normalized()
+	_under.top_level = false
+	_under.global_transform = Transform3D(Basis(side, up, side.cross(up)).scaled(Vector3.ONE * size), Vector3(foot.x, hit.position.y, foot.z) + up * .012)
+	_under.set_instance_shader_parameter("depth", lerpf(.62, .34, _open_to.w))
 
 
 func part(name_: String) -> MeshInstance3D:
@@ -89,6 +149,13 @@ func _process(delta: float) -> void:
 	if _feel_in <= 0.0:
 		_feel_in = randf_range(.35, .55)
 		_feel_sky()
+		_step_back()
+	if _far > 0:
+		_owed += delta
+		_beat += 1
+		if _beat % [1, 2, 4, 8][_far] == 0:
+			player.advance(_owed)
+			_owed = 0.0
 	if not _open.is_equal_approx(_open_to):
 		_open = _open.lerp(_open_to, 1.0 - exp(-delta * 5.0))
 		for mi in _skins: mi.set_instance_shader_parameter("opening", _open)
@@ -105,17 +172,35 @@ func _process(delta: float) -> void:
 		player.speed_scale = 1.0
 
 
+## Nobody can see an eyelid from forty paces: further off, fewer moves a second and no face to run.
+const EYES_TO := 24.0
+
+func _step_back() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var off := cam.global_position.distance_to(global_position) if cam != null else 0.0
+	var now := 0 if off < 15.0 else (1 if off < 34.0 else 2)
+	if off > 6.0 and not cam.is_position_in_frustum(global_position + Vector3.UP) and not cam.is_position_in_frustum(global_position): now = 3
+	if part("Eyes") != null: part("Eyes").visible = off < EYES_TO
+	if now == _far: return
+	if _far == 0: _owed = 0.0
+	_far = now
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if now == 0 else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	face.set_process(now == 0)
+	gaze.active = now == 0
+
+
 ## Rays up and around find where the sky gets in: all round in a field, down a street, through a hall's windows.
 const FEELERS: Array[Vector3] = [Vector3(0, 1, 0), Vector3(.7, .7, 0), Vector3(-.7, .7, 0), Vector3(0, .7, .7), Vector3(0, .7, -.7), Vector3(.68, .26, .68), Vector3(-.68, .26, .68), Vector3(.68, .26, -.68), Vector3(-.68, .26, -.68)]
 
 func _feel_sky() -> void:
 	if not is_inside_tree() or not is_visible_in_tree(): return
 	var at := global_position + Vector3.UP * 1.5
+	var space := get_world_3d().direct_space_state
+	if space == null: return
+	_touch(space)
 	if at.distance_squared_to(_felt_at) < .16: return
 	var first := _felt_at == Vector3.INF
 	_felt_at = at
-	var space := get_world_3d().direct_space_state
-	if space == null: return
 	var way := Vector3.ZERO
 	var sky := 0.0
 	var all := 0.0

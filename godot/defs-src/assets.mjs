@@ -47,12 +47,13 @@ export const ASSETS = {
   drying_rack: { path: 'res://assets/models/buildings/drying_rack.glb', category: 'building', max_tris: 700, anims: [], materials: ['Timber', 'Cloth'] },
   sawpit_s0: { path: 'res://assets/models/buildings/sawpit_s0.glb', category: 'building', max_tris: 600, anims: [], materials: ['Timber', 'Soil'] },
   scaffold: { path: 'res://assets/models/buildings/scaffold.glb', category: 'building', max_tris: 400, anims: [], materials: ['Timber', 'Rope'] },
+  // Nobody in particular: CreatureModel dresses a different townsperson for each (scripts/people/people.gd).
   citizen_human: {
-    path: 'res://assets/models/citizens/citizen_human.glb',
+    path: 'res://assets/people/body_man_labourer.glb',
     category: 'citizen',
-    max_tris: 90000, // Sculta realistic anatomy (fingers, toes, veins); Godot mesh LOD on import
-    anims: ['Idle', 'Walk', 'Run', 'Work', 'Eat', 'Sleep', 'Talk', 'Death'],
-    materials: ['Skin', 'Hair', 'Tunic'],
+    max_tris: 16000,
+    anims: [], // the motions are shared: assets/people/motion.glb
+    materials: ['Skin', 'Cloth'],
   },
   // M5 agriculture
   hoe_iron: { path: 'res://assets/models/props/hoe_iron.glb', category: 'prop', max_tris: 150, anims: [], materials: ['Timber', 'Iron'] },

@@ -30,12 +30,12 @@ void fragment() {
 	c = mix(c, c * lin(lips.rgb), COLOR.a);
 	float grain = 0.55 + 0.9 * r.b;
 	c = mix(c, mix(c * 0.45, lin(stubble.rgb), 0.5), clamp(COLOR.b * stubble_mix * grain, 0.0, 0.85));
-	c = mix(c, lin(scalp.rgb) * (0.75 + 1.2 * grey), COLOR.g * scalp_mix);
+	c = mix(c, lin(scalp.rgb) * (0.40 + 0.60 * grey), COLOR.g * scalp_mix);
 	c *= mix(vec3(1.0), vec3(1.12, 0.78, 0.76), flush * (1.0 - COLOR.g));
 	float occ = COLOR.r;
 	c *= mix(vec3(1.02, 0.86, 0.80), vec3(1.0), smoothstep(0.15, 0.85, occ));        // creases glow warm, not grey
 	p_soft = normalize(NORMAL);
-	vec3 n = bend(NORMAL, TANGENT, BINORMAL, (r.rg * 2.0 - 1.0) * relief);
+	vec3 n = bend(NORMAL, TANGENT, BINORMAL, (r.rg * 2.0 - 1.0) * relief * (UV.x > 0.6885 && UV.y < 0.686 ? 0.18 : 1.0));      // the body's map is small and streaks along the arms
 	NORMAL = n;
 	float rough = clamp(r.b * 1.05 - wet * 0.3 - COLOR.a * 0.14, 0.25, 1.0);
 	Lit o = estate(c, normalize(mix(n, p_soft, 0.5)), rough, 0.0, mix(0.10, 1.0, occ * occ), vec3(0.0), VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);

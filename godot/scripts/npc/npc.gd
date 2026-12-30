@@ -467,8 +467,10 @@ func _build_model() -> void:
 	_model = CreatureModel.new()
 	_model.name = "Model"
 	add_child(_model)
-	_model.setup(model_path, model_height, tint, npc_id == "javier")
-	if Game.mode == "novel": preload("res://scripts/npc/tailoring.gd").fit(_model,npc_id)
+	var known := npc_id if People.has(npc_id) else People.called(display_name)
+	if known != "": _model.setup(known, 0.0)
+	else: _model.setup(model_path, model_height, {"npc": npc_id})
+	if _model.figure != null: _model.figure.face.names = [display_name] + _model.figure.face.names
 	_model.play("Idle")
 
 

@@ -452,7 +452,10 @@ def braid(G, path, R, period=.046, m=4, seg=None, taper=.45, width=.0125, tail_l
 SHORT = ((100, .003, .018, ("dense0", "short0"), .4, 3), (230, .007, .0125, ("short0", "short0", "dense1"), .75, 3), (260, .012, .0095, ("short0", "short1", "loose1"), 1., 4), (50, .014, .008, ("short1", "fine"), 1., 4))
 
 
-def crop(G, n=1., line="man", long=1., tex=1., side=1., mess=0., aside=.35, gap_=1., long_back=0.):
+BRISTLE = ((120, .003, .013, ("dense1", "short0"), .45, 3), (330, .006, .0085, ("short1", "loose1", "dense1"), .75, 3), (420, .009, .0065, ("short1", "loose1", "fine"), 1., 3), (90, .011, .0060, ("fine", "wisp1"), 1., 3))
+
+
+def crop(G, n=1., line="man", layers=None, long=1., tex=1., side=1., mess=0., aside=.35, gap_=1., long_back=0., lift=1.):
     """Short back and sides, a couple of fingers of textured hair on top."""
     H, r = G.H, G.r; base_ = cropped(H, fwd=.45); hi = lambda q: step(q[:, 1], 1.688, 1.718)
     def f(p, s):
@@ -460,7 +463,7 @@ def crop(G, n=1., line="man", long=1., tex=1., side=1., mess=0., aside=.35, gap_
         if mess: d = d + mess * hi(p)[:, None] * np.stack([np.sin(p[:, 0] * 130 + p[:, 2] * 60 + 1), .3 * np.sin(p[:, 2] * 150), np.cos(p[:, 0] * 90 - p[:, 2] * 110 + 2)], 1)
         return d
     clipped(G, n, line, f, 330, .028 * side, 1.697)
-    layered(G, n, line, f, lambda q: .020 + (.028 * long) * (.45 * hi(q) + .55 * step(q[:, 1], 1.70, 1.738)) * (1 - .3 * step(.03 - q[:, 2], 0, .05)) + .003 * long * step(q[:, 2], .08, .13), SHORT, vol=lambda q: .25 + (.80 + .35 * long) * hi(q), up=.42 + .10 * tex, rise=.016,
+    layered(G, n, line, f, lambda q: .020 + (.028 * long) * (.45 * hi(q) + .55 * step(q[:, 1], 1.70, 1.738)) * (1 - .3 * step(.03 - q[:, 2], 0, .05)) + .003 * long * step(q[:, 2], .08, .13), layers or SHORT, vol=lambda q: (.25 + (.80 + .35 * long) * hi(q)) * lift, up=(.42 + .10 * tex) * lift, rise=.016 * lift,
             gravity=lambda s: .1 + .30 * long * s, cling=.45, lock=.24 * tex, nlocks=130, wave=.0010 * long, loose=.0018 * tex, gap=.0015, edge=.001, vary=.32, dens=lambda q, k: .06 + .94 * step(q[:, 1] + .062 * step(azimuth(q), 95, 130) * long_back, 1.680, 1.700), after=None)
     edging(G, n * 1.4, line, f, 90, (.009, .020), .003, .009, cells=("short1", "fine"), grav=.05, loose=.0015)
 
@@ -644,9 +647,9 @@ def kid_pigtails(G, n=1., line="woman"):
     baby_hairs(G, n, line, around_ear(H, f))
 
 
-STYLES = {"sleek": dict(fn=sleek), "sleek2": dict(fn=sleek, args=dict(px=.038, fwd=.90, long=1.04, fall=1.0)), "swept": dict(fn=crop, args=dict(long=2.3, tex=.75, mess=.14, aside=1.15)), "fringe": dict(fn=crop, args=dict(long=2.7, tex=.8, mess=.18, aside=.55, long_back=1.)), "silver": dict(fn=straight, args=dict(px=.024, long=.66)), "crop": dict(fn=crop), "sidepart": dict(fn=sidepart), "tousled": dict(fn=tousled), "straight": dict(fn=straight), "bedhead": dict(fn=bedhead), "curly": dict(fn=curly), "shaggy": dict(fn=shaggy),
+STYLES = {"sleek": dict(fn=sleek), "sleek2": dict(fn=sleek, args=dict(px=.038, fwd=.90, long=1.04, fall=1.0)), "swept": dict(fn=crop, args=dict(long=2.3, tex=.75, mess=.14, aside=1.15)), "fringe": dict(fn=crop, args=dict(long=2.7, tex=.8, mess=.18, aside=.55, long_back=1.)), "silver": dict(fn=straight, args=dict(px=.024, long=.66)), "crop": dict(fn=crop, args=dict(tex=.5, lift=.58, long=.85, layers=BRISTLE)), "sidepart": dict(fn=sidepart), "tousled": dict(fn=tousled), "straight": dict(fn=straight), "bedhead": dict(fn=bedhead), "curly": dict(fn=curly), "shaggy": dict(fn=shaggy),
           "receding": dict(fn=receding, line="receding", tint=.8, thin=.45), "ring": dict(fn=ring, line="ring", tint=.8), "tied": dict(fn=tied), "long_man": dict(fn=long_man),
-          "updo": dict(fn=updo, line="woman"), "braid": dict(fn=long_braid, line="woman"), "bun": dict(fn=bun, line="woman", args=dict(part=.004)), "wavy_long": dict(fn=flowing, line="woman"), "bob": dict(fn=bob, line="woman"),
+          "updo": dict(fn=updo, line="woman"), "braid": dict(fn=long_braid, line="woman"), "bun": dict(fn=bun, line="woman"), "wavy_long": dict(fn=flowing, line="woman"), "bob": dict(fn=bob, line="woman"),
           "grey_bun": dict(fn=bun, line="woman", args=dict(c=(0., 1.715, -.055), R=.025, neat=1.6)), "kid_messy": dict(fn=kid_messy), "kid_pigtails": dict(fn=kid_pigtails, line="woman")}
 
 
@@ -669,8 +672,8 @@ def beard(person, style="full", seed=1, budget=1.):
     roots = []; small = {"full": 1, "goatee": .42, "moustache": .22}[area]; full = area != "moustache"
     def lay(cnt, inset, L, lift, wd, cells, seg, shade, up, gather, even=None, back=0., hold=.3, jitter=.0012):
         p, nn, ref = H.scatter(max(8, int(cnt * budget * small)), lambda q: step(beard_d(q, area), inset, inset + .006) * (q[:, 1] > 1.50) * (.62 + .38 * ((q[:, 1] > 1.570) & (np.abs(q[:, 0]) < .040))), r); ck = step(beard_d(ref, area), 0, .02); lip = (ref[:, 1] > 1.572) & (ref[:, 2] > .13)
-        ln = L(ref, ck) * r.uniform(.78, 1.22, len(p)); ln = np.where(lip, np.minimum(ln, .015 if full else .021), ln); p0 = p - norm(tangent(H, p, f(p, 0))) * ln[:, None] * back
-        P = grow(H, p0, nn, ln, f, lift(ref, ck), steps=16, rise=.010, up=up, gravity=lambda s: .1 + .4 * s, cling=hold, keep=.0010); P, _ = locks(P, 60, gather, r); P = fray(P, jitter, r)
+        ln = L(ref, ck) * r.uniform(.78, 1.22, len(p)); ln = np.where(lip, np.minimum(ln, .012 if full else .016), ln); p0 = p - norm(tangent(H, p, f(p, 0))) * ln[:, None] * back
+        P = grow(H, p0, nn, ln, f, lift(ref, ck) * np.where(lip, .35, 1.), steps=16, rise=.010, up=up * (1. if full and area == "full" else .5), gravity=lambda s: .1 + .4 * s, cling=hold, keep=.0010); P, _ = locks(P, 60, gather, r); P = fray(P, jitter, r)
         roots.append((p, P)); G.ribbons(clear(H, P, .0010), np.where(lip, np.minimum(wd, .0085), wd), cells, seg=seg, layer=shade, twist=.12 if even else .3, even=even, puff=.1 if even else .4, taper=0. if even else .2)
     for k, h in enumerate((.0010, .0026, .0044)): lay(120, -.001 + .0008 * k, lambda q, c: np.full(len(q), .022), lambda q, c: h * (.5 + .5 * c), .021, ("beard0", "beard1", "beard1"), 2, .85, .1, .0, even=.45, back=.30, hold=.9)
     bulk = b["bulk"]; mid = lambda q, c: .009 + (long - .008) * (.35 + .65 * chin(q)) * (.45 + .55 * c)

@@ -28,6 +28,7 @@ const OUTLINE_WIDTH := 0.006  ## metres at the model's final size
 ## Anybody in assets/people/cast.json is built as a Figure instead, whatever folder the path names.
 func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = false) -> void:
 	var who := path.get_file().get_basename()
+	if who in ["citizen_human", "townsfolk"]: who = People.passerby(absi(hash(tint)) % 9973)      # nobody in particular
 	if People.has(who):
 		figure = Figure.new()
 		figure.name = "Figure"

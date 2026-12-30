@@ -372,9 +372,8 @@ func _residents() -> void:
 		var actor := CreatureModel.new()
 		add_child(actor)
 		var n := walkers.size()
-		# Each resident gets their own skin, hair, clothes and hat (Townsfolk).
-		actor.setup("res://assets/models/citizens/citizen_human.glb",1.64+n%4*.06,Townsfolk.tint(n))
-		Townsfolk.accessorize(actor,n)
+		# Each resident gets their own face, hair and clothes (People).
+		actor.setup(People.passerby(n), 0.0)
 		var y := 9.0 if route[0]<-200 else 6.0
 		var a := Vector3(route[0],y,route[1])
 		var b := Vector3(route[2],y,route[3])

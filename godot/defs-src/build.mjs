@@ -172,8 +172,8 @@ for (const [id, a] of Object.entries(ASSETS)) {
   const w = `asset ${id}`
   need(ID_RE.test(id), `${w}: bad id`)
   if (!a) { need(false, `${w}: definition`); continue }
-  need(isStr(a.path) && a.path.startsWith('res://assets/models/') && a.path.endsWith('.glb'),
-    `${w}: path must be res://assets/models/...glb`)
+  need(isStr(a.path) && /^res:\/\/assets\/(models|people)\//.test(a.path) && a.path.endsWith('.glb'),
+    `${w}: path must be res://assets/models/...glb or res://assets/people/...glb`)
   need(ASSET_CATEGORIES.includes(a.category), `${w}: category ${a.category}`)
   need(isInt(a.max_tris) && a.max_tris > 0, `${w}: max_tris must be int > 0`)
   need(Array.isArray(a.anims) && a.anims.every(isStr), `${w}: anims must be strings`)
