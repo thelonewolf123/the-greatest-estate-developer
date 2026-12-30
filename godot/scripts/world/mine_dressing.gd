@@ -52,6 +52,31 @@ func _in(id: String, at: Transform3D, far: float, own_light := true) -> MeshInst
 	return node
 
 
+## Black all round the galleries, a step behind the rock: two pieces never meet to the hair, and the sky would
+## glimmer through. Open towards the mouth.
+func _sleeve() -> void:
+	var at := SurfaceTool.new()
+	at.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := []                       # x, half width, height
+	for q in [[WEST + 8.4, 6.3, 8.0], [331.0, 6.3, 8.0], [331.0, 11.4, 9.5], [372.0, 11.4, 9.5], [372.0, .1, 0.0]]:
+		rings.append([Vector3(q[0], FLOOR - 1.7, MID - q[1]), Vector3(q[0], FLOOR - 1.7, MID + q[1]), Vector3(q[0], FLOOR + q[2], MID + q[1]), Vector3(q[0], FLOOR + q[2], MID - q[1])])
+	for k in rings.size() - 1:
+		var a: Array = rings[k]
+		var b: Array = rings[k + 1]
+		for i in 4: for p: Vector3 in [a[i], b[i], b[(i + 1) % 4], a[i], b[(i + 1) % 4], a[(i + 1) % 4]]: at.add_vertex(p)
+	var black := StandardMaterial3D.new()
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	black.albedo_color = Color.BLACK
+	black.disable_fog = true
+	black.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var node := MeshInstance3D.new()
+	node.mesh = at.commit()
+	node.material_override = black
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 320.0 - SEEN
+	add_child(node)
+
+
 func _tunnel() -> void:
 	# From the road all of it goes dark at once, or one would see daylight at the far end.
 	for i in PIECES.size(): _in(PIECES[i], Transform3D(Basis.IDENTITY, Vector3(WEST + 4 + i * 8, FLOOR, MID)), WEST + 4 + i * 8 - SEEN)
@@ -67,6 +92,7 @@ func _tunnel() -> void:
 		lamp.distance_fade_begin = 30
 		lamp.distance_fade_length = 8
 		add_child(lamp)
+	_sleeve()
 	# From the road the galleries aren't drawn yet: only the dark of them.
 	var dark := EstateSkin.put(self, "dark_door", Transform3D(Basis(Vector3.UP, -PI / 2).scaled(Vector3(1, 2.4, 4.6)), Vector3(WEST + 6, FLOOR, MID)), 420.0, null, false)
 	if dark: dark.visibility_range_begin = WEST + 5 - SEEN

@@ -65,27 +65,16 @@ def fountain(seed=0):
     return m
 
 LEAF_ = ("#3f5f2c", "#4c6e34", "#37562a", "#587a3c")
-def greenery(m, box_, at, n, size=.095, dark=.34):
-    """A clipped block of box: a dark core and its leaves, standing every way."""
-    at = np.asarray(at, float); s = np.asarray(box_, float); r = m.rng; m.slab(at, s * .93, "smooth", dye(LEAF_[2], v=dark))
-    area = np.array([s[1] * s[2], s[0] * s[2] * 1.2, s[0] * s[1]]); area = area / area.sum() * .5
-    for i in range(n):
-        ax = r.choice(3, p=area / area.sum()); sg = 1 if ax == 1 or r.random() < .5 else -1; p = (r.random(3) - .5) * s; p[ax] = sg * s[ax] / 2 * r.uniform(.93, 1.05); nn = np.zeros(3); nn[ax] = sg; way = unit(nn * .8 + r.normal(0, .6, 3)); side = unit(np.cross(way, r.normal(0, 1, 3))) * size * r.uniform(.35, .55); tip = way * size * r.uniform(.8, 1.4); q = at + p; m.flat([q, q + tip * .5 + side, q + tip, q + tip * .5 - side], unit(nn + way * .4), "smooth", dye(LEAF_[i % 4], v=r.uniform(.65, 1.2)))
-
-def hedge(seed=0): m = Mesh(seed + 3031); greenery(m, (2.4, .78, .52), (0, .40, 0), 1100, .12, .32); return m
 def cone(seed=0):
-    """A clipped cone of box in a marble tub."""
-    m = Mesh(seed + 3033); slab_(m, (0, .22, 0), (.62, .44, .62), 1.0, .02, .3); slab_(m, (0, .46, 0), (.70, .07, .70), 1.05, .02); r = m.rng; H, R = 1.5, .36; m.lathe([(R * .9, 0), (.0002, H * .95)], 9, "smooth", dye(LEAF_[2], v=.5), (0, .48, 0))
-    for i in range(620): t = 1 - math.sqrt(r.random()); a = r.uniform(0, tau); d = np.array([math.cos(a), .25, math.sin(a)]); q = np.array([0, .48 + H * t, 0]) + d * [1, 0, 1] * R * (1 - t) * r.uniform(.92, 1.06); way = unit(d + r.normal(0, .5, 3)); side = unit(np.cross(way, r.normal(0, 1, 3))) * .032; m.flat([q, q + way * .04 + side, q + way * .09, q + way * .04 - side], unit(d + way * .4), "smooth", dye(LEAF_[i % 4], v=r.uniform(.65, 1.2)))
+    """A marble tub; the shorn box in it is plants.py's box_cone."""
+    m = Mesh(seed + 3033); slab_(m, (0, .22, 0), (.62, .44, .62), 1.0, .02, .3); slab_(m, (0, .46, 0), (.70, .07, .70), 1.05, .02); disc(m, .485, .29, "soil", tn(.9), 12)
     return m
 
 def bed(seed=0):
-    """A parterre 3 by 3 with its inner corner (towards +X +Z) cut away for the fountain."""
+    """A parterre 3 by 3: earth and flowers; its low hedges are plants.py's box_bed."""
     m = Mesh(seed + 3041); m.slab((0, .05, 0), (2.7, .10, 2.7), "soil", tn(1.1), open=("-y",))
-    for s in (-1, 1): greenery(m, (3.0, .30, .22), (0, .16, s * 1.42), 420, .085); greenery(m, (.22, .30, 2.7), (s * 1.42, .16, 0), 380, .085)
-    greenery(m, (.9, .34, .20), (0, .18, 0), 130, .085); greenery(m, (.20, .34, .9), (0, .18, 0), 130, .085)
     for i, (x, z) in enumerate(((-.72, -.72), (.72, -.72), (-.72, .72), (.72, .72))): plants(m, (x, .09, z), .52, .52, 46, seed + i * 7, BLOOMS[(seed + i) % 5], .30)
-    m.add(cone(seed), (0, 0, 0), None, .62); return m
+    return m
 
 def tent(seed=0, w=3.2, h=2.1, colour=WINE):
     """A striped pavilion, its front (+Z) tied open on a table with wine."""
@@ -138,7 +127,7 @@ def paving(seed=0, L=12.0, W=8.0):
     return m
 
 EXPORT = {k: (globals()[f], dict(k_=q, **o)) for k, (f, q, o) in {
-    "lac_rail": ("rail", .7, {}), "lac_gate": ("gate", .8, {}), "lac_urn": ("urn", .8, {}), "lac_fountain": ("fountain", 1, {}), "lac_hedge": ("hedge", 1, {}), "lac_cone": ("cone", 1, {}), "lac_bed": ("bed", .55, {}),
+    "lac_rail": ("rail", .7, {}), "lac_gate": ("gate", .8, {}), "lac_urn": ("urn", .8, {}), "lac_fountain": ("fountain", 1, {}), "lac_cone": ("cone", 1, {}), "lac_bed": ("bed", .8, {}),
     "lac_tent": ("tent", .7, {}), "lac_coach": ("coach", .8, {}), "lac_standard": ("standard", .8, {}), "lac_paving": ("paving", 1, {}), "lac_path": ("paving", 1, dict(seed=3, L=10.0, W=3.0))}.items()}
 P_.EXPORT = EXPORT; P_.INDOOR = []
 

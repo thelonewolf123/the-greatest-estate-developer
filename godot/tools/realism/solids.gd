@@ -85,7 +85,7 @@ func _ready() -> void:
 const LOOSE := ["_in", "street_", "win_", "ondol_", "ice_tools", "sand_ring", "water", "_far", "_shade", "_out", "drape", "lac_floor", "lac_path", "lac_pav", "lac_roof", "circle", "trap_", "glass", "field_tile", "road_bed", "road_sett", "road_peg", "peat_", "sod", "pulp", "lilies", "dig_hole", "drain_hole", "dirt", "daub", "gutter", "ice_floor", "ice_skin", "ice_turf", "scum", "tarn", "swamp", "loaf", "mug", "tag", "gas_vent", "shore_peg", "survey", "aq_far", "aq_top", "aq_arch", "aq_shores", "ww_ditch", "ww_levee", "ww_race", "cat", "goat", "sheep", "onions", "cabbage", "pumpkin", "boots", "shovel", "pick", "rake", "hammer", "axe", "slot_", "curtain", "letters", "lantern", "headworks"]
 
 func _shapes() -> void:
-	var out := {}
+	var out := {"box_hedge": [[0, .42, 0, 2.4, .84, .54]], "box_bed": [[0, .2, 1.42, 3.05, .4, .24], [0, .2, -1.42, 3.05, .4, .24], [1.42, .2, 0, .24, .4, 2.6], [-1.42, .2, 0, .24, .4, 2.6], [0, .5, 0, .5, 1.0, .5]]}
 	var n := 0
 	for file in DirAccess.get_files_at("res://assets/models/estate"):
 		var id := file.get_basename()

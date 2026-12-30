@@ -279,7 +279,7 @@ static func heating(root: Node3D, stage: int, count: int) -> void:
 	if stage == 4: _ghost(root, "ondol_firebox_lit", _at(1.52, 0, 1.4), 40)
 	if not done: return
 	_put(root, "ondol_clay" if Game.mode == "novel" else "ondol_seal", Transform3D.IDENTITY, 45, false)
-	if novel and Sim.world.flags.estate.district.fault == "ondol": return
+	if novel and Sim.world and Sim.world.flags.estate.district.fault == "ondol": return
 	var glow := OmniLight3D.new()
 	glow.position = Vector3(.95, .42, 1.4)
 	glow.light_color = Color("ff9a48")
@@ -906,19 +906,21 @@ static func _grounds(root: Node3D) -> void:
 	_put(root, "lac_path", _at(11.5, .01, 0), 120, false)
 	_put(root, "lac_paving", _at(0, .012, 13.6), 130, false)
 	_put(root, "lac_fountain", _at(0, .02, 13.8), 150)
-	_many(root, "lac_bed", [on.call(-8.6, 13.0), on.call(8.6, 16.0 - 3.0, PI)], 110)
-	_many(root, "lac_bed", [on.call(-12.6, 9.6, .5), on.call(12.6, 9.6, -.5)], 110)
+	var beds := [on.call(-8.6, 13.0), on.call(8.6, 13.0, PI), on.call(-12.6, 9.6, .5), on.call(12.6, 9.6, -.5)]
+	_many(root, "lac_bed", beds, 110)
+	Plants.scatter(root, "box_bed", beds, 110, true)
 	_many(root, "lac_urn", [on.call(-3.3, 10.1), on.call(3.3, 10.1), on.call(15.6, -3.1), on.call(15.6, 3.1), on.call(6.9, -1.9), on.call(6.9, 1.9)], 110)
 	var cones := []
 	for x in [9.0, 11.6, 14.0]: for s in [-1, 1]: cones.append(on.call(x, s * 2.4, x))
 	for x in [-5.6, 5.6]: cones.append(on.call(x, 17.0, x))
 	_many(root, "lac_cone", cones, 100)
+	Plants.scatter(root, "box_cone", cones.map(func(t: Transform3D) -> Transform3D: return t.translated_local(Vector3(0, .48, 0))), 100, true)
 	var hedges := []
 	for i in 13:
 		var a := deg_to_rad(lerpf(128, 296, i / 12.0))
 		var p := MIDDLE + Vector2(cos(a), sin(a)) * (RING - 1.5)
 		hedges.append(on.call(p.x, p.y, -a - PI / 2).scaled_local(Vector3(1.28, 1.15, 1)))
-	_many(root, "lac_hedge", hedges, 110)
+	Plants.scatter(root, "box_hedge", hedges, 110, true)
 	_many(root, "lac_tent", [on.call(-11.4, .2, 1.45), on.call(-10.4, -6.6, .95)], 160)
 	_put(root, "lac_coach", on.call(11.0, -7.6, 2.5), 130)
 	_strew(root, [["street_lantern", -4.6, 10.0, 0], ["street_lantern", 4.6, 10.0, 0], ["stone_bench", -5.6, 13.6, PI / 2], ["stone_bench", 5.6, 13.6, -PI / 2], ["hitching_post", 13.4, -5.0, .4], ["trough", 14.6, -6.6, 1.2], ["bucket", 13.6, -7.2, 0],
