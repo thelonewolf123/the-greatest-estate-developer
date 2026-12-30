@@ -52,7 +52,9 @@ func _ready() -> void:
 	var last := -1; var stuck := 0
 	for step in 4000:
 		var board := get_tree().get_first_node_in_group("site_board") as SiteBoard
-		if board and board.visible: board.accept()
+		if board and board.visible:
+			if board.key == "ondol" and not board.inspect: board.cycle("bed",2,4)
+			board.accept()
 		if main.subtitles.is_busy():
 			Input.action_press("next_banter")
 			await f(2)

@@ -98,6 +98,13 @@ func active() -> Dictionary:
 
 ## One line for the HUD under the chapter's goal ("" when nothing to say).
 func hud_line() -> String:
+	var e: Dictionary = Sim.world.flags.get("estate",{}) if Sim.world else {}
+	var district: Dictionary = e.get("district",{})
+	if district.get("fault","") != "":
+		return "Repair · Reseal the hearth behind the tavern" if district.fault == "ondol" else "Repair · Clear the ditch at the road’s end"
+	if e.get("done",{}).has("hall") and not e.done.has("orders"):
+		if not district.found.has("clay"): return "Optional ◆ Find sealing clay behind the tavern to keep rain out"
+		if not district.found.has("plans"): return "Optional ◆ Find the mason’s book by the guild woodpile"
 	var j := active()
 	if not j.is_empty():
 		var st := status(j)
@@ -120,6 +127,8 @@ func hud_line() -> String:
 ## Compass marks: [position, is_active].
 func compass_points() -> Array:
 	var out := []
+	var street := get_tree().get_first_node_in_group("first_street")
+	if street and is_instance_valid(street.repair_site): out.append([street.repair_site.global_position,true])
 	var a := active()
 	for j in jobs():
 		var st := status(j)
@@ -223,6 +232,9 @@ func _on_npc_talked(npc_id: String) -> void:
 				if s.get("terms","") == "Gift":
 					points = 10
 					s.memory += " You never took a coin."
+					var street := get_tree().get_first_node_in_group("first_street")
+					if street and j.id == "warm_ivy": street.quip("gift")
+					e.district.bonus += 1
 				elif s.get("terms","") == "Premium":
 					points = -5
 					s.memory += " We’re still paying for it."

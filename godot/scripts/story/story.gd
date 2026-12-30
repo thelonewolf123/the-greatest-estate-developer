@@ -817,7 +817,14 @@ func _on_npc_talked(npc_id: String) -> void:
 func project_step() -> Array:
 	var q := current()
 	if q.get("type") != "project": return []
-	return Game.Estate.plan(q.id)[int(Sim.world.flags.estate.stage)]
+	var e: Dictionary = Sim.world.flags.estate
+	var step: Array = Game.Estate.plan(q.id)[int(e.stage)]
+	if Game.mode == "novel" and q.id == "road" and e.stage == 0:
+		var i := clampi(int(e.count),0,2)
+		step = step.duplicate()
+		step[1] = ["Check the wardrobe seal","Read the creditors’ demand","Check the bed for a notice"][i]
+		step[4] = ["A red seal means the creditors can take it.","The estate owes %d silver. The treasury holds %d." % [e.debt,e.cash],"They’re taking the bed too. Find out whose name is on these papers."][i]
+	return step
 
 func work_point() -> Vector3:
 	var q := current()
@@ -837,11 +844,15 @@ func step_progress() -> Vector2i:
 	if step.is_empty(): return Vector2i.ZERO
 	return Vector2i(int(Sim.world.flags.estate.get("count", 0)), Game.Estate.step_count(step))
 
+func work_reach() -> float:
+	if Game.mode == "novel" and current().get("id","") == "ondol" and Sim.world.flags.estate.stage == 1: return 1.1
+	return 2.25
+
 func can_work(action: String) -> bool:
 	var step := project_step()
 	if step.is_empty() or step[0] != action or _ready_id != current().id or _completing_id != "": return false
 	if Game.player.input_locked or _dialogue_open() or Sim.world.flags.estate.remaining > 0: return false
-	return Game.player.global_position.distance_to(work_point()) < 2.25
+	return Game.player.global_position.distance_to(work_point()) < work_reach()
 
 func work(action: String) -> bool:
 	if not can_work(action): return false
@@ -849,7 +860,8 @@ func work(action: String) -> bool:
 	var e: Dictionary = Sim.world.flags.estate
 	if Game.mode == "novel" and action == "stake":
 		var board := get_tree().get_first_node_in_group("site_board") as SiteBoard
-		if board and board.offer(q.id,e): return true
+		var clearing: bool = q.id == "ondol" and e.stage == 4 and e.count == 0
+		if not clearing and board and board.offer(q.id,e): return true
 	if Game.Estate.COST.has(q.id) and e.stage == 0:
 		Game.Estate.deliver(e,q.id)
 		Events.toast.emit(e.delivery + " delivered on site")

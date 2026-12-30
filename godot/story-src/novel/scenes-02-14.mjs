@@ -39,7 +39,7 @@ export default {
    [N('Client: the tavern owner. Contractor: Lloyd Frontera. Site: the empty yard behind the tavern. Price: last night’s damage, written off.'), T('Kim Suho, civil engineering student, has signed his first contract in this world. Small. But big money always starts with construction.', {mood:'grin'})],
    [N('Grey on top. A few centimetres down, a rich reddish-brown.'), T('Hwangto. Yellow clay: holds heat, breathes, cleans the air. Ondol’s best friend, free, in the backyard. Jackpot.', {mood:'grin'}), J('I have never seen you handle dirt before, my lord.')],
   ],
-  plan_extra: [['stake','Test the soil behind the tavern',[0,-4],1,'Squeeze a fistful of earth from the yard where the room will stand.']],
+  plan_extra: [['attack','Dig a test pit behind the tavern',[0,-4],1,'Use the shovel. Damp ground steals heat unless you lay a gravel bed.']],
   outro: [
    N('Lloyd brushes the clay off his hands. Javier, who has said nothing since the tavern, breaks the silence.'),
    J('He is an honest man, and a desperate one. Desperate people misjudge. They are easy prey for anyone with bad intentions.'),

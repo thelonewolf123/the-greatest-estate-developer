@@ -722,7 +722,7 @@ func _tick_quest() -> void:
 			if reps.y > 1: label += "  %d/%d" % [reps.x, reps.y]
 			var prompt := Inputs.prompt(step[0], label)
 			if e.remaining > 0: prompt = "Working…  " + label
-			elif distance >= 2.25: prompt = "%s  •  %d m away" % [label, ceili(distance)]
+			elif distance >= (Game.story.work_reach() if Game.mode == "novel" else 2.25): prompt = "%s  •  %d m away" % [label, ceili(distance)]
 			elif Game.story.can_work(step[0]):
 				# In range: say it in the middle of the screen too, with what it does.
 				_task_prompt = Inputs.prompt(step[0], label)

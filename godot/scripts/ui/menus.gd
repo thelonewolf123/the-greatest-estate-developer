@@ -1060,10 +1060,19 @@ func _refresh_people() -> void:
 	list.add_child(_label("%s   •   %d soldiers   •   %d paid hands" % [e.shift,e.soldiers,e.workers],16,ACCENT))
 	list.add_child(_label("Floors installed %d   •   Coal loads sold %d" % [e.floors,e.coal],15,SUBTLE))
 	if Game.mode == "novel":
+		var district: Dictionary = e.district
+		list.add_child(_label(["Under seizure","A warm room","A growing market","Debt free"][Neighbourhood.milestone(e)],19,ACCENT))
 		list.add_child(_label("Town trust %+d   ·   Better rates for crews at +15" % e.trust,16,ACCENT))
 		if e.has("sale"):
 			list.add_child(_label(EstateLife.summary(e),14,SUBTLE))
 			if e.get("advance",0): list.add_child(_label("%d silver prepaid against final bills" % e.advance,14,SUBTLE))
+		if district.fault != "":
+			list.add_child(_label("Repairs needed · "+("Tavern hearth" if district.fault == "ondol" else "Road ditch"),16,ACCENT))
+		for id in Neighbourhood.DISCOVERIES:
+			var clue: String = {"clay":"Sealing clay · behind the tavern","plans":"Mason’s notes · guild woodpile","cart":"Delivery cart · model room lane"}[id]
+			list.add_child(_label(("✓ " if district.found.has(id) else "◆ ")+clue,15,SUBTLE))
+		if district.training != "": list.add_child(_label("Crew technique · "+district.training,15,ACCENT))
+		if district.bonus: list.add_child(_label("Families you helped · +%d floors per shift" % district.bonus,15,ACCENT))
 		for k in e.works:
 			list.add_child(_label("%s   ·   %s" % [EstateLife.WORKS[k].capitalize(),e.works[k].get("score","In progress")],15,SUBTLE))
 	if e.active != "": list.add_child(_label(e.delivery+" on site",15,SUBTLE))
@@ -1078,6 +1087,12 @@ func _refresh_people() -> void:
 		if e.done.has(k): list.add_child(_label("✓  "+str(Data.quests[Data.quest_index(k)].title),15,ACCENT))
 
 	if Game.mode == "novel":
+		var homes: Array = e.district.homes
+		if not homes.is_empty():
+			list.add_child(_label("Local rooms · %d signed" % homes.size(),17,ACCENT))
+			for i in range(maxi(0,int(e.floors)-3),mini(homes.size(),int(e.floors)+3)):
+				var home: Dictionary = homes[i]
+				list.add_child(_label("Nº %d / %d   %s   ·   %s   ·   %s" % [home.address,home.room,home.family,home.type,"Warm" if home.warm else "Waiting"],15,SUBTLE))
 		for entry in e.history.values():
 			var row := _label("%+d   %s" % [entry.change,entry.line],15,SUBTLE)
 			row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1090,6 +1105,7 @@ func _reassign() -> void:
 
 func _repay() -> void:
 	Game.Estate.repay(Sim.world.flags.estate)
+	Game.save()
 	_refresh_people()
 
 func _update_map() -> void:
