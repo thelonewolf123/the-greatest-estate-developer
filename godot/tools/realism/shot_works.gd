@@ -4,6 +4,8 @@ extends Node
 ##   GD=... gd.sh --resolution 1280x720 res://tools/realism/shot_works.tscn -- <outdir> <views.json> [only,only]
 ## A view: {"name","eye":[x,metres above ground,z],"at":[...],"fov":65,"hour":10,"rain":0,"on":"arches",
 ##   "sites":{"arches":20},"heating":[3,2],"road":4,"tunnel":4,"done":["drain"],"polluted":true,"town":true}
+## Or as the story stands: {"job":"drain","stage":1,"count":2} puts up every site as the player finds it
+## at that point ("job":"after:drain": just finished); "sites" then only picks which to draw.
 ## With "on", eye and at are measured from that place (y still from the ground below them; "lift":true: from the place).
 var world: World
 var cam := Camera3D.new()
@@ -20,6 +22,7 @@ func _ready() -> void:
 	if only.size(): views = views.filter(func(v: Dictionary) -> bool: return only.has(v.name))
 	Game.use_test_save_root("shot_works")
 	Game.mode = "novel"
+	Data.select_campaign("novel")
 	world = World.new()
 	world.name = "World"
 	add_child(world)
@@ -74,6 +77,9 @@ func _spot(p: Array, o: Vector3, from_place: bool) -> Vector3:
 
 
 func _build(v: Dictionary) -> void:
+	if v.has("job"):
+		_story(v)
+		return
 	var key := str([v.get("sites"), v.get("heating"), v.get("road"), v.get("tunnel"), v.get("done"), v.get("polluted")])
 	if key == built: return
 	built = key
@@ -87,7 +93,12 @@ func _build(v: Dictionary) -> void:
 	var bare: Array = []
 	for id in v.get("sites", {}): bare.append_array(EstateWorks.bare(id, int(v.sites[id]), e, world.place_position(id)))
 	grass.set_clear_rects(bare, "works")
-	# what it costs, on its own
+	EstateSteps.open_ground([])
+	_cost(key)
+
+
+## What it costs, on its own.
+func _cost(key: String) -> void:
 	var parts := 0
 	var tris := 0
 	for g in works.find_children("*", "GeometryInstance3D", true, false):
@@ -98,6 +109,49 @@ func _build(v: Dictionary) -> void:
 			parts += 1
 			tris += _tris(g.multimesh.mesh) * g.multimesh.instance_count
 	print("WORKS %s  %d drawn things  %d triangles at full detail" % [key, parts, tris])
+
+
+## Every job before this one done, this one at the given step.
+func _story(v: Dictionary) -> void:
+	var job := str(v.job)
+	var over := job.begins_with("after:")
+	job = job.trim_prefix("after:")
+	var key := str([job, over, v.get("stage", 0), v.get("count", 0), v.get("sites")])
+	if key == built: return
+	built = key
+	for c in works.get_children(): c.free()
+	var e := {"done": {}, "stage": 0, "count": 0, "polluted": false}
+	for q: Dictionary in Data.quests:
+		if q.id == job and not over: break
+		e.done[q.id] = true
+		if q.id == "river": e.polluted = true
+		if q.id == "flow": e.polluted = false
+		if q.id == job: break
+	if not over:
+		e.stage = int(v.get("stage", 0))
+		e.count = int(v.get("count", 0))
+	var active := "" if over else job
+	var bare := []
+	var holes := []
+	for id: String in v.get("sites", EstateSteps.JOBS.keys()):
+		if not EstateSteps.JOBS.has(id): continue
+		var at := world.place_position(id)
+		var state := EstateSteps.state_of(id, e, active)
+		bare.append_array(EstateSteps.bare(id, state, e, at))
+		holes.append_array(EstateSteps.holes(id, e, active, at))
+		EstateSteps.site(id, state, _root(id), e, active)
+	for k: String in Game.Estate.COST:
+		if v.has("sites") and not v.sites.has(k): continue
+		var stage: int = Game.Estate.plan(k).size() if e.done.has(k) else (int(e.stage) if active == k else 0)
+		var reps := int(e.count) if active == k else 0
+		var root := _root(str(Data.quests[Data.quest_index(k)].at))
+		match k:
+			"ondol": EstateWorks.heating(root, stage, reps)
+			"avenue": EstateWorks.road(root, stage)
+			"shield": EstateWorks.tunnel(root, stage)
+	EstateSteps.open_ground(holes)
+	grass.set_clear_rects(bare, "works")
+	_cost(key)
 
 
 func _tris(m: Mesh) -> int:

@@ -89,6 +89,72 @@ static func _fell(id: String, gone: bool) -> void:
 	for i in FELLED.get(id, []): Game.world.set_prop_hidden(i, gone)
 
 
+# --- how far a job has come ---------------------------------------------------------------
+
+## Whose work each site's picture follows. The first jobs also give the site its state number.
+const JOBS := {
+	"lane": ["orders"], "works": ["grade"], "mine": ["fuel"], "gate": ["bangul", "shield"], "seam": ["shield"],
+	"quarry": ["quarry"], "ice": ["footing", "seal", "friends"], "flog": ["missing", "reckoning"], "cave": ["traps", "asleep", "reckoning"],
+	"marez": ["hamang", "drain", "migration", "ceremony", "bog", "boundary"], "ditch": ["drain", "migration", "ceremony"], "farm": ["boundary", "migration", "drain"],
+	"radona": ["river", "flow"], "dye": ["river", "flow"], "lacona": [], "capua": ["reservoir", "flow"],
+	"cistern": ["reservoir"], "arches": ["span", "flow"], "filter": ["flow", "span"],
+}
+const DONE := 99
+
+
+## Strokes of a job already made: -1 while it lies ahead, DONE when it is finished.
+static func strokes(estate: Dictionary, job: String, quest: String) -> int:
+	if estate.done.has(quest): return DONE
+	if job != quest: return -1
+	var n := int(estate.get("count", 0))
+	var plan: Array = Game.Estate.plan(quest)
+	for i in mini(int(estate.get("stage", 0)), plan.size()): n += Game.Estate.step_count(plan[i])
+	return n
+
+
+## Everything a site's picture depends on, as one word: when it changes, the site is put up anew.
+static func look(id: String, estate: Dictionary, job: String) -> String:
+	var out := PackedStringArray()
+	for quest in JOBS[id]: out.append(str(strokes(estate, job, quest)))
+	return "/".join(out) + ("p" if estate.get("polluted", false) else "")
+
+
+## Ten for each finished job, twice the step (and one more once the step has begun) for the job in hand.
+static func state_of(id: String, estate: Dictionary, job: String) -> int:
+	var state := 0
+	const STEPS := {"ice":["footing","seal"],"marez":["hamang","drain","migration","ceremony"],"farm":["boundary","migration"],"ditch":["drain","migration"],"cistern":["reservoir"],"arches":["span","flow"],"filter":["flow"],"cave":["traps","asleep","reckoning"],"radona":["river","flow"]}
+	for step: String in STEPS.get(id, []):
+		if estate.done.has(step): state += 10
+		elif job == step: state += int(estate.stage) * 2 + mini(1, int(estate.count))
+	return state
+
+
+# --- ground cut open ---------------------------------------------------------------------
+
+static var _dug: ShaderMaterial
+
+## Open the land over these rectangles (world x/z), so what is built below its level can be seen.
+## People still walk on it as before: keep the holes where nobody has business.
+static func open_ground(holes: Array) -> void:
+	var land: Node = Game.world.get_node_or_null("Terrain") if Game.world else null
+	if land == null: return
+	if _dug == null and holes.size():
+		_dug = Game.world.ground_material.duplicate()
+		var shader := Shader.new()
+		shader.code = Game.world.ground_material.shader.code.replace("#include \"", "#include \"res://assets/shaders/").replace("void fragment() {", "uniform int hole_count = 0;\nuniform vec4 holes[8];\nvoid fragment() {\n\tfor (int i = 0; i < hole_count; i++) if (all(greaterThan(at.xz, holes[i].xy)) && all(lessThan(at.xz, holes[i].zw))) discard;")
+		_dug.shader = shader
+	var list: Array[Vector4] = []
+	for r: Rect2 in holes: list.append(Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
+	list.resize(8)
+	if _dug:
+		_dug.set_shader_parameter("hole_count", mini(holes.size(), 8))
+		_dug.set_shader_parameter("holes", list)
+	for tile: MeshInstance3D in land.get_children():
+		var box: AABB = tile.get_aabb()
+		var spot := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+		tile.material_override = _dug if holes.any(func(r: Rect2) -> bool: return r.intersects(spot)) else Game.world.ground_material
+
+
 # --- water -----------------------------------------------------------------------------
 
 ## kind: [how fast red, green and blue die per metre, colour of what floats in it, ripple 0..1, drift]
@@ -202,7 +268,7 @@ static func heating(root: Node3D, stage: int, count: int) -> void:
 	_put(root, "ondol_firebox_lit" if done else "ondol_firebox", _at(1.52, 0, 1.4), 45, false)
 	if stage == 4: _ghost(root, "ondol_firebox_lit", _at(1.52, 0, 1.4), 40)
 	if not done: return
-	_put(root, "ondol_seal", Transform3D.IDENTITY, 45, false)
+	_put(root, "ondol_clay" if Game.mode == "novel" else "ondol_seal", Transform3D.IDENTITY, 45, false)
 	var glow := OmniLight3D.new()
 	glow.position = Vector3(.95, .42, 1.4)
 	glow.light_color = Color("ff9a48")
@@ -212,15 +278,21 @@ static func heating(root: Node3D, stage: int, count: int) -> void:
 	root.add_child(_smoke(Vector3(1.52, 1.36, .9), 12, .16, 3.2, .20))
 
 
-## Flat stones over the flues, a strip to a stroke, from a stack that shrinks as they go down.
+## The book's floor: flat stones over the flues, a strip to a stroke, from a stack that shrinks as they
+## go down; and the red pine Javier splits for the roof, first in the log, then in leaves.
 static func _flags(root: Node3D, stage: int, laid: int) -> void:
 	for i in laid: _put(root, "ondol_stones_%d" % (i % 3), _at(0, 0, -2.2 + i * .88, PI if i % 2 else 0.0), 45, false)
 	var stack := []
-	for i in (6 - laid) * 2: stack.append(_at(-1.62 + .02 * ((i * 3) % 5 - 2), .022 + i * .043, -1.6 + .014 * ((i * 5) % 4), PI / 2 + .07 * ((i * 2) % 5 - 2)))
-	if stage == 2: _ghost(root, "ondol_flag", _at(-1.62, .022, -1.6, PI / 2), 40)
-	if stage == 3:
-		_many(root, "ondol_flag", stack, 45, false)
-		if laid < 6: _ghost(root, "ondol_stones_%d" % (laid % 3), _at(0, .02, -2.2 + laid * .88, PI if laid % 2 else 0.0), 40)
+	for i in (6 - laid) * 2: stack.append(_at(-1.62 + .02 * ((i * 3) % 5 - 2), .022 + i * .043, .35 + .014 * ((i * 5) % 4), PI / 2 + .07 * ((i * 2) % 5 - 2)))
+	if stage in [1, 2, 3]: _many(root, "ondol_flag", stack, 45, false)
+	if stage == 2: _put(root, "ondol_split", _at(-1.86, .0, -1.75, .3), 45, false)
+	var leaves := []
+	for i in (0 if stage < 2 else 3 if stage == 2 else 16):
+		if i < 12: leaves.append(_at(-1.60 + .012 * ((i * 7) % 5 - 2), .03 + .032 * (i / 2.0 if i % 2 == 0 else (i - 1) / 2.0), -1.95 + (.25 if i % 2 else 0.0) + .01 * ((i * 3) % 4), PI / 2 + .05 * ((i * 2) % 5 - 2)))
+		else: leaves.append(Transform3D(Basis(Vector3.UP, PI / 2 + .1 * (i - 13)) * Basis(Vector3.RIGHT, 1.25), Vector3(-1.98 + .03 * (i - 12), .16, -2.0 + .03 * (i - 12))))
+	if stage >= 2 and stage < 5: _many(root, "ondol_panel", leaves, 45, false)
+	if stage == 2: _ghost(root, "ondol_panel", _at(-1.60, .16, -1.80, PI / 2), 40)
+	if stage == 3 and laid < 6: _ghost(root, "ondol_stones_%d" % (laid % 3), _at(0, .02, -2.2 + laid * .88, PI if laid % 2 else 0.0), 40)
 
 
 static func _boards(root: Node3D, stage: int, laid: int) -> void:
@@ -277,8 +349,9 @@ static func _smoke(at: Vector3, amount: int, size: float, life: float, thick: fl
 	return p
 
 
-## The avenue, 23 metres of it from x -10.5 to 12.5 and five wide: 1 pegs and lines,
-## 2 the bed cut, 3 setts laid, 4 kerbs, gutters and lamps.
+## The avenue, 23 metres of it from x -10.5 to 12.5 and five wide: 1 pegs and lines, 2 the bed dug,
+## going down a ramp to its full depth at the far end, 3 paved, the far end showing every layer in
+## section, 4 kerbs, gutters and lamps, and the way open again.
 static func road(root: Node3D, stage: int) -> void:
 	if stage < 1: return
 	var lengths := []
@@ -291,15 +364,22 @@ static func road(root: Node3D, stage: int) -> void:
 	if stage < 4:
 		var pegs := []
 		for side in [-1, 1]:
-			for i in range(-8, 12, 4): pegs.append(_at(i, _ground(root, i, side * 2.6), side * 2.6))
+			for i in range(-8, 12, 4): pegs.append(_at(i, _ground(root, i, side * 2.6), side * (2.6 if stage == 1 else 4.1)))
 		_many(root, "road_peg", pegs, 70)
+	if stage in [2, 3]:
+		var end := _at(12.5, .02, 0)
+		_put(root, "road_ramp" if stage == 2 else "road_cut", end, 120)
+		_put(root, "plank_way", _at(15.1, .10, -1.72), 90)
+		_many(root, "rope_rail", [_at(12.4, .02, 2.1, PI / 2), _at(18.05, .32, 2.1, PI / 2)], 70, true)
+		_many(root, "heap_sand", [_at(9.6, 0, -4.6, .4)], 90, true)
+		_many(root, "heap_gravel", [_at(6.6, 0, -4.7, 1.2)], 90, true)
 	if stage == 1:
 		_strew(root, [["survey_arrow", -10, 0, .3], ["survey_arrow", 0, .1, 1], ["survey_arrow", 12, 0, 2], ["wheelbarrow", -9, 4.4, .6], ["shovel", -6, 4.0, 1], ["pick", -5.4, 4.3, 2], ["stone_pile", 4, 4.7, .1]], 80)
 		for at in lengths: _ghost(root, "road_bed", at, 60)
 	elif stage == 2:
 		_many(root, "road_bed", lengths)
 		_ghost(root, "road_setts", lengths[3], 60)
-		_strew(root, [["stone_pile", 3, 4.6, .1], ["stone_pile", 6.4, 4.7, -.2], ["ashlar_pile", 10, 5.0, .15], ["wheelbarrow_earth", -5, 4.5, .6], ["handcart", -9.5, 4.8, .2], ["shovel", -3, 4.1, 1]], 90)
+		_strew(root, [["stone_pile", 3, 5.0, .1], ["stone_pile", 6.4, 5.1, -.2], ["ashlar_pile", 10, 5.4, .15], ["wheelbarrow_earth", -5, 4.9, .6], ["handcart", -9.5, 5.2, .2], ["shovel", -3, 4.5, 1]], 90)
 	else:
 		_many(root, "road_setts", lengths, 160)
 	if stage == 3:
@@ -350,7 +430,7 @@ static func _underground(node: GeometryInstance3D) -> void:
 
 # --- the sites ---------------------------------------------------------------------------
 
-static func site(id: String, state: int, root: Node3D, estate: Dictionary) -> void:
+static func site(id: String, state: int, root: Node3D, estate: Dictionary, job := "") -> void:
 	_fell(id, state > 0 or id in ["radona", "cave", "farm"])
 	match id:
 		"arches": _arches(root, state)

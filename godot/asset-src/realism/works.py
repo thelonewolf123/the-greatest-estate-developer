@@ -576,10 +576,10 @@ def road_peg():
     m = Mesh(141); m.beam((0, -.12, 0), (.01, .86, 0), .055, .055, tint=pine(m, .9), rough=.004, bevel=.01); m.box((0, .72, 0), (.062, .08, .062), "paint", dye("#b5382c", "paint")); m.tube(sag((0, .62, 0), (4, .62, 0), .05, 8), .0045, 4, "linen", dye("#efe6d0", "linen"), caps=False); m.cloth(np.array([[[.02, .80, .03], [.02, .70, .03]], [[.12, .79, .05], [.11, .70, .045]], [[.20, .74, .03], [.19, .66, .035]]]), .003, "linen", dye("#c23b2e", "linen")); return m
 
 def road_bed():
-    """The bed as Ppodong left it: raw earth cut flat, claw marks across it, the spoil thrown to both sides."""
-    m = Mesh(142); claw = lambda X, Z: -.020 * np.abs(np.sin(X * 6.8 + .5 * np.sin(Z * 1.7))) ** 3; bank = lambda Z: .20 * np.exp(-((np.abs(Z) - 2.95) / .20) ** 2)
-    U, W = np.meshgrid(np.linspace(-RL / 2, RL / 2, 33), np.array([-3.45, -3.2, -3.0, -2.85, -2.7, -2.5, -2.2, -1.7, -1.2, -.6, 0, .6, 1.2, 1.7, 2.2, 2.5, 2.7, 2.85, 3.0, 3.2, 3.45]), indexing="ij"); near = np.clip((RL / 2 - np.abs(U)) / .4, 0, 1); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); n = noise3(q, 2.1, 5).reshape(U.shape) * near; Y = .045 + claw(U, W) * near + bank(W) * (1 + .5 * n) + .018 * n - .07 * (np.abs(W) > 3.4); m.grid(np.stack([U, Y, W], 2), np.stack([U, W], 2), "soil", np.array([.60, .50, .42]), True, .1, flip=True)
-    for i in range(26): e = m.rng.choice([-1, 1]); r = m.rng.uniform(.04, .13); m.stone((m.rng.uniform(-2.2, 2.2), .05 + r * .2, e * m.rng.normal(2.95, .14) if i % 4 else m.rng.uniform(-2.3, 2.3)), (r * 1.5, r, r * 1.1), "rock" if i % 3 else "soil", tn(m.rng.uniform(.7, 1.2)), rot_y(m.rng.uniform(0, 6)), 2, .25, .4, .2)
+    """The bed as Ppodong left it: raw earth rolled flat between banks as high as a knee, claw marks across it."""
+    m = Mesh(142); claw = lambda X, Z: -.020 * np.abs(np.sin(X * 6.8 + .5 * np.sin(Z * 1.7))) ** 3; bank = lambda Z: np.interp(np.abs(Z), [2.40, 2.52, 2.62, 2.85, 3.15, 3.5, 3.8, 4.0], [0, .06, .16, .40, .52, .34, .10, -.10])
+    Z = np.array([2.40, 2.52, 2.62, 2.85, 3.15, 3.5, 3.8, 4.0]); U, W = np.meshgrid(np.linspace(-RL / 2, RL / 2, 33), np.concatenate([-Z[::-1], [-2.0, -1.4, -.7, 0, .7, 1.4, 2.0], Z]), indexing="ij"); near = np.clip((RL / 2 - np.abs(U)) / .4, 0, 1); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); n = noise3(q, 1.1, 5).reshape(U.shape) * .7 + noise3(q, 3.2, 6).reshape(U.shape) * .4; on = np.clip(bank(W) / .3, 0, 1); T = np.array([.60, .50, .42]) * (1 - .16 * on[..., None]) * (1 + .14 * n[..., None] * on[..., None]); Y = .045 + claw(U, W) * near * (1 - on) + bank(W) * (1 + .45 * n * near) + .018 * n * near; m.grid(np.stack([U, Y, W], 2), np.stack([U, W], 2), "soil", T, True, .1, flip=True)
+    for i in range(34): e = m.rng.choice([-1, 1]); r = m.rng.uniform(.04, .15); z = e * m.rng.normal(3.1, .30) if i % 5 else m.rng.uniform(-2.3, 2.3); m.stone((m.rng.uniform(-2.2, 2.2), .05 + float(bank(z)) + r * .1, z), (r * 1.5, r, r * 1.1), "rock" if i % 3 else "soil", tn(m.rng.uniform(.7, 1.2)), rot_y(m.rng.uniform(0, 6)), 2, .25, .4, .2)
     return m
 
 crown = lambda z: .045 + .075 * (1 - (np.abs(z) / 2.5) ** 2)
@@ -1247,11 +1247,15 @@ def thrift(name, mm=2.0):
     os.replace(f + ".tmp", f)
 
 
-if __name__ == "__main__":
-    want = sys.argv[1].split(",") if len(sys.argv) > 1 and sys.argv[1] != "all" else list(WORKS); want = [k for k in WORKS if any(k == w or (w.endswith("_") and k.startswith(w)) for w in want)]; total = 0
+def bake(table):
+    """Bake what the command line names out of a table like WORKS."""
+    want = sys.argv[1].split(",") if len(sys.argv) > 1 and sys.argv[1] != "all" else list(table); want = [k for k in table if any(k == w or (w.endswith("_") and k.startswith(w)) for w in want)]; total = 0
     for id_ in want:
-        fn, o = WORKS[id_]; m = fn()
+        fn, o = table[id_]; m = fn()
         if hasattr(m, "card"): m.save(id_); continue            # a plant: pack it to res://assets/models/plants
         o = {"rays": 72, **o}; a = o.pop("around", None); LAMPS.clear(); a = a() if a else None; m.lamps += LAMPS; p = m.arrays()[0]; lo, hi = p.min(0), p.max(0); n = m.save(id_, around=a, **o); thrift(id_, .5 if id_.startswith(("lab_c", "trap", "lilies", "scum")) else 2.0); total += n
         print(f"{id_:16s} {n:6d} tris   {hi[0] - lo[0]:.2f} x {hi[1] - lo[1]:.2f} x {hi[2] - lo[2]:.2f}", flush=True)
     print(total, "triangles")
+
+
+if __name__ == "__main__": bake(WORKS)

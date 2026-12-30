@@ -6,6 +6,7 @@ var crew: Array[CreatureModel] = []
 var ground := Node3D.new()
 var fitted := 0
 var focus := Node3D.new()
+var dug := "[]"                               ## where the land is open, as it was last drawn
 
 func _ready() -> void:
 	name = "EstateProjects"
@@ -128,27 +129,31 @@ func _process(_delta: float) -> void:
 			actor.position = at
 			actor.rotation.y = PI/2 if leg>6 else -PI/2
 
-# Late campaign landmarks. Only rebuild a site when its own stage changes.
+# Late campaign landmarks. Only rebuild a site when the work that changes it moves on.
 func _novel_sites(e: Dictionary, active: String) -> void:
 	var bare := []                                  # no grass grows through a floor
-	for id in ["ice","quarry","flog","cave","marez","farm","ditch","radona","lacona","dye","capua","cistern","arches","filter"]:
-		var state := 0
-		bare.append_array(EstateWorks.bare(str(id),0,e,Game.world.place_position(id)))
-		var steps: Array = {"ice":["footing","seal"],"marez":["hamang","drain","migration","ceremony"],"farm":["boundary","migration"],"ditch":["drain","migration"],"cistern":["reservoir"],"arches":["span","flow"],"filter":["flow"],"cave":["traps","asleep","reckoning"],"radona":["river","flow"]}.get(id,[])
-		for step in steps:
-			if e.done.has(step): state += 10
-			elif active == step: state += int(e.stage)*2+mini(1,int(e.count))
-		var node_name := "novel_"+str(id)
+	var holes := []
+	for id: String in EstateSteps.JOBS:
+		var at: Vector3 = Game.world.place_position(id)
+		var state := EstateSteps.state_of(id, e, active)
+		var look := EstateSteps.look(id, e, active)
+		bare.append_array(EstateSteps.bare(id, state, e, at))
+		holes.append_array(EstateSteps.holes(id, e, active, at))
+		var node_name := "novel_"+id
 		var old := ground.get_node_or_null(NodePath(node_name))
 		if old:
-			if old.get_meta("state") == state: continue
+			if old.get_meta("state") == state and old.get_meta("look") == look: continue
 			ground.remove_child(old)
 			old.queue_free()
 		var root := Node3D.new()
 		root.name = node_name
 		root.set_meta("state",state)
+		root.set_meta("look",look)
 		ground.add_child(root)
-		root.position = Game.world.place_position(id)
-		EstateWorks.site(str(id),state,root,e)
+		root.position = at
+		EstateSteps.site(id,state,root,e,active)
+	if str(holes) != dug:
+		dug = str(holes)
+		EstateSteps.open_ground(holes)
 	var grass := Game.world.get_node_or_null("Grass") as Grass
 	if grass: grass.set_clear_rects(bare,"works")
