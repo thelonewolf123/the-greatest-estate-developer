@@ -412,9 +412,5 @@ func _tunnel() -> void:
 	_solid(Vector3(312,31,-72),Vector3(104,4,16))
 	for side in [-1,1]: _solid(Vector3(312,26,-72+side*5.8),Vector3(104,7,2))
 	_solid(Vector3(364,26,-72),Vector3(1,7,12))
-	for i in 13:
-		var x := 264.0+i*8
-		EstateSkin.put(self,"adit_%d" % (i%3),Transform3D(Basis.IDENTITY,Vector3(x,23,-72)),90.0,null,true)
-		if i%2 == 0: _light(Vector3(x,26.6,-72),9.5,1.5,false)
-	EstateSkin.put(self,"adit_end",Transform3D(Basis.IDENTITY,Vector3(363.4,23,-72)),90.0)
-	EstateSkin.put(self,"adit_mouth",Transform3D(Basis.IDENTITY,Vector3(260,23,-72)),220.0)
+	for i in 7: _light(Vector3(264+i*16,26.6,-72),9.5,1.5)
+	add_child(MineDressing.new())

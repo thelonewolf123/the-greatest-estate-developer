@@ -11,6 +11,13 @@ uniform vec3 paint : source_color = vec3(1.0);           // colour of shutters s
 uniform float fire = 1.0;                                // hearths and candles, 0 out .. 1 lit
 uniform float worn = 1.0;                                // grime: 0 freshly mended, 1 a poor estate
 
+#ifdef MINE
+uniform vec4 lamp_row = vec4(260.0, 23.0, -72.0, 9.0);   // west end, floor, middle, how many: a lantern every 8 m, left and right by turns
+uniform vec3 glow_caps = vec3(0.19, 0.60, 0.60);         // light of the mushrooms in the ants' halls
+uniform float loose = 0.0;                               // 1: a thing measured under open sky; its own shade is kept, its light is the nearest lantern's
+const vec3 LANTERN = vec3(1.0, 0.57, 0.26);
+#endif
+
 varying flat float layer;
 varying vec4 light0;
 varying vec3 at;
@@ -114,9 +121,22 @@ void fragment() {
 #else
 	float sky = light0.r, grimy = light0.a;
 	vec3 fire_light = vec3(1.0, 0.50, 0.19) * light0.g * light0.g * 4.0 * fire;
+#ifdef MINE
+	vec3 day_light = glow_caps * light0.b * light0.b * 6.0;
+	fire_light = LANTERN * (light0.g * light0.g * 24.0 + 0.070) * fire;
+	float shine = 0.0, own = 1.0;
+	if (loose > 0.5) { own = sky; sky = 0.0; }
+#else
 	vec3 day_light = (sky_horizon + sky_zenith * 0.4 + sky_glow) * light0.b * light0.b * 2.6;
 #endif
+#endif
 	vec3 albedo; float rough = 0.9, metal = 0.0, ao = sky, ao_in = 1.0; vec3 glow = vec3(0.0);
+#ifdef MINE
+	if (layer > 60.5 && layer < 61.5) {          // the cap of a glow-cap
+		albedo = vec3(0.03);
+		glow = glow_caps * (0.9 + 1.5 * pow(clamp(dot(n, VIEW), 0.0, 1.0), 2.0)) * (0.7 + 0.6 * cloud(UV * 40.0)) * (0.85 + 0.15 * sin(TIME * 0.8 + at.x * 3.0 + at.z * 2.0));
+	} else
+#endif
 	if (layer > 59.5) {
 		// Small leaded panes, no two set quite level.
 		vec2 q = vec2(UV.x * 9.0 + UV.y * 6.4, UV.x * 9.0 - UV.y * 6.4);
@@ -133,6 +153,9 @@ void fragment() {
 			rough = mix(0.16 + 0.2 * dust, 0.6, came);
 			float who = fract(tint.r * 7.13 + home);      // the builder gives each window its own tint; not every room is awake
 			float lit = lamps * step(0.35, who) * (0.5 + 0.7 * who) * fire;
+#ifdef MINE
+			lit = 2.2 * fire;
+#endif
 			float hearth = 0.45 + 0.75 * cloud(UV * 2.3 + who * 17.0) - 0.25 * cloud(UV * 7.0 + 3.0);     // light pools behind the glass
 			glow = (sky_mirror(r, 0.12) * sees * mix(0.35, 1.0, sky) + vec3(1.0, 0.40, 0.095) * lit * hearth * (0.50 + 0.30 * odd)) * (1.0 - came);
 			glow += vec3(0.05, 0.022, 0.008) * lit * came;
@@ -188,11 +211,54 @@ void fragment() {
 		}
 		ao_in = clamp(relief.w * 1.25, 0.0, 1.0);
 		ao *= mix(1.0, relief.w * 1.25, 0.65);
+#ifdef MINE
+		if (layer > 9.5 && layer < 10.5) {            // the floor: water lies where it is low
+			float low = smoothstep(0.30, 0.62, light0.a * 0.9 + (cloud(at.xz * 1.3) - 0.5) * 0.5 + (0.55 - relief.w) * 0.35);
+			albedo *= 1.0 - 0.62 * low;
+			rough = mix(rough, 0.05, smoothstep(0.35, 0.8, low));
+			n = normalize(mix(n, normalize(NORMAL), smoothstep(0.35, 0.8, low) * 0.98));
+			ao_in = mix(ao_in, 1.0, low);
+			shine = low * 0.5;
+		} else if (layer > 12.5 && layer < 13.5) {    // rock sweats, coal gleams
+			float coal = 1.0 - smoothstep(0.10, 0.22, tint.g);
+			rough = mix(rough - 0.22 * smoothstep(0.35, 0.75, cloud(vec2(at.x * 1.7, at.y * 0.35 + at.z)) * 0.7 + light0.a * 0.6), 0.30 + 0.25 * cloud(at.xy * 9.0 + at.z), coal);
+			shine = 0.4 + 0.6 * coal;
+			if (coal > 0.01) {                          // cleaved faces, each tilted its own way
+				vec2 face = floor(UV * 34.0); float f1 = speck(face), f2 = speck(face + 5.0);
+				n = normalize(n + vec3(f1 - 0.5, f2 - 0.5, 0.0) * 0.85 * coal);
+			}
+		}
+		else if (layer > 39.5 && layer < 40.5 && at.x > lamp_row.x + lamp_row.w * 8.0) {      // the ants' resin: hard, slick, a little wet
+			rough = mix(0.22, 0.52, cloud(UV * 3.0));
+			shine = 1.0;
+		} else if (layer > 40.5 && layer < 41.5 && at.x > lamp_row.x + lamp_row.w * 8.0) {     // eggs and stems let light through
+			rough = 0.32;
+			shine = 0.7;
+			float inner = pow(clamp(dot(n, VIEW), 0.0, 1.0), 1.6) * (0.75 + 0.25 * sin(TIME * 0.9 + home + at.x * 2.0 + at.z * 3.0));
+			glow += albedo * (vec3(0.20, 0.15, 0.085) * inner * 0.5 + day_light * 0.5);
+		}
+#endif
 		// Rain on whatever faces the sky.
 		float wet = air_more.y * smoothstep(0.25, 0.7, sky) * (0.35 + 0.65 * smoothstep(0.1, 0.7, up.y));
 		albedo *= 1.0 - 0.45 * wet * (1.0 - metal);
 		rough = mix(rough, 0.28, wet * 0.75);
 	}
+#ifdef MINE
+	if (layer < 59.5) {                            // the nearest lantern, seen in whatever is wet or polished
+		float i = clamp(floor((at.x - lamp_row.x) / 8.0), 0.0, lamp_row.w - 1.0);
+		vec3 to = vec3(lamp_row.x + 4.45 + 8.0 * i, lamp_row.y + 4.33, lamp_row.z + (mod(i, 2.0) > 0.5 ? 3.3 : -3.3)) - at;
+		float d2 = dot(to, to) + 0.15;
+		vec3 l = (VIEW_MATRIX * vec4(to / sqrt(d2), 0.0)).xyz, h = normalize(l + VIEW);
+		float nl = clamp(dot(n, l), 0.0, 1.0), nh = clamp(dot(n, h), 0.0, 1.0), a = max(rough * rough, 0.012), d = nh * nh * (a * a - 1.0) + 1.0;
+		vec3 f0 = mix(vec3(0.04), albedo, metal);
+		float fr = pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0);
+		vec3 lit = LANTERN * fire * 55.0 / d2;
+		if (loose > 0.5) fire_light = (lit * 0.085 * (0.25 + 0.75 * nl) + LANTERN * 0.16 * fire) * own;
+		glow += lit * nl * (f0 + (1.0 - f0) * fr) * min(a * a / (3.14159 * d * d), 60.0) * 0.6;
+		fire_light *= 0.72 + 0.56 * nl;                // grain of the rock against the lamp
+		glow += (fire_light + day_light * 1.6) * 0.5 * pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0) * shine * (1.0 - rough);
+	}
+#endif
 #ifdef ROOM
 	if (layer < 59.5) {
 		vec3 all = fire_light + day_light;
