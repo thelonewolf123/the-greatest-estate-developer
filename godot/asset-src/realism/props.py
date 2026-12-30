@@ -1421,7 +1421,8 @@ def banner(seed=0, w=1.3, h=2.36, colour=BLUE, sign="diamond", torn=False, pole=
     """Hangs from y=0, faces +Z and -Z. sign: 'diamond' (Frontera), 'stag', None."""
     m = Mesh(seed + 791); n, k = 11, 12; U, V = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, k), indexing="ij"); tail = .10 * h * (1 - np.abs(np.abs(U) * 2 - 1)); H = V * (h * .90 + tail)
     if torn: H = H * (1 - .10 * np.clip(noise3(np.stack([U.ravel() * 3, 0 * U.ravel(), 0 * U.ravel()], 1), 2.0, seed), 0, 1).reshape(U.shape) * V)
-    wave = lambda u, v: .035 * np.sin(u * 5.2 + v * 2.2 + seed) * (.25 + v) + .015 * np.sin(v * 7 + seed)
+    calm = lambda u, v: 1 - (.93 * np.exp(-(np.abs(u) / .72) ** 4 - (np.abs(np.asarray(v) - .42) / .30) ** 4) if sign else 0)      # the badge is stiff
+    wave = lambda u, v: (.035 * np.sin(u * 5.2 + v * 2.2 + seed) * (.25 + v) + .015 * np.sin(v * 7 + seed)) * calm(u, v)
     P = np.stack([U * w / 2 * (1 - .02 * V), -H - .02, wave(U, V)], 2); T = np.repeat(np.repeat(dye(colour, "linen")[None, None], n, 0), k, 1); m.cloth(P, .004, "linen", dye(colour, "linen"))
     b = dye(GOLD, "brass"); 
     for s in (-1, 1):                                   # a gold hem either side
@@ -2033,16 +2034,16 @@ def survey_arrow(seed=0):
 EXPORT = {
     "barrel": (barrel, dict(k_=1)), "barrel_water": (barrel, dict(k_=1, seed=2, open_=True, fill="water")), "barrel_apples": (barrel, dict(k_=1, seed=3, open_=True, fill="apples")), "keg": (keg, {}),
     "crate": (crate, {}), "crate_cabbages": (crate, dict(seed=2, open_=True, fill="cabbages")), "crate_carrots": (crate, dict(seed=4, open_=True, fill="carrots")),
-    "sack": (sack, {}), "sack_slumped": (sack, dict(seed=5, state="slumped")), "sack_grain": (sack, dict(seed=3, state="open")), "sack_flour": (sack, dict(seed=6, state="open", fill="flour", colour=CREAM)),
+    "sack": (sack, {}), "sack_slumped": (sack, dict(seed=5, state="slumped")), "sack_grain": (sack, dict(seed=3, state="open")),
     "basket_bread": (basket, dict(fill="bread", r=.22)), "basket_eggs": (basket, dict(seed=1, fill="eggs")), "basket_laundry": (basket, dict(seed=2, r=.28, h=.26, fill="laundry", handle=False)), "basket_onions": (basket, dict(seed=3, r=.24, fill="onions")),
     "bucket": (bucket, dict(fill="water")), "washtub": (washtub, {}), "trough": (trough, {}),
-    "handcart": (handcart, {}), "handcart_sacks": (handcart, dict(seed=1, load="sacks")), "cart": (cart, {}), "cart_hay": (cart, dict(seed=1, load="hay")), "cart_stone": (cart, dict(seed=2, load="stone")), "wagon": (wagon, {}), "wheelbarrow": (wheelbarrow, {}), "wheelbarrow_earth": (wheelbarrow, dict(seed=1, load="earth")), "wheel": (wheel, {}),
+    "handcart": (handcart, {}), "handcart_sacks": (handcart, dict(seed=1, load="sacks")), "cart": (cart, {}), "cart_hay": (cart, dict(seed=1, load="hay")), "wagon": (wagon, {}), "wheelbarrow": (wheelbarrow, {}), "wheelbarrow_earth": (wheelbarrow, dict(seed=1, load="earth")), "wheel": (wheel, {}),
     "ladder": (ladder, {}), "firewood": (firewood, {}), "chopping_block": (chopping_block, {}), "hay_bale": (hay_bale, {}), "hay_heap": (hay_heap, {}), "tool_rack": (tool_rack, {}),
     "broom": (broom, {}), "shovel": (shovel, {}), "pick": (pick, {}), "rake": (rake, {}), "hammer": (hammer, {}), "axe": (axe, {}),
     "washing_line": (washing_line, {}),
     "stall_vegetables": (stall, dict(k_=.5, goods="vegetables", colour="#7c2f2b")), "stall_bread": (stall, dict(k_=.6, seed=1, goods="bread", colour="#a9803a")), "stall_cloth": (stall, dict(seed=2, goods="cloth", colour=BLUE)), "stall_pots": (stall, dict(seed=3, goods="pots", colour="#5f6b3c")), "stall_fish": (stall, dict(k_=.5, seed=4, goods="fish", colour="#46707c")),
     "sign_stag": (bracket_sign, dict(shape="shield", emblem="stag", colour="#23333f")), "sign_loaf": (bracket_sign, dict(seed=1, emblem="loaf")), "sign_pot": (bracket_sign, dict(seed=2, shape="round", emblem="pot")), "sign_cloth": (bracket_sign, dict(seed=3, emblem="cloth", colour="#2c4258")), "sign_book": (bracket_sign, dict(seed=4, emblem="book", colour="#4a2622")), "sign_hammer": (bracket_sign, dict(seed=5, shape="shield", emblem="hammer")), "sign_blank": (bracket_sign, dict(seed=6)), "shop_board": (shop_sign, {}),
-    "notice_board": (notice_board, {}), "well": (well, dict(k_=.7)), "hitching_post": (hitching_post, {}), "water_pump": (water_pump, {}), "stone_bench": (stone_bench, {}), "bench": (bench, dict(L=1.8)),
+    "notice_board": (notice_board, {}), "well": (well, dict(k_=.59)), "hitching_post": (hitching_post, {}), "water_pump": (water_pump, {}), "stone_bench": (stone_bench, {}), "bench": (bench, dict(L=1.8)),
     "flower_box": (flower_box, {}), "flower_box_2": (flower_box, dict(seed=1)), "flower_box_3": (flower_box, dict(seed=2)), "flower_pot": (flower_pot, {}), "flower_pot_2": (flower_pot, dict(seed=1)), "flower_pot_3": (flower_pot, dict(seed=3, r=.20, h=.30)),
     "milestone": (milestone, {}), "fingerpost": (fingerpost, {}), "scaffold": (scaffold, {}), "timber_pile": (timber_pile, {}), "plank_pile": (plank_pile, {}), "stone_pile": (stone_pile, {}), "brick_pile": (brick_pile, {}), "tarpaulin": (tarpaulin, {}), "survey_stakes": (survey_stakes, {}), "survey_arrow": (survey_arrow, {}),
     "street_lantern": (street_lantern, {}), "lantern": (lantern, {}), "banner": (banner, {}), "banner_torn": (banner, dict(seed=2, torn=True)), "banner_stag": (banner, dict(seed=3, sign="stag", colour="#6d2723", w=1.0, h=1.8)),
@@ -2052,7 +2053,7 @@ EXPORT = {
     # for rooms
     "mirror": (mirror, {}), "letter_desk": (letter_desk, {}), "coat_wardrobe": (coat_wardrobe, {}), "boots": (boots, {}), "trunk": (trunk, {}), "trunk_stack": (trunk_stack, {}), "goods_stack": (goods_stack, dict(k_=.6)), "tag": (tag, {}), "curtains": (curtains, {}), "rolled_rug": (rolled_rug, {}),
     "travel_desk": (travel_desk, {}), "drawing_table": (drawing_table, {}), "fiddle": (fiddle, {}), "fiddle_broken": (fiddle, dict(whole=False)), "fiddle_bow": (fiddle_bow, {}), "scales": (scales, {}), "scales_empty": (scales, dict(load=False)), "spirit_level": (spirit_level, {}), "screw_jack": (screw_jack, {}),
-    "table": (table, {}), "trestle": (trestle, {}), "chair": (chair, {}), "stool": (stool, {}), "crate_indoor": (crate, dict(seed=7)), "cradle": (cradle, {}), "anvil": (anvil, {}), "armour_stand": (armour_stand, {}), "cat": (cat, {}),
+    "table": (table, {}), "trestle": (trestle, {}), "chair": (chair, {}), "stool": (stool, {}), "cradle": (cradle, {}), "anvil": (anvil, {}), "armour_stand": (armour_stand, {}), "cat": (cat, {}),
     "loaf": (loaf, {}), "mug": (mug, {}), "jug": (jug, {}), "ledger": (ledger, {}), "ledger_shut": (ledger, dict(open_=False)), "letters": (letters, {}), "map_table": (map_table, {}), "candlestick": (candlestick, {}),
 }
 INDOOR = list(EXPORT)[list(EXPORT).index("mirror"):]

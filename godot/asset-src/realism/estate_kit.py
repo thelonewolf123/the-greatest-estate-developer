@@ -374,7 +374,7 @@ class Mesh:
             F = ctypes.POINTER(ctypes.c_float); f = lambda a: np.ascontiguousarray(a, np.float32).ctypes.data_as(F)
             tri = np.ascontiguousarray(tri); emit = np.ascontiguousarray(emit); L = np.ascontiguousarray(L)
             lib().bake(f(tri), len(tri), f(emit), f(alb), f(pts), f(nr), len(pts), f(L), len(L), rays, bounces, ctypes.c_float(reach), res.ctypes.data_as(F))
-            res[:, 2] += fill * np.clip(1 - res[:, 0] * 8, 0, 1)
+            if fill: d = res[:, 0] < .10; res[d, 2] += res[d, 0]; res[d, 0] = 0; res[:, 2] += fill * np.clip(1 - res[:, 0] * 8, 0, 1)   # the bit of sky through a door counts as window light, so no moss grows indoors
             if indoor: res[:, 2] += res[:, 0] * indoor; res[:, 1] += res[:, 0] * indoor * .35; res[:, 0] = 0
             out = res[inv]
         write_raw(name, p, n, uv, c, k, out, lod, meta)

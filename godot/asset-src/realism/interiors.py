@@ -199,6 +199,8 @@ def panelling(m, x, z, kind, top, op, block, v=.50):
 # --- small habits shared by rooms --------------------------------------------------------------------
 WARES = {"mug", "trencher", "bowl", "jug", "plate", "bread_cut", "cheese", "loaf", "tankard", "stool", "bar_stool"}
 
+SOLID = {"chest", "barrel", "loom", "spinning_wheel", "drying_shelves", "dough_trough", "weapon_rack", "armour_stand", "wardrobe", "dresser", "washstand", "potters_wheel", "anvil", "washtub", "firewood", "keg", "cradle", "sack", "crate", "timber_pile", "plank_pile"}
+
 class Room:
     """Shorthand for putting props down."""
     def __init__(self, m, seed): self.m, self.seed, self.i, self.solids, self.lamps, self.low = m, seed, 0, [], [], .5
@@ -208,7 +210,10 @@ class Room:
         k_ = min(low or 1.0, self.low)
         if name in WARES: k_ = max(k_, .58)
         with coarse(k_): q = f(o.pop("seed", self.seed * 13 + self.i), **o)
-        self.m.add(q, at, rot_y(yaw) if rot is None else rot, k); return self
+        T = rot_y(yaw) if rot is None else rot; self.m.add(q, at, T, k)
+        if name in SOLID and at[1] < .1 and abs(at[0] - 8.8) > .01:                        # the casks at 8.8 have their box already
+            p = q.arrays()[0] @ T.T * k + np.array(at); lo, hi = p.min(0), p.max(0); self.solids.append([[round(float(v), 2) for v in (lo + hi) / 2], [round(float(v), 2) for v in hi - lo]])
+        return self
     def light(self, x, y, z, reach, power): self.lamps.append([x, y, z, reach, power])
 
 def dust(m, spots):
@@ -626,12 +631,10 @@ def hall_walls(R, m, z, edge, seed):
 def kitchen(R, m, x, z, seed):
     """The right wing is where the household still works."""
     y = .865; t = (12, 0, 3); R("bread_cut", (11.8, y, 2.2), .4); R("cabbage", (12.3, y, 2.6)); R("cabbage", (12.2, y, 2.95), 2); R("bowl", (11.7, y, 3.4), fill="stew", r=.12); [R("carrot", (12.3 + .05 * i, y, 3.5), .2 * i) for i in range(4)]; [R("onion", (11.75 + .09 * i, y, 3.85)) for i in range(4)]; R("knife", (12.0, y, 3.7), 1); R("jug", (12.4, y, 4.1), h=.3); R("pie", (12.0, y, 4.25)); R("candlestick", (12.1, y, 3.05), power=.8); R("dresser", (18.9, 0, -.0), -pi / 2, low=.85, w=2.0); R("meat_rack", (12, 3.15, 3.0), pi / 2, w=2.4); R("barrel", (18.9, 0, 5.2)); R("sack", (18.9, 0, 6.2), state="open"); R("sack", (18.8, 0, 6.8), state="slumped"); R("crate", (17.9, 0, 6.6), .2, open_=True, fill="cabbages"); R("basket", (17.3, 0, 6.5), fill="onions"); R("stool", (10.8, 0, 3.6)); R("stool", (13.2, 0, 2.4)); R("washtub", (9.6, 0, z - .9)); R("broom", (9.1, 0, z - .35), rot=rot_z(-.1)); R("dough_trough", (14.6, 0, z - .8)); R("herbs", (12.4, 3.2, 1.2)); R("garlic", (11.6, 3.2, 1.2))
-    R.solids += [[[18.9, 1.0, 0], [.6, 2.0, 2.1]]]
 
 def study(R, m, x, z, seed):
     """The left wing keeps the books that say how bad it is."""
     y = .865; R("ledger", (-12.1, y, 2.6), pi / 2); R("ledger", (-11.7, y, 3.2), pi / 2 + .2, open_=False); R("ledger", (-11.75, y + .05, 3.22), pi / 2 - .1, open_=False); R("letters", (-12.3, y, 3.7), n=10); R("letters", (-11.8, y, 4.1), n=6); R("inkwell", (-11.75, y, 2.35)); R("candlestick", (-12.35, y, 2.1), power=.8); R("map_table", (-12.05, y, 1.95 if False else 4.35 - .55), 1.57, w=.6, h=.45) if False else None; R("chair", (-13.1, 0, 2.7), pi / 2, cushion=RED); R("chair", (-10.9, 0, 3.4), -pi / 2); R("wardrobe", (-14.4, 0, z - .5), pi, w=1.6); R("chest", (-11.8, 0, z - .5), pi); R("washstand", (-9.3, 0, -z + .6)); R("scroll", (-12.2, y, 1.75), .4); R("scroll", (-12.0, y, 1.65), .7)
-    R.solids += [[[-14.4, 1.0, z - .5], [1.7, 2.0, .6]]]
 
 
 ROOMS = {"home": cottage, "books": cottage, "cloth": cottage, "baker": cottage, "potter": cottage, "tower": hall, "barracks": hall, "guild": hall, "town": hall, "forge": forge, "chapel": chapel, "hut": tribal, "lodge": tribal, "shed": shed, "pub": pub, "manor": manor}
