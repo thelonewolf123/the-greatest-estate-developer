@@ -10,6 +10,9 @@ const OPEN_GUARD := 0.15
 const FADE_TIME := 0.18
 const MAX_DISTANCE := 8.0
 const SPEAKER_COLOR := Color("#ffd58a")
+## Lines spoken by the System: cyan name, pale cyan text.
+const SYSTEM_NAME_COLOR := Color("#7fe9ff")
+const SYSTEM_TEXT_COLOR := Color("#c9f3ff")
 const PANEL_BG := Color("#0f1420")
 
 var _lines: Array = []
@@ -28,6 +31,7 @@ var _choice_buttons: Array[Button] = []
 var _root: Control
 var _slide: Control
 var _panel: PanelContainer
+var _panel_sb: StyleBoxFlat
 var _speaker: Label
 var _portrait: TextureRect
 var _body: RichTextLabel
@@ -131,7 +135,8 @@ func _build() -> void:
 	_panel.offset_bottom = -40.0
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_panel.add_theme_stylebox_override("panel", _panel_style())
+	_panel_sb = _panel_style()
+	_panel.add_theme_stylebox_override("panel", _panel_sb)
 	_slide.add_child(_panel)
 
 	var content := VBoxContainer.new()
@@ -256,11 +261,26 @@ func _show_line(index: int) -> void:
 			_speaker.text = "Lloyd Frontera" + (" (thought)" if thought else "")
 		_portrait.texture = crop
 	_speaker.add_theme_color_override("font_color", Color.from_string(color_text, SPEAKER_COLOR))
+	var system := speaker_text == "System"
+	if system:
+		_speaker.add_theme_color_override("font_color", SYSTEM_NAME_COLOR)
+		_speaker.text = "[ System ]"
+		_body.add_theme_color_override("default_color", SYSTEM_TEXT_COLOR)
+	else:
+		_body.remove_theme_color_override("default_color")
+	if _panel_sb != null:
+		_panel_sb.border_color = Color(SYSTEM_NAME_COLOR, 0.45) if system else Color("#ffffff22")
 	_set_backdrop(str(line.get("bg", "")))
 
-	var body_text := _format(str(line.get("text", "")))
+	var body_text := _format(str(line.get("text", "")), system)
 	_body.text = "[i]" + body_text + "[/i]" if thought else body_text
 	Events.dialogue_line_shown.emit(line)
+	# A System window or a sound cue that goes with this line.
+	var sys = line.get("sys")
+	if typeof(sys) == TYPE_DICTIONARY and not (sys as Dictionary).is_empty():
+		Events.system_window.emit(sys)
+	if line.has("fx") and str(line.fx) != "":
+		Events.sfx.emit(str(line.fx), Vector3.INF)
 	_body.visible_characters = 0
 	_length = _body.get_parsed_text().length()
 	_chars = 0.0
@@ -384,7 +404,7 @@ func _process(delta: float) -> void:
 	if _check_distance():
 		return
 
-	var pressed := Input.is_action_just_pressed("advance") and _guard <= 0.0
+	var pressed := Input.is_action_just_pressed("advance") and _guard <= 0.0 and not _system_blocking()
 
 	if _typing:
 		_tick_typewriter(delta)
@@ -402,6 +422,12 @@ func _process(delta: float) -> void:
 		return
 	if pressed:
 		_advance()
+
+
+## A System window is up (or just took this press): it closes first.
+func _system_blocking() -> bool:
+	var w := get_tree().get_first_node_in_group("system_window")
+	return w != null and w.has_method("blocks_advance") and bool(w.call("blocks_advance"))
 
 
 ## Safety: a dialogue whose speaker ran away should not keep the player locked.
@@ -508,10 +534,10 @@ const ACTION_WORDS := {"attack": "attack", "skill": "skill", "burst": "burst", "
 
 ## Display formatting: "[Aqua Bolt]" becomes a highlighted name, and generic
 ## action words ("Press attack", "hold jump") become the player's real button.
-func _format(text: String) -> String:
+func _format(text: String, system := false) -> String:
 	var re := RegEx.new()
 	re.compile("\\[([^\\]]+)\\]")
-	var out := re.sub(text, "[color=#ffd58a]$1[/color]", true)
+	var out := re.sub(text, "[color=#9ff2ff][lb]$1[rb][/color]" if system else "[color=#ffd58a]$1[/color]", true)
 	for word in ACTION_WORDS:
 		var lbl := "[b]" + Inputs.label(ACTION_WORDS[word]) + "[/b]"
 		for verb in ["Press ", "press ", "hold ", "Hold "]:

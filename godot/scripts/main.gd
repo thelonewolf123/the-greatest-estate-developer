@@ -12,6 +12,7 @@ var menus: Menus
 var player: Player
 var hud: HUD
 var dialogue: DialogueUI
+var system_window: SystemWindow
 var subtitles: Subtitles
 var time_control: TimeControl
 var story: Story
@@ -157,6 +158,9 @@ func _start(new_game: bool) -> void:
 	add_child(place_banner)
 	dialogue = DialogueUI.new()
 	add_child(dialogue)
+	system_window = SystemWindow.new()
+	system_window.name = "SystemWindow"
+	add_child(system_window)
 	subtitles = Subtitles.new()
 	subtitles.name = "Subtitles"
 	add_child(subtitles)
@@ -196,6 +200,9 @@ func _start_open(new_game: bool) -> void:
 	add_child(place_banner)
 	dialogue = DialogueUI.new()
 	add_child(dialogue)
+	system_window = SystemWindow.new()
+	system_window.name = "SystemWindow"
+	add_child(system_window)
 	subtitles = Subtitles.new()
 	subtitles.name = "Subtitles"
 	add_child(subtitles)
