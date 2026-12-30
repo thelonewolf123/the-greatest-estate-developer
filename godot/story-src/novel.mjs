@@ -160,7 +160,9 @@ for (const q of quests) {
     q.pause = 2
     q.plan = sc.plan.map(([action,label,at,count],k) => {
       const x = (k-(n-1)/2)*3
-      return [action, label, at ?? [x,0], count ?? 1, q.objective]
+      // The manor hall has furniture either side: work steps line up down its middle.
+      const spot = q.at === 'manor' ? [0, (k-(n-1)/2)*2.5] : [x,0]
+      return [action, label, at ?? spot, count ?? 1, q.objective]
     })
   }
   if (sc.floor) q.floor = sc.floor

@@ -827,14 +827,18 @@ func _loop_player(node_name: String, bus: String, path: String, db: float) -> Au
 	p.name = node_name
 	p.bus = bus
 	p.volume_db = db
-	var wav := load(path) as AudioStreamWAV
+	var stream := load(path) as AudioStream
+	var wav := stream as AudioStreamWAV
 	if wav != null:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
 		wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
-		p.stream = wav
+	elif stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true  # music ships as Ogg to keep the web pack small
+	if stream != null:
+		p.stream = stream
 	add_child(p)
-	if wav != null:
+	if stream != null:
 		p.play()
 	return p
 
@@ -905,10 +909,10 @@ var _combat_active := false
 
 
 func _start_music() -> void:
-	_music_player = _loop_player("Music", "Music", "res://assets/audio/music_calm.wav", 0.0)
-	_boss_player = _loop_player("MusicBoss", "Music", "res://assets/audio/music_boss.wav", -60.0)
+	_music_player = _loop_player("Music", "Music", "res://assets/audio/music_calm.ogg", 0.0)
+	_boss_player = _loop_player("MusicBoss", "Music", "res://assets/audio/music_boss.ogg", -60.0)
 	_boss_player.stop()  # web sample playback ignores stream_paused on loops
-	_combat_player = _loop_player("MusicCombat", "Music", "res://assets/audio/music_combat.wav", -60.0)
+	_combat_player = _loop_player("MusicCombat", "Music", "res://assets/audio/music_combat.ogg", -60.0)
 	_combat_player.stop()
 
 
