@@ -39,10 +39,10 @@ def wicker():
 
 
 def bark():
-    metres = 1.0; X, Y = coords(); bend = noise(4, octaves=3, seed=1500) * .035 + noise(12, octaves=2, seed=1501) * .010; P, R = scatter(80, metres, 1502, (1, 2.4), 60, (1.0, .30)); ids, d = cells(P, R ** 2 * .4, metres, .006, (bend + noise(30, octaves=3, seed=1503) * .012, noise(16, octaves=2, seed=1504) * .03), (1.0, .30)); r = np.random.default_rng(1505)
-    plate = ss(.0, .0060, d - .0008); flakes = noise(26, 9, octaves=5, seed=1506, gain=.6, x=X + bend); fib = noise(150, 10, octaves=3, seed=1507, x=X + bend); H = plate * .013 * per(ids, r.uniform(.7, 1.2, len(P))) + flakes * .0035 * plate + fib * .0011 + white(1508, 1.0) * .00016
-    c = ramp(.5 + .4 * flakes + .25 * fib, [(0, "#4a4036"), (.4, "#6c6153"), (.7, "#877b6b"), (1, "#a09584")]); c = mix(c, hexc("#241b14"), (1 - plate) * .74); c = mix(c, hexc("#6b4e35"), ss(.05, .5, flakes) * (1 - ss(.4, 1, plate)) * .4); li = noise(9, octaves=6, seed=1509, gain=.66); c = mix(c, hexc("#98a08a"), ss(.14, .3, li) * plate * .5); c = mix(c, hexc("#5a6630"), ss(.05, .5, noise(4, octaves=5, seed=1510)) * .38); c *= (1 + .06 * white(1511, .8))[..., None]
-    save(39, "bark", c, H, .93, metres, bump=.9, reach=.03, shade=.5)
+    metres = 1.0; X, Y = coords(); bend = noise(4, octaves=3, seed=1500) * .035 + noise(12, octaves=2, seed=1501) * .010; P, R = scatter(80, metres, 1502, (1, 2.4), 60, (1.0, .24)); ids, d = cells(P, R ** 2 * .4, metres, .006, (bend + noise(30, octaves=3, seed=1503) * .012, noise(16, octaves=2, seed=1504) * .03), (1.0, .24)); r = np.random.default_rng(1505)
+    plate = ss(.0, .0095, d - .0002); flakes = noise(26, 9, octaves=5, seed=1506, gain=.6, x=X + bend); fib = noise(150, 10, octaves=3, seed=1507, x=X + bend); H = plate * .0075 * per(ids, r.uniform(.7, 1.2, len(P))) + flakes * .0035 * plate + fib * .0011 + white(1508, 1.0) * .00016
+    c = ramp(.5 + .4 * flakes + .25 * fib, [(0, "#4a4036"), (.4, "#6c6153"), (.7, "#877b6b"), (1, "#a09584")]); c = mix(c, hexc("#3a2f25"), (1 - plate) * .52); c = mix(c, hexc("#6b4e35"), ss(.05, .5, flakes) * (1 - ss(.4, 1, plate)) * .4); li = noise(9, octaves=6, seed=1509, gain=.66); c = mix(c, hexc("#98a08a"), ss(.14, .3, li) * plate * .5); c = mix(c, hexc("#5a6630"), ss(.05, .5, noise(4, octaves=5, seed=1510)) * .38); c *= (1 + .06 * white(1511, .8))[..., None]
+    save(39, "bark", c, H, .93, metres, bump=.9, reach=.022, shade=.36)
 
 
 def leather():
