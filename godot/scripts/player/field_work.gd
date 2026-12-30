@@ -21,6 +21,20 @@ static func survey(player: Node3D) -> void:
 			enemy.surveyed_until = Time.get_ticks_msec()+9000
 	var root := Node3D.new()
 	player.get_parent().add_child(root)
+	if Game.mode == "novel":
+		var street := player.get_tree().get_first_node_in_group("first_street")
+		if street:
+			for key in street.points:
+				var point: Vector3 = street.points[key].global_position
+				if point.distance_to(origin) > radius*2: continue
+				var clue := Label3D.new()
+				clue.text = Neighbourhood.DISCOVERIES[key][2]
+				clue.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				clue.no_depth_test = true
+				clue.modulate = Color("ffda94")
+				clue.font_size = 32
+				root.add_child(clue)
+				clue.global_position = point+Vector3.UP*2.2
 	for item in items.slice(0,12):
 		var label := Label3D.new()
 		label.text = "%s  ·  %dm" % [item.display_name,roundi(origin.distance_to(item.global_position))]

@@ -108,11 +108,73 @@ static func scatter(root: Node3D, id: String, places: Array, far := 60.0, shadow
 	for i in places.size(): mm.set_instance_transform(i, places[i])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
+	node.set_meta("places", places)               # without a display the server forgets them
 	node.material_override = material()
 	node.visibility_range_end = far
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(node)
 	return node
+
+
+static var _shapes := {}
+
+## Stand boxes up for everything under root that has a body (data/world/shapes.json, from tools/realism/solids.tscn).
+## Golden ghosts, water and small things have none; nor does what covers a mark somebody works at (in root's space).
+static func wall_in(root: Node3D, marks: Array = []) -> void:
+	if _shapes.is_empty(): _shapes = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/shapes.json"))
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_mask = 0
+	for n: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		var shape: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null)
+		if shape == null: continue
+		var id := shape.resource_path.get_file().get_basename()
+		if not _shapes.has(id): continue
+		if n.material_override is ShaderMaterial and n.material_override.shader and n.material_override.shader.resource_path.ends_with("ghost.gdshader"): continue
+		var here := Transform3D.IDENTITY
+		var up: Node = n
+		while up != root:
+			here = up.transform * here
+			up = up.get_parent()
+		for at: Transform3D in n.get_meta("places", [Transform3D.IDENTITY]):
+			var place := here * at
+			var k := place.basis.get_scale()
+			for b: Array in _shapes[id]:
+				var here_ := place.orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(b[0], b[1], b[2]) * k)
+				for piece: Array in _clear_of(Vector3(b[3], b[4], b[5]) * k, here_, marks):
+					var box := BoxShape3D.new()
+					box.size = piece[1]
+					var col := CollisionShape3D.new()
+					col.shape = box
+					col.transform = here_ * Transform3D(Basis.IDENTITY, piece[0])
+					body.add_child(col)
+	if body.get_child_count(): root.add_child(body)
+	else: body.free()
+
+
+## A box less the room that people standing on the marks need: [[middle, size], ...], cut along its longer side.
+static func _clear_of(size: Vector3, at: Transform3D, marks: Array) -> Array:
+	const BODY := .42
+	var along := 0 if size.x > size.z else 2
+	var across := 2 - along
+	var free := [[-size[along] * .5, size[along] * .5]]
+	var turn := at.affine_inverse()
+	for m: Vector2 in marks:
+		var p := turn * Vector3(m.x, at.origin.y, m.y)
+		if absf(p[across]) > size[across] * .5 + BODY: continue
+		var left := []
+		for span: Array in free:
+			if p[along] + BODY <= span[0] or p[along] - BODY >= span[1]: left.append(span)
+			else:
+				if p[along] - BODY - span[0] > .1: left.append([span[0], p[along] - BODY])
+				if span[1] - p[along] - BODY > .1: left.append([p[along] + BODY, span[1]])
+		free = left
+	return free.map(func(span: Array) -> Array:
+		var middle := Vector3.ZERO
+		var piece := size
+		middle[along] = (span[0] + span[1]) * .5
+		piece[along] = span[1] - span[0]
+		return [middle, piece])
 
 
 # --- roofs ----------------------------------------------------------------------

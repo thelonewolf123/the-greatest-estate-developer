@@ -3,6 +3,8 @@ extends OpenTown
 ## (mirror, wardrobe, a desk under unopened letters), with the creditors' red
 ## seizure notices pasted on everything instead of auction tags.
 
+var notices := {}
+
 func _ready() -> void:
 	name = "NovelBedroom"
 	_bedroom()
@@ -33,10 +35,18 @@ func _tag(root: Node3D, at: Vector3, _number: String, yaw := 0.0) -> void:
 	l.rotation.y = yaw
 	l.visibility_range_end = 12
 	root.add_child(l)
+	notices[_number] = [paper,l]
 
 
 func _process(_delta: float) -> void:
-	pass
+	if not Game.story or not Sim.world: return
+	var e: Dictionary = Sim.world.flags.estate
+	var read := 4 if e.done.has("road") else 0
+	if Game.story.current().get("id","") == "road": read = 3 if e.stage else int(e.count)
+	for id in notices:
+		var n := ["20","24","23","22"].find(id)
+		var shown: bool = e.debt > 0 and not e.done.has("return") and (n < 0 or n >= read)
+		for item in notices[id]: item.visible = shown
 
 
 func _exit_tree() -> void:

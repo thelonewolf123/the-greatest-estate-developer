@@ -396,7 +396,7 @@ func _streets() -> void:
 			if dark: dark.visible = false
 			lantern_views.append([lit,dark])
 			street_lamps.append(_light(p+turn*Vector3(0,2.95,.45),7.5,1.2,false))
-	for loc in [Vector3(-56,6,31),Vector3(33,6,-74),Vector3(-278,9,-127)]:
+	for loc in [Vector3(-56.4,6,33.7),Vector3(33,6,-74),Vector3(-278,9,-127)]:
 		EstateSkin.put(self,"well",Transform3D(Basis(Vector3.UP,.4),loc),75.0)
 		_solid(loc+Vector3.UP*.45,Vector3(1.5,.9,1.5))
 

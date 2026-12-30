@@ -36,6 +36,19 @@ static func plan(key: String) -> Array:
 				s[1] = str(labels[k][0])
 				if s.size() > 4 and (labels[k] as Array).size() > 1: s[4] = str(labels[k][1])
 			out.append(s)
+		if key == "ondol" and Game.mode == "novel" and Sim.world != null:
+			var layout: Dictionary = Sim.world.flags.get("estate",{}).get("works",{}).get(key,{}).get("design",{})
+			var channels := 3+int(layout.get("spacing",1))
+			var points := []
+			for n in channels:
+				points.append([lerpf(-.8,.8,n/float(channels-1)),1.2 if n%2 == 0 else -1.2])
+			out[1][2] = points
+			out[1][3] = channels
+			out[4][2] = [[1.52,.9],[1.52,1.4]]
+			out[4][3] = 2
+			if int(Sim.world.flags.get("estate",{}).get("count",0)) == 0:
+				out[4][1] = "Remove the nest from the chimney"
+				out[4][4] = "Clear the smoke outlet before lighting a test fire."
 		out.append_array(extra)
 		return out
 	var i := Data.quest_index(key)
@@ -51,7 +64,9 @@ func _init() -> void:
 
 static func prepare(w: SimWorld, index: int) -> void:
 	if w.flags.has("estate"):
-		if Game.mode == "novel": EstateLife.prepare(w.flags.estate)
+		if Game.mode == "novel":
+			EstateLife.prepare(w.flags.estate)
+			Neighbourhood.prepare(w.flags.estate)
 		w.flags.estate.merge({"floors":0,"coal":0,"count":0})
 		return
 	# Import narrative progress once. Keep the clock, RNG and weather.
@@ -68,7 +83,9 @@ static func prepare(w: SimWorld, index: int) -> void:
 		"floors":0,"coal":0,"orders":0,"workers":0,"soldiers":0,"builders":0,"stage":0,"remaining":0,
 		"last_day":w.clock.day(),"done":{},"active":"","delivery":"","shift":"","count":0}
 	w.flags.estate = e
-	if Game.mode == "novel": EstateLife.prepare(e)
+	if Game.mode == "novel":
+		EstateLife.prepare(e)
+		Neighbourhood.prepare(e)
 	for i in mini(index,Data.quests.size()):
 		var key := str(Data.quests[i].id)
 		if COST.has(key): deliver(e,key)
@@ -153,6 +170,7 @@ static func finish(e: Dictionary, key: String) -> void:
 		"ceremony": e.farmland = true
 		"river": e.polluted = true
 		"flow": e.polluted = false
+	if Game.mode == "novel": Neighbourhood.finish(e,key)
 
 static func spendable(e: Dictionary) -> int:
 	var reserve := 0
@@ -185,19 +203,25 @@ func tick(w: SimWorld) -> void:
 	var e: Dictionary = w.flags.estate
 	if e.remaining > 0: e.remaining -= 1
 	if w.clock.tick % 50 != 0: return
+	if Game.mode == "novel" and WeatherSystem.raining(w): Neighbourhood.storm(e)
 	var hour := w.clock.hour()
 	e.shift = "On shift" if hour >= 7 and hour < 18 else "Off shift"
 	var day := w.clock.day()
 	if day <= e.last_day or hour < 7: return
 	e.last_day = day
 	if Game.mode == "novel" and e.done.has("safety") and not e.done.has("friends"):
-		var built := mini(e.orders, 3 if e.trust >= 10 else 2)
-		e.orders -= built
-		e.floors += built
-		transact(e,floor_receipts(e,built),8*built,3*built)
+		Neighbourhood.deliver(e,Neighbourhood.capacity(e,3 if e.trust >= 10 else 2),day)
 	if e.workers == 0: return
 	# The mine stays closed through the rescue. Idle miners lay floors.
 	var miners := int(e.workers-e.builders) if e.done.has("friends" if Game.mode == "novel" else "return") else 0
+	if Game.mode == "novel":
+		Neighbourhood.deliver(e,Neighbourhood.capacity(e,int((e.workers-miners)/3)),day)
+		e.coal += miners
+		transact(e,5*miners,0,miners)
+		if e.done.has("avenue"):
+			e.orders += clampi(2+int(e.trust/15.0),0,5)
+			Neighbourhood.register(e,int(e.orders+e.floors))
+		return
 	var jobs := mini(int(e.orders),int((e.workers-miners)/3))
 	e.floors += jobs
 	e.coal += miners

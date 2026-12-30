@@ -34,6 +34,26 @@ func _ready() -> void:
 				if not ok:
 					bad += 1
 					print("BLOCKED %s step %d.%d '%s' at %s" % [q.id, k, c, step[1], p])
+	# The townspeople's jobs: where each client stands and where the work is, with room for a body.
+	var body := CapsuleShape3D.new()
+	body.radius = .32
+	body.height = 1.3
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = body
+	ask.collision_mask = 1
+	for j: Dictionary in Data.raw.get("jobs", []):
+		var spots := []                              # homes: check_staging, with the people themselves
+		for step: Array in j.steps: spots.append([step[1], step[2]])
+		for s: Array in spots:
+			if s[1] is not Array: continue
+			var b: Vector3 = main.world.place_position(s[1][0])
+			var p := Vector3(b.x + s[1][1][0], 0, b.z + s[1][1][1])
+			p.y = main.world.height_at(p.x, p.z)
+			ask.transform.origin = p + Vector3.UP * 1.15
+			var hit: Array = main.get_world_3d().direct_space_state.intersect_shape(ask, 4).filter(func(h: Dictionary) -> bool: return h.collider is StaticBody3D)
+			if hit.is_empty() and main.nav.is_walkable(p): continue
+			bad += 1
+			print("BLOCKED job %s '%s' at %s: %s" % [j.id, s[0], p, hit.map(func(h: Dictionary) -> String: return str(h.collider.get_path()).right(60))])
 	print("SPOTS checked, blocked: ", bad)
 	for place in []:
 		var b: Vector3 = main.world.place_position(place)

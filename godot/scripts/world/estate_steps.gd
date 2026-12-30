@@ -274,10 +274,10 @@ static func _laboratory(root: Node3D, traps: int, asleep: int, freed: int) -> vo
 	_many(root, "slot_broken", walls.slice(0, down), 60, false)
 	_many(root, "slot_wall", walls.slice(down), 60, true)
 	if traps >= 1 and down < 3: _ghost(root, "slot_broken", walls[down], 30)
-	_put(root, "cave_bars", _at(4.3, .04 if freed < 1 else 3.35, 0), 60)
+	_put(root, "cave_bars", _at(4.3, .04, 0) if freed < 1 else _at(4.3, 3.35, 0).scaled_local(Vector3(1, .42, 1)), 60)      # raised: drawn up into the rock
 	if asleep >= 0:
 		var shut := asleep < DONE
-		_put(root, "steel_wall", _at(-4.75, 0.0 if shut else 3.9, 0), 90)
+		_put(root, "steel_wall", _at(-4.75, 0, 0) if shut else _at(-4.75, 3.95, 0).scaled_local(Vector3(1, .2, 1)), 90)
 		if shut: _put(root, "steel_wall", _at(3.75, 0, 0, PI), 90)
 		var vents := [_at(-2.2, 4.7, -.9, .3), _at(-1.0, 4.75, 1.3, 2.2), _at(1.6, 4.7, .5, 4.0)]
 		_many(root, "gas_vent", vents, 40)

@@ -6,6 +6,7 @@ var key := ""
 var kind := ""
 var design := {}
 var inspect := false
+var specialty := 0
 var price := 1
 var show_room := 1
 var note := ""
@@ -40,7 +41,9 @@ func _ready() -> void:
 
 func offer(id: String, e: Dictionary) -> bool:
 	if visible: return true
-	if id == "orders":
+	if id == "warrant":
+		if e.stage != 2 or e.district.get("training","") != "": return false
+	elif id == "orders":
 		if e.stage != 2 or e.has("sale"): return false
 	elif EstateLife.WORKS.has(id):
 		inspect = e.stage == Game.Estate.plan(id).size()-1
@@ -51,6 +54,9 @@ func offer(id: String, e: Dictionary) -> bool:
 	else: return false
 	key = id
 	note = ""
+	if id == "ondol" and not inspect:
+		design.bed = 0
+		note = "The soil sample came up wet. What will keep water out of the channels?"
 	mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
@@ -92,7 +98,15 @@ func refresh(focus := 0) -> void:
 		box.remove_child(c)
 		c.queue_free()
 	var e: Dictionary = Sim.world.flags.estate
-	if key == "orders":
+	if key == "warrant":
+		line("FIRST COMMISSION    /    Put your degree to work",true)
+		line("The next customers are waiting. You can teach one technique before the crews leave the manor.")
+		line("Choose a permanent benefit. Both choices finish a room today.")
+		button("Teach   ›   "+["Batch cutting","Weatherproof joints"][specialty],cycle.bind("training",2,0))
+		line("Cut matching stones together. Crews install one extra floor each shift." if specialty == 0 else "Protect the tavern and avenue from rain. Existing damage still needs repair.",true)
+		line("You already sealed the tavern. This would protect the road too." if e.district.found.has("clay") else "Search behind the tavern for sealing clay if you choose speed.")
+		button("Give the crew their instructions",accept)
+	elif key == "orders":
 		line("MODEL ROOM    /    100 neighbours    ·    Trust %+d" % e.trust,true)
 		line("Your first heated floor scored %d/100. Let visitors try it to win more orders. Higher prices bring more silver per house." % e.works.get("ondol",{}).get("score",75))
 		button("Price   ›   "+["Neighbour discount","Fair rate","Premium   ·   −5 trust"][price],cycle.bind("price",3,0))
@@ -112,8 +126,13 @@ func refresh(focus := 0) -> void:
 			var value: Array = opt[1][int(design[field])]
 			var b := button(opt[0]+"   ›   "+value[0],cycle.bind(field,opt[1].size(),i))
 			b.tooltip_text = value[1]
+			if inspect and kind == "floor" and field == "spacing":
+				b.disabled = true
+				b.text += "   ·   already dug"
 			i += 1
 		var a := EstateLife.test(kind,design)
+		if kind == "floor":
+			line("Over 22 hours costs one installation per shift. Below 80 quality, rain can seep in unless you find sealing clay.")
 		var stats := PackedStringArray()
 		for row in a.measures:
 			stats.append("%s %d" % [row[1],row[2]])
@@ -123,24 +142,32 @@ func refresh(focus := 0) -> void:
 			if row[2] == a.worst and a.worst < OpenWorks.PASS:
 				note = "%s failed. %s Adjust it or restore the safe plan." % [row[1],row[3]]
 				break
-		line(note if note != "" else ("Unsafe. Adjust the lowest score or restore the safe plan." if a.worst < OpenWorks.PASS else "Ready. "+("Clear the chimney before lighting." if kind == "floor" else "")))
-		button("Restore safe plan",reset_plan)
-		button(("Clear flue and test" if kind == "floor" else "Run field test") if inspect else "Mark out this design",accept)
+		line(note if note != "" else ("Unsafe. Adjust the lowest score or restore the safe plan." if a.worst < OpenWorks.PASS else "Ready. "+("Flue clear. Watch the smoke rise." if kind == "floor" and inspect else "")))
+		if kind != "floor" or inspect: button("Restore safe plan",reset_plan)
+		elif int(design.bed) == 0: line("Try cycling Under the channels. A dry bed stops heat escaping into mud.")
+		button(("Light the test fire" if kind == "floor" else "Run field test") if inspect else "Mark out this design",accept)
 	button("Back to site   ·   Esc",close)
 	var buttons := box.find_children("*","Button",false,false)
+	if buttons[focus].disabled: focus += 1
 	buttons[focus].grab_focus()
 
 func extra(a: Dictionary) -> int:
-	return clampi(ceili((a.cost-EstateLife.test(kind,EstateLife.SAFE[kind]).cost)/5.0),0,5)
+	var discount := 2 if Sim.world.flags.estate.district.found.has("plans") else 0
+	return clampi(ceili((a.cost-EstateLife.test(kind,EstateLife.SAFE[kind]).cost)/5.0)-discount,0,5)
 
 func reset_plan() -> void:
+	var spacing := int(design.get("spacing",1))
 	design = EstateLife.SAFE[kind].duplicate()
+	if inspect and kind == "floor":
+		design.spacing = spacing
+		if spacing == 2: design.firebox = 1
 	note = ""
 	refresh()
 
 func cycle(field: String, count: int, focus: int) -> void:
 	note = ""
 	match field:
+		"training": specialty = 1-specialty
 		"price": price = (price+1)%count
 		"show": show_room = 1-show_room
 		_:
@@ -150,7 +177,14 @@ func cycle(field: String, count: int, focus: int) -> void:
 
 func accept() -> void:
 	var e: Dictionary = Sim.world.flags.estate
-	if key == "orders":
+	if key == "ondol" and not inspect and int(design.bed) == 0:
+		note = "Choose a dry base before digging."
+		refresh(4)
+		return
+	if key == "warrant":
+		e.district.training = ["Batch cutting","Weatherproof joints"][specialty]
+		Events.toast.emit("Crew trained · "+e.district.training)
+	elif key == "orders":
 		e.sale = EstateLife.quote(e,price,show_room)
 	elif inspect:
 		var a := EstateLife.test(kind,design)
@@ -163,7 +197,7 @@ func accept() -> void:
 			refresh()
 			return
 		Game.Estate.transact(e,0,extra(a))
-		e.works[key] = {"design":design,"score":a.score}
+		e.works[key] = {"design":design,"score":a.score,"hours":a.hours}
 	else:
 		e.works[key] = {"design":design}
 	close()
