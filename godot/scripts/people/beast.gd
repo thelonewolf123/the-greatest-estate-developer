@@ -11,10 +11,10 @@ const FAR_AT := 15.0
 const KINDS := {
 	"hamster": {"tex": "hamster", "eye": {"iris": Color("4a2310"), "iris_rim": Color("080404"), "white": Color("120908"), "iris_size": .92, "pupil": Vector2(.55, .55)},
 		"hide": {"bleed": Color(.42, .16, .11), "spec": .45}, "claw": Color("c9a488")},
-	"ore_serpent": {"tex": "ore_serpent", "eye": {"iris": Color("b87a26"), "iris_rim": Color("3a1c0a"), "white": Color("20120a"), "iris_size": .86, "pupil": Vector2(.52, .60)},
-		"hide": {"bleed": Color(.16, .09, .06), "spec": .6, "sheen": Color(.05, .10, .10)}},
+	"ore_serpent": {"tex": "ore_serpent", "eye": {"iris": Color("c98a2a"), "iris_rim": Color("3a1c0a"), "white": Color("20120a"), "iris_size": .90, "pupil": Vector2(.58, .62)},
+		"hide": {"bleed": Color(.20, .11, .07), "spec": .5}},
 	"pool_hippo": {"tex": "pool_hippo", "eye": {"iris": Color("5a3418"), "iris_rim": Color("1a0d07"), "white": Color("2a1a16"), "iris_size": .90, "pupil": Vector2(.62, .50)},
-		"hide": {"bleed": Color(.26, .12, .09), "spec": .55, "wet": .16, "sheen": Color(.05, .07, .08)}, "claw": Color("6d5a4e"), "whisker": Color("3a322c")},
+		"hide": {"bleed": Color(.40, .17, .13), "spec": .5, "wet": .14}, "claw": Color("c79a8c"), "whisker": Color("7a5a50"), "shape": Vector3(1.13, 1.05, .84)},
 	"gravelback": {"tex": "gravelback", "eye": {"iris": Color("d08a1e"), "iris_rim": Color("3a1a06"), "white": Color("1c120a"), "iris_size": .90, "pupil": Vector2(.78, .20), "glow": .25},
 		"hide": {"bleed": Color(.10, .06, .04), "spec": .3, "drift": .10}, "claw": Color("8f8064"), "fur": {"tiles": 16.0, "comb": .25, "gloss": .3}, "tufts": 0},
 	"beast_ant": {"tex": "beast_ant", "hide": {"bleed": Color(.10, .03, .02), "spec": .75, "sheen": Color(.07, .10, .13), "drift": .08}},
@@ -29,14 +29,46 @@ var model: Node3D
 var player: AnimationPlayer
 var skeleton: Skeleton3D
 var clip := ""
+var _under: MeshInstance3D                ## the dark between the belly and the ground
+var _feel_in := 0.0
+var _lift := 0.0
 
 
-static func texture(file: String) -> Texture2D: return load(DIR + file)
+## Half the width and length of the dark each kind keeps under itself, in its own metres.
+const FOOT := {"hamster": Vector2(.95, 1.05), "ore_serpent": Vector2(1.25, 1.25), "pool_hippo": Vector2(.62, 1.05), "gravelback": Vector2(1.25, 1.9), "beast_ant": Vector2(1.1, 1.6)}
+
+
+## Lies on whatever it stands on, and stands on top of the cobbles rather than in them.
+func _process(delta: float) -> void:
+	if model == null or not is_inside_tree(): return
+	if not is_equal_approx(model.position.y, _lift): model.position.y = lerpf(model.position.y, _lift, 1.0 - exp(-delta * 8.0))
+	_feel_in -= delta
+	if _feel_in > 0.0 or not is_visible_in_tree(): return
+	_feel_in = randf_range(.25, .4)
+	if _under == null:
+		_under = MeshInstance3D.new()
+		_under.mesh = Figure.patch()
+		_under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_under)
+		_under.set_instance_shader_parameter("strength", .85)
+	var at := global_position
+	var tall := global_basis.get_scale().y
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * .5 * tall, at + Vector3.DOWN * .5 * tall, 1))
+	_under.visible = not hit.is_empty()
+	if hit.is_empty(): return
+	var up: Vector3 = hit.normal
+	_lift = Figure.paving(at) / tall if up.y > .99 else 0.0
+	var f: Vector2 = FOOT.get(species, Vector2.ONE)
+	_under.position = Vector3(0, to_local(hit.position).y + _lift + .012, 0)
+	_under.scale = Vector3(f.x, 1.0, f.y) / .875
+
+
+static func texture(file: String) -> Texture2D: return load(People.file(file))
 
 
 func setup(id: String) -> Node3D:
 	species = id
-	model = (load(DIR + id + ".glb") as PackedScene).instantiate()
+	model = (load(People.file(id + ".glb")) as PackedScene).instantiate()
 	dress(model)
 	return self
 
@@ -45,6 +77,7 @@ func setup(id: String) -> Node3D:
 func dress(root: Node3D) -> void:
 	model = root
 	if root.get_parent() == null: add_child(root)
+	root.scale *= KINDS[species].get("shape", Vector3.ONE)
 	var got := root.find_children("*", "AnimationPlayer", true, false)
 	if got.size() > 0: player = got[0]
 	got = root.find_children("*", "Skeleton3D", true, false)
@@ -226,26 +259,13 @@ static func material(id: String, part: String) -> Material:
 			m.shader = load(DIR + "beast_eye.gdshader")
 			for k: String in kind.eye: m.set_shader_parameter(k, kind.eye[k])
 			made = m
-		"Mouth", "Tongue":
-			var m := StandardMaterial3D.new()
-			m.albedo_color = Color("a3625a") if part == "Mouth" else Color("5a2230")
-			m.vertex_color_use_as_albedo = true
-			m.roughness = .28
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			made = m
-		"Whisker", "Bristle":
-			var m := StandardMaterial3D.new()
-			m.albedo_color = kind.get("whisker", Color("efe6d6"))
-			m.roughness = .4
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			made = m
-		"Claw":
-			var m := StandardMaterial3D.new()
-			m.albedo_color = kind.get("claw", Color("d9b79c"))
-			m.vertex_color_use_as_albedo = true
-			m.roughness = .34
-			m.rim_enabled = true
-			m.rim = .25
+		"Mouth", "Tongue", "Whisker", "Bristle", "Claw", "Bell", "Ribbon":
+			var m := ShaderMaterial.new()
+			m.shader = load(DIR + "plain.gdshader")
+			var look: Array = {"Mouth": ["a3625a", .28], "Tongue": ["5a2230", .28], "Whisker": ["efe6d6", .4], "Bristle": ["efe6d6", .5], "Claw": ["d9b79c", .34], "Bell": ["c08a2c", .22], "Ribbon": ["a5202c", .6]}[part]
+			m.set_shader_parameter("tint", kind.get("claw" if part == "Claw" else "whisker" if part in ["Whisker", "Bristle"] else "", Color(look[0])))
+			m.set_shader_parameter("rough", look[1])
+			m.set_shader_parameter("metal", .75 if part == "Bell" else 0.0)
 			made = m
 		_:
 			var m := ShaderMaterial.new()

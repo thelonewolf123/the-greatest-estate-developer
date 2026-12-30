@@ -4,6 +4,7 @@ import numpy as np
 from mh import base, morph, Proxy, N, cube
 from rig import B, NAMES, INDEX, PARENT, joints, rest, weights
 from skin import layout
+BEARD = ("Open", "Smile")                 # a beard rides on the jaw and the mouth's corners; the brows are nothing to it
 from parts import SHAPES, shape_delta, vnormals, split, eyeball, teeth
 from glb import Glb
 
@@ -119,5 +120,5 @@ class Person:
         g = Glb(name); g.skeleton(NAMES, PARENT, self.J, self.R); tris = 0
         for m, prims in self.meshes.items():
             prims = merged(prims)
-            g.mesh(m, prims, self.shapes if m == "Face" else ()); tris += sum(len(p["tri"]) for p in prims)
+            g.mesh(m, prims, self.shapes if m == "Face" else BEARD if m == "Beard" else ()); tris += sum(len(p["tri"]) for p in prims)
         g.save(path); return tris

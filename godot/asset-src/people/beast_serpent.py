@@ -1,22 +1,23 @@
-"""The ore serpent: five and a half metres of burrowing snake with a spade of a snout.
-Slate and verdigris scales edged in burnished copper, a warm sand belly, big kind eyes.
-An original animal. It is modelled straight along -Z and its poses lay it in coils."""
+"""Bangul, the rattlesnake of the novel: plump, a head as thick as her body, big round bright
+eyes, and a golden bell tied with a ribbon at the tip of her tail. The book gives no colour:
+the desert browns and dark diamonds are ours. She is modelled straight along -Z and her poses
+lay her in coils. Built 5 m long; the game scales her to the book's 5 m."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from beast_kit import *
 
-LEN = 5.5; NB = 26; Y0 = .21                                                       # body length, spine bones, axis height
+LEN = 5.0; NB = 38; Y0 = .21                                                       # body length, spine bones, axis height
 SEG = LEN / NB; ZS = [-SEG * i for i in range(NB)]                                  # joints: 0 is the back of the skull
 RIG = Rig([("root", None, (0, Y0, 0))] + [(f"s{i}", "root" if i == 0 else f"s{i-1}", (0, Y0, -LEN + SEG * i)) for i in range(NB)] + [("head", f"s{NB-1}", (0, Y0, 0)), ("jaw", "head", (0, Y0 - .02, .07)), ("lid*", "head", (.134, Y0 + .108, .335)), ("tongue", "head", (0, Y0 - .012, .40)), ("tongue2", "tongue", (0, Y0 - .012, .56))])
-EYE = V(.134, Y0 + .108, .335); ER = .058; EAX = norm(V(.80, .22, .52)); LIP0, LIP1 = .10, .60     # the lips part from LIP0 (corner) to the snout
+EYE = V(.134, Y0 + .108, .335); ER = .072; EAX = norm(V(.80, .22, .52)); LIP0, LIP1 = .10, .60     # the lips part from LIP0 (corner) to the snout
 
 
 def girth(z):
-    t = np.clip(-z / LEN, 0, 1); return np.where(z > 0, .15, .118 + .082 * smooth(.02, .22, t) - .0 * t) * (1 - smooth(.52, 1., t) * .93) + .004
+    t = np.clip(-z / LEN, 0, 1); return np.where(z > 0, .16, .140 + .045 * smooth(.04, .30, t)) * (1 - smooth(.55, 1., t) * .84) + .004
 
 
 def body():
     b = Body(); A = lambda *a, **k: b.ell(*a, side=False, **k)
-    for i in range(0, 60): z = -i * LEN / 59.; r = float(girth(np.array(z))); A("s", (0, Y0, z), (r * 1.04, r * .96, LEN / 59 * 1.9), k=.05)
+    for i in range(0, 90): z = -i * LEN / 89.; r = float(girth(np.array(z))); A("s", (0, Y0, z), (r * 1.04, r * .96, LEN / 89 * 1.9), k=.05)
     A("s", (0, Y0 + .02, .08), (.165, .135, .19), k=.10); A("s", (0, Y0 + .022, .29), (.175, .125, .21), k=.10); b.ell("s", (.095, Y0 + .01, .15), (.110, .095, .15), .08)
     A("s", (0, Y0 + .022, .46), (.125, .085, .155), k=.09); A("s", (0, Y0 + .034, .565), (.090, .046, .072), k=.05)            # the spade
     b.ell("s", (.092, Y0 + .142, .325), (.070, .036, .130), .06, (8, 12, -18)); b.ell("s", EYE + EAX * .004, ER * 1.16, .035); b.ell("s", EYE + EAX * .030, ER * 1.02, .012, op="cut")
@@ -26,7 +27,7 @@ def body():
 # ------------------------------------------------------------------ surface: rings of spokes, split along the lips
 NT = 26                                                                              # spokes over half the girth, top to belly
 def shell_mesh(b):
-    CAP = .50; fan = np.radians([.5, 9, 18, 28, 38, 49, 60, 71, 81]); zs = np.concatenate([CAP + .001 * np.arange(9, 0, -1), np.linspace(CAP, .10, 27), np.linspace(.07, -.6, 14), np.linspace(-.66, -LEN + .02, 84)]).astype(F); nz = len(zs); th = np.concatenate([np.linspace(0, np.pi / 2, NT // 2 + 1), np.linspace(np.pi / 2, np.pi, NT // 2 + 1)]).astype(F)
+    CAP = .50; fan = np.radians([.5, 9, 18, 28, 38, 49, 60, 71, 81]); zs = np.concatenate([CAP + .001 * np.arange(9, 0, -1), np.linspace(CAP, .10, 27), np.linspace(.07, -.6, 16), np.linspace(-.65, -LEN + .02, 92)]).astype(F); nz = len(zs); th = np.concatenate([np.linspace(0, np.pi / 2, NT // 2 + 1), np.linspace(np.pi / 2, np.pi, NT // 2 + 1)]).astype(F)
     tilt = np.concatenate([fan, np.full(nz - 9, np.pi / 2)]).astype(F)[:, None]; d = np.stack([np.sin(th) * np.sin(tilt), np.cos(th) * np.sin(tilt), 0 * th + np.where(tilt < 1.57, np.cos(tilt), 0)], -1).astype(F); d[:, 0, 0] = d[:, -1, 0] = 0      # the snout is a fan of rays from one point, the rest are plain rings
     Z = np.repeat(np.where(np.arange(nz) < 9, CAP, zs)[:, None], len(th), 1).astype(F); lo = np.zeros_like(Z); hi = np.full_like(Z, .45); axis = np.stack([0 * Z, np.full_like(Z, Y0), Z], -1)
     for _ in range(18): m = (lo + hi) / 2; ins = b(axis + d * m[..., None], False) < 0; lo = np.where(ins, m, lo); hi = np.where(ins, hi, m)
@@ -37,10 +38,10 @@ def shell_mesh(b):
     tri = np.concatenate(tri); return P.reshape(-1, 3), tri, Z.reshape(-1), np.repeat(np.arange(nt)[None], nz, 0).reshape(-1), zs, th, nz, nt
 
 
-STRIPS = [(.66, .0), (.0, -.75), (-.75, -1.6), (-1.6, -2.6), (-2.6, -3.9), (-3.9, -LEN - .01)]
+STRIPS = [(.66, .0), (.0, -LEN * .42), (-LEN * .42, -LEN - .01)]
 def layout(zs, th):
     """Atlas: the head gets a broad band, the body follows in strips."""
-    W = [.32, .14, .14, .14, .13, .10]; x0 = np.cumsum([0] + W); out = []
+    W = [.32, .36, .32]; x0 = np.cumsum([0] + W); out = []
     for i, (a, c) in enumerate(STRIPS): out.append((a, c, x0[i] + .006, W[i] - .012))
     return out
 
@@ -91,10 +92,10 @@ def relief(b, p, parts=False):
 
 def paint(s):
     p = s.p; q = p.copy(); q[:, 0] = np.abs(q[:, 0]); x, y, z = q.T; h, a, sc, num, al, belly, head, edge, f, pn = relief(s.body, p, True); big = fbm(p, 2.2, 3); med = fbm(p, 9, 3, 1); fine = fbm(p, 45, 3, 2)
-    slate, verd, deep, copper, gold, sand, cream = map(hexc, ("#33484f", "#3f6f6a", "#18262b", "#a8623a", "#c99a52", "#c9ab82", "#e2d0ae"))
+    slate, verd, deep, copper, gold, sand, cream = map(hexc, ("#8a6a42", "#a5824f", "#3d2718", "#9c6236", "#d9bf86", "#d3b88c", "#ead9b8"))
     # Saddles of deep slate along the back, copper flanks, sand underneath.
-    wave = .5 + .5 * np.cos(z * 2 * np.pi / .46 + np.sin(z * 3.1) * .8 + (big - .5) * 3.4 + a * 5 + (fbm(p, 6, 2, 2) - .5) * 5); saddle = smooth(.34, .70, wave + (med - .5) * .5) * smooth(.52, .36, a + (med - .5) * .08); col = mix(verd, slate, smooth(.3, .7, big)[:, None]); col = mix(col, copper, (smooth(.42, .72, a + (med - .5) * .16) * .72)[:, None]); col = mix(col, deep, (saddle * .85)[:, None])
-    rim = smooth(.42, .60, a) * 0 + smooth(.12, .0, np.abs(smooth(.34, .70, wave + (med - .5) * .5) - .5) * .4) * smooth(.50, .34, a); col = mix(col, gold, (rim * .35 * (1 - head))[:, None]); under = np.maximum(belly, smooth(.66, .80, a)); col = mix(col, mix(sand, cream, big[:, None]), under[:, None]); col = col * (.78 + .44 * num * (1 - belly) * (1 - head) + .20 * (belly + head * (1 - belly)))[:, None]
+    wave = .5 + .5 * np.cos(z * 2 * np.pi / .46 + np.sin(z * 3.1) * .8 + (big - .5) * 3.4 + a * 5 + (fbm(p, 6, 2, 2) - .5) * 5); saddle = smooth(.34, .70, wave + (med - .5) * .5) * smooth(.52, .36, a + (med - .5) * .08); col = mix(verd, slate, smooth(.3, .7, big)[:, None]); col = mix(col, copper, (smooth(.42, .72, a + (med - .5) * .16) * .35)[:, None]); col = mix(col, deep, (saddle * .85)[:, None])
+    rim = smooth(.42, .60, a) * 0 + smooth(.12, .0, np.abs(smooth(.34, .70, wave + (med - .5) * .5) - .5) * .4) * smooth(.50, .34, a); col = mix(col, gold, (rim * .85 * (1 - head))[:, None]); under = np.maximum(belly, smooth(.66, .80, a)); col = mix(col, mix(sand, cream, big[:, None]), under[:, None]); col = col * (.78 + .44 * num * (1 - belly) * (1 - head) + .20 * (belly + head * (1 - belly)))[:, None]
     fleck = (num > .90) * (1 - belly) * (1 - head) * smooth(.75, .55, a); col = mix(col, gold, (fleck * .75)[:, None]); ed = 1 - sc; col = mix(col, deep * .7, (smooth(.45, .95, ed) * (1 - belly) * (1 - head) * .80)[:, None]); col = mix(col, copper * 1.15, (smooth(.12, .45, al) * smooth(.75, .30, ed) * (1 - belly) * (1 - head) * .35)[:, None])
     # Head: copper spade and brow, a dark line through the eye, cream lips and throat.
     hc = mix(verd, slate, smooth(.3, .6, big)[:, None]); hc = mix(hc, copper, (smooth(.38, .58, z + (med - .5) * .10) * .85)[:, None]); hc = mix(hc, deep, (smooth(.055, .02, np.abs(y - (Y0 + .100 + (.335 - z) * .10))) * smooth(.52, .40, z) * smooth(.06, .11, x) * .70)[:, None]); lip = smooth(Y0 + .050, Y0 + .028, y + (med - .5) * .02); hc = mix(hc, mix(cream, sand, smooth(Y0 - .02, Y0 - .12, y)[:, None]), lip[:, None]); hc = hc * (.80 + .30 * pn)[:, None]; hc = mix(hc, hc * .42, (smooth(.55, .05, edge) * .75)[:, None])
@@ -112,7 +113,8 @@ def bump(u, a, b, soft=.3): w = (b - a) * soft; return smooth(a, a + w, u) * smo
 def lay(curve, head_dir=(0, 0, 1), head_up=(0, 1, 0), roll=0):
     """curve(d) -> points d metres behind the skull. Bones are turned to follow it, tail first."""
     P = RIG.pose(); d = np.linspace(0, LEN * 1.02, 600); c = curve(d); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); at = lambda q: np.stack([np.interp(q, s, c[:, k]) for k in range(3)], -1)
-    J = at(LEN - SEG * np.arange(NB + 1)); up = np.array([0, 1., 0]); Rs = []
+    J = at(LEN - SEG * np.arange(NB + 1)); rad = girth(-(LEN - SEG * np.arange(NB + 1.))) + .004; low = smooth(.36, .20, J[:, 1]); J[:, 1] = J[:, 1] * (1 - low) + rad * low;      # a thin tail lies as low as a fat belly
+    up = np.array([0, 1., 0]); Rs = []
     for i in range(NB):
         f = J[i + 1] - J[i]; f /= np.linalg.norm(f); u = up - f * (up @ f); u /= np.linalg.norm(u); up = u if i else u; w = np.cross(u, f); Rs.append(np.stack([w, u, f], 1)); up = .82 * u + .18 * np.array([0, 1., 0]) if abs(f[1]) < .8 else u
     P.t[0] = J[0] - (RIG.pos[RIG.ix["s0"]] - RIG.pos[0]) - RIG.pos[0]; prev = np.eye(3)
@@ -128,42 +130,46 @@ def blink(P, a):
     for q, m in (("lid_L", 1), ("lid_R", -1)): ax = norm(np.cross(EAX * V(m, 1, 1), V(0, 1, 0))); P.L[RIG.ix[q]] = Rotation.from_rotvec(ax * np.radians(160 * (1 - a))).as_matrix()
     return P
 def tongue(P, o): P.scale("tongue", 1, 1, .02 + .98 * o); P.t[RIG.ix["tongue"]] = (0, 0, -.16 * (1 - o)); return P
-def coil(top=1.18, fwd=.30, sway=0., breath=0., turns=1.35, tight=1.):
-    """A loose coil on the ground; the front rises out of it in an S."""
-    a = np.linspace(0, 2 * np.pi * turns, 26); r = (.62 - .16 * a / a[-1]) * tight; ring = np.stack([r * np.sin(a + .6), .20 + 0 * a + .0 * a, -.35 + r * np.cos(a + .6)], 1); g = np.linspace(0, 1, 26); ring[:, 1] = .20 + .30 * smooth(.62, 1, g) + breath * .006
-    tail = np.stack([np.linspace(1.15, .75, 6), np.full(6, .06) + np.linspace(0, .10, 6), np.linspace(-.95, -.10, 6)], 1); e = ring[-1]; neck = [(e[0] * .55 - .10, .60 + breath * .01, -.42), (-.06 + sway * .3, .86, -.30), (sway * .7, top - .06, -.04 + fwd * .25), (sway, top, fwd)]
-    P = np.concatenate([tail[:-1] * (1, 1, 1), ring[2:], neck]); return spline(P[::-1])
+def coil(top=1.02, fwd=.34, sway=0., breath=0., turns=1.45, tight=.95):
+    """Heaped on the ground: one loop outside, the next lying on it, and the front rising out of the middle in an S."""
+    g = np.linspace(0, 1, 60); a = 2 * np.pi * turns * g + .75; r = (.60 - .23 * smooth(.25, 1, g)) * tight; ring = np.stack([r * np.sin(a), .17 + .25 * smooth(.60, .98, g) + breath * .006 * g, -.42 + r * np.cos(a)], 1)
+    tail = np.stack([np.linspace(1.02, .62, 6), np.full(6, .07) + np.linspace(0, .08, 6), np.linspace(.62, .16, 6)], 1); e = ring[-1]; neck = [(e[0] * .75, .60 + breath * .01, e[2] + .10), (e[0] * .3 + sway * .3, .78, -.44), (sway * .7, top - .07, -.10 + fwd * .2), (sway, top, fwd)]
+    return spline(np.concatenate([tail[:-1], ring[3:], neck])[::-1], 900)
 def along(c): s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); ex = norm(c[-1] - c[-2]); return lambda d: np.stack([np.interp(d, s, c[:, k]) for k in range(3)], -1) + np.maximum(0, d - s[-1])[:, None] * ex
 
 
 def idle(u):
-    b = S(u, 2); look = .5 * (bump(u, .22, .46) - bump(u, .56, .84)); sw = .10 * S(u) + .06 * look; P = lay(along(coil(1.18 + .012 * b, .30, sw, b)), (look * .9 + .10 * S(u), -.10 + .05 * S(u, 2, .2), 1), (.16 * S(u, 1, .2) - .25 * bump(u, .56, .84), 1, 0)); blink(P, max(bump(u, .18, .20), bump(u, .49, .515), bump(u, .53, .555), bump(u, .90, .92))); P.rot("jaw", x=1.2 + b * .8)
+    b = S(u, 2); look = .5 * (bump(u, .22, .46) - bump(u, .56, .84)); sw = .10 * S(u) + .06 * look; P = lay(along(coil(1.02 + .012 * b, .34, sw, b)), (look * .9 + .10 * S(u), -.10 + .05 * S(u, 2, .2), 1), (.16 * S(u, 1, .2) - .25 * bump(u, .56, .84), 1, 0)); blink(P, max(bump(u, .18, .20), bump(u, .49, .515), bump(u, .53, .555), bump(u, .90, .92))); P.rot("jaw", x=1.2 + b * .8)
     fl = max(bump(u, .10, .17), bump(u, .36, .44), bump(u, .70, .78)); tongue(P, fl); P.rot("tongue2", x=24 * S(u, 26) * fl); return P
 def crawl(u, amp=.34, wave=1.55, lift=.16):
-    ph = 2 * np.pi * u; c = lambda d: np.stack([amp * smooth(0, .9, d) * (1 - .25 * d / LEN) * np.sin(2 * np.pi * d / wave + ph) + .05 * np.sin(ph + .4) * smooth(.9, 0, d), .20 - .14 * smooth(3.2, 5.4, d) + lift * smooth(.75, 0, d), .15 - d * .86], 1); d = np.linspace(0, 8, 900); P = lay(along(c(d)), (.12 * np.sin(ph + .9), -.02, 1)); blink(P, 0); tongue(P, bump(u, .3, .6)); P.rot("tongue2", x=20 * S(u, 6)); return P
+    ph = 2 * np.pi * u; c = lambda d: np.stack([amp * smooth(0, .9, d) * (1 - .25 * d / LEN) * np.sin(2 * np.pi * d / wave + ph) + .05 * np.sin(ph + .4) * smooth(.9, 0, d), .19 - .13 * smooth(.6 * LEN, .98 * LEN, d) + lift * smooth(.75, 0, d), .15 - d * .86], 1); d = np.linspace(0, 5, 900); P = lay(along(c(d)), (.12 * np.sin(ph + .9), -.02, 1)); blink(P, 0); tongue(P, bump(u, .3, .6)); P.rot("tongue2", x=20 * S(u, 6)); return P
 def chew(u, bites=4):
     """Bites a wall of rock in front, grinds, swallows: the lump travels down the neck."""
-    k = (u * bites) % 1; op = bump(k, .02, .42, .5); lunge = smooth(.18, .40, k) * smooth(.95, .6, k); g = 5 * abs(S(k, 3)) * smooth(.45, .55, k) * smooth(1, .9, k); shake = .05 * S(k, 4) * smooth(.4, .5, k) * smooth(1, .8, k); P = lay(along(coil(.92 - .05 * lunge, .42 + .26 * lunge, .06 * S(u) + shake)), (shake * 3, -.12 - .12 * lunge + .20 * op, 1), (shake * 5, 1, 0)); P.rot("jaw", x=34 * op + g); P.rot("head", x=-13 * op); blink(P, .25 + .6 * bump(k, .30, .6)); tongue(P, 0)
+    k = (u * bites) % 1; op = bump(k, .02, .42, .5); lunge = smooth(.18, .40, k) * smooth(.95, .6, k); g = 5 * abs(S(k, 3)) * smooth(.45, .55, k) * smooth(1, .9, k); shake = .05 * S(k, 4) * smooth(.4, .5, k) * smooth(1, .8, k); P = lay(along(coil(.92 - .06 * lunge, .42 + .26 * lunge, .06 * S(u) + shake)), (shake * 3, -.12 - .12 * lunge + .20 * op, 1), (shake * 5, 1, 0)); P.rot("jaw", x=34 * op + g); P.rot("head", x=-13 * op); blink(P, .25 + .6 * bump(k, .30, .6)); tongue(P, 0)
     for i in range(6): w = np.exp(-((u * 9 - 1.5 - i) / .8) ** 2); n = f"s{NB-1-i}"; P.scale(n, 1 + .16 * w, 1 + .16 * w, 1); m = f"s{NB-i}" if i else "head"; P.scale(m, 1 / (1 + .16 * w), 1 / (1 + .16 * w), 1)
     return P
 def sleep(u):
-    b = S(u); c = coil(.42, .30, .02 * b, b, 1.5); a = np.linspace(0, 2 * np.pi * 1.62, 34); r = .72 - .040 * a; ring = np.stack([r * np.sin(a + .4), .20 + .11 * smooth(.62, 1, np.linspace(0, 1, 34)) * 1.9, r * np.cos(a + .4) - .10], 1); tail = np.array([(1.3, .06, -.55), (1.05, .08, .2)]); c = spline(np.concatenate([tail, ring[2:], [(-.10, .46 + .008 * b, .30), (.02, .43 + .010 * b, .42)]])[::-1]); P = lay(along(c), (.35, -.16, 1), (.10, 1, 0)); blink(P, 1); tongue(P, 0); P.rot("jaw", x=.8 + .8 * b)
+    b = S(u); g = np.linspace(0, 1, 60); a = 2 * np.pi * 1.52 * g; r = .66 - .26 * smooth(.25, 1, g); ring = np.stack([r * np.sin(a + .4), .17 + .25 * smooth(.58, .96, g), r * np.cos(a + .4) - .10], 1); tail = np.array([(1.15, .07, -.35), (.85, .09, .25)]); c = spline(np.concatenate([tail, ring[3:], [(.10, .66 + .008 * b, .18), (.16, .60 + .010 * b, .46)]])[::-1]); P = lay(along(c), (.35, -.16, 1), (.10, 1, 0)); blink(P, 1); tongue(P, 0); P.rot("jaw", x=.8 + .8 * b)
     for i in range(4, NB - 1, 3): P.scale(f"s{i}", 1 + .03 * b, 1 + .03 * b, 1); P.scale(f"s{i+1}", 1 / (1 + .03 * b), 1 / (1 + .03 * b), 1)
     return P
 def happy(u):
-    k = S(u, 2); P = lay(along(coil(1.26 + .10 * abs(S(u, 2)), .26, .24 * S(u), 0)), (.55 * S(u, 1, .10), .10 + .06 * k, 1), (.45 * S(u, 1, .1), 1, 0)); blink(P, .35 + .6 * bump(u, .25, .75)); P.rot("jaw", x=9 + 4 * k); tongue(P, bump(u, .55, .95)); P.rot("tongue2", x=26 * S(u, 14)); return P
+    k = S(u, 2); P = lay(along(coil(1.06 + .08 * abs(S(u, 2)), .26, .24 * S(u), 0)), (.55 * S(u, 1, .10), .10 + .06 * k, 1), (.45 * S(u, 1, .1), 1, 0)); blink(P, .35 + .6 * bump(u, .25, .75)); P.rot("jaw", x=9 + 4 * k); tongue(P, bump(u, .55, .95)); P.rot("tongue2", x=26 * S(u, 14)); return P
 
 
 def extras(uv_lid):
     N = RIG.names; eye = ball(EYE, ER, EAX, N, "head", "Eye", 22, 14); lid = ball(EYE, ER * 1.06, EAX, N, "lid_L", "Hide", 16, 7, np.radians(76)); lid["uv"][:] = uv_lid; lid["col"][:] = V(.9, 0, 0, .5); t = np.linspace(0, 1, 6); w = lambda a: np.array([[1 - g if n == "tongue" else g if n == "tongue2" else 0 for n in N] for g in a])
-    T = [tube(np.stack([0 * t, Y0 - .010 + 0 * t, .40 + .20 * t], 1), np.full(6, .0115), N, w(smooth(.6, 1, t)), "Tongue", 6, 1.7)]; T += [tube(np.stack([s * .035 * t ** 1.3, Y0 - .010 + .012 * t, .598 + .11 * t], 1), .008 * (1 - t * .85), N, w(np.ones(6)), "Tongue", 5) for s in (-1, 1)]; return [join(eye, flip(eye, RIG)), join(lid, flip(lid, RIG)), join(T)]
+    T = [tube(np.stack([0 * t, Y0 - .010 + 0 * t, .40 + .20 * t], 1), np.full(6, .0115), N, w(smooth(.6, 1, t)), "Tongue", 6, 1.7)]; T += [tube(np.stack([s * .035 * t ** 1.3, Y0 - .010 + .012 * t, .598 + .11 * t], 1), .008 * (1 - t * .85), N, w(np.ones(6)), "Tongue", 5) for s in (-1, 1)]; z0 = -LEN + .03; bell = ball(V(0, Y0, z0 - .075), .082, V(0, 0, 1), N, "s0", "Bell", 20, 14, squash=(1, 1, 1.02)); a = np.linspace(0, 2 * np.pi, 25); ring = lambda r, z, w: tube(np.stack([r * np.cos(a), Y0 + r * np.sin(a), 0 * a + z], 1), np.full(25, w), N, "s0", "Bell", 6)
+    slot = tube(np.stack([np.linspace(-.060, .060, 9), Y0 + 0 * np.linspace(0, 1, 9), z0 - .075 - .001 - np.sqrt(np.maximum(0, .0835 ** 2 - np.linspace(-.060, .060, 9) ** 2))], 1), np.full(9, .0075), N, "s0", "Tongue", 6)
+    rib = [ring(.045, z0 + .015, .012)]; rib[0]["mat"] = "Ribbon"; g = np.linspace(0, 1, 15)
+    for sg in (1, -1): loop = np.stack([sg * .115 * np.sin(np.pi * g), Y0 + .050 + .055 * np.sin(2 * np.pi * g) * .8 + .02 * np.sin(np.pi * g), z0 + .015 + 0 * g], 1); rib.append(tube(loop, np.full(15, .019), N, "s0", "Ribbon", 6, .28)); t2 = np.linspace(0, 1, 8); rib.append(tube(np.stack([sg * (.015 + .075 * t2), Y0 + .045 - .13 * t2 ** 1.3, z0 + .02 + .02 * np.sin(t2 * 4)], 1), np.full(8, .020), N, "s0", "Ribbon", 6, .25))
+    rib.append(ball(V(0, Y0 + .055, z0 + .015), .024, V(0, 0, 1), N, "s0", "Ribbon", 10, 8)); return [join(eye, flip(eye, RIG)), join(lid, flip(lid, RIG)), join(*T, slot), join(bell, ring(.083, z0 - .075, .0065)), join(*rib)]
 
 
 def build(size=1024):
     s = Serpent(size); col, rel = paint(s); save_webp("ore_serpent.webp", s.image(col), 84); save_webp("ore_serpent_n.webp", s.image(rel), 80); i = np.argmin(np.linalg.norm(s.co - EYE - V(.0, .01, -ER * 2.3), axis=1)); A = ao_field(s.body, s.co, s.n_co, .14); c = np.stack([A, 0 * A, 0 * A, fbm(s.co, 1.7, 3)], 1)
-    p = {"mat": "Hide", "pos": s.co, "nrm": s.n_co, "uv": s.uvp, "tan": np.concatenate([s.flow, np.ones((len(s.co), 1), F)], 1), "tri": s.tri, "W": s.W, "col": c}; w = Writer("OreSerpent"); w.rig(RIG); eye, lid, tg = extras(s.uvp[i]); w.mesh("Body", [join(p, flip(p, RIG), lid), join(s.mouth()), eye, tg])
+    p = {"mat": "Hide", "pos": s.co, "nrm": s.n_co, "uv": s.uvp, "tan": np.concatenate([s.flow, np.ones((len(s.co), 1), F)], 1), "tri": s.tri, "W": s.W, "col": c}; w = Writer("OreSerpent"); w.rig(RIG); eye, lid, tg, bell, rib = extras(s.uvp[i]); w.mesh("Body", [join(p, flip(p, RIG), lid), join(s.mouth()), eye, tg, bell, rib])
     w.clips([(n, sec, fn, 15) for n, sec, fn in (("Idle", 6., idle), ("Walk", 1.6, crawl), ("Dig", 3.6, chew), ("Sleep", 5., sleep), ("Happy", 1.8, happy))])
-    w.save(OUT + "ore_serpent.glb"); print("ore_serpent.glb", os.path.getsize(OUT + "ore_serpent.glb") // 1024, "KB")
+    w.save(out("ore_serpent.glb")); print("ore_serpent.glb", os.path.getsize(out("ore_serpent.glb")) // 1024, "KB")
 
 
 if __name__ == "__main__": build(512 if "quick" in sys.argv else 1024)

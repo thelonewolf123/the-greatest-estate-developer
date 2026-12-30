@@ -8,7 +8,7 @@ import numpy as np
 from glb import Glb
 from fabrics import TILE
 
-STEEL, DARK, HIDE, BRASS, CORD = range(5)
+STEEL, DARK, HIDE, BRASS, WOOD, STRAW, WATER = range(7)
 F = dict(steel=5, leather=6)
 
 
@@ -69,14 +69,39 @@ def sword(length=.86):
 
 
 def scabbard(length=.88):
-    s = Shape(); y = -np.r_[0, .001, np.linspace(.02, length - .05, 9), length - .02, length]; r = np.interp(-y, [0, length - .05, length - .02, length], [.0300, .0230, .0160, .002]); s.tube(np.stack([0 * y, y, 0 * y], 1), r, HIDE, 14, flat=(1., .36), wear=.45)
-    for a, b in ((-.004, .055), (.20, .235), (length - .11, length + .004)): y = -np.linspace(a, b, 7); s.tube(np.stack([0 * y, y, 0 * y], 1), np.interp(-y, [0, length - .05, length - .02, length + .004], [.0318, .0247, .0178, .003]), DARK, 14, flat=(1., .40), wear=.6)
+    s = Shape(); y = -np.r_[0, .001, np.linspace(.02, length - .05, 9), length - .02, length]; r = np.interp(-y, [0, length - .05, length - .02, length], [.0300, .0230, .0160, .002]); s.tube(np.stack([0 * y, y, 0 * y], 1), r, HIDE, 14, flat=(.36, 1.), wear=.45)
+    for a, b in ((-.004, .055), (.20, .235), (length - .11, length + .004)): y = -np.linspace(a, b, 7); s.tube(np.stack([0 * y, y, 0 * y], 1), np.interp(-y, [0, length - .05, length - .02, length + .004], [.0318, .0247, .0178, .003]), DARK, 14, flat=(.40, 1.), wear=.6)
     return s
+
+
+def hammer():
+    """Fist at the origin, head up +Y, striking face towards +Z."""
+    s = Shape(); y = np.linspace(-.10, .235, 9); s.tube(np.stack([0 * y, y, 0 * y], 1), np.interp(y, [-.10, -.09, .05, .235], [.010, .0165, .0135, .0125]), WOOD, 10, flat=(.8, 1.15), wear=.5, dirt=.3)
+    z = np.r_[-.062, -.061, -.045, -.018, .018, .034, .040, .060, .061]; r = np.r_[.002, .007, .012, .0185, .0185, .0145, .0190, .0190, .002]; s.tube(np.stack([0 * z, 0 * z + .218, z], 1), r, DARK, 12, wear=.8); return s
+
+
+def broom():
+    """Held a little above the middle, brush up +Y (the sweeping end)."""
+    s = Shape(); y = np.linspace(-.42, 1.02, 14); s.tube(np.stack([.004 * np.sin(y * 5), y, .003 * np.cos(y * 7)], 1), .0125, WOOD, 9, wear=.4, dirt=.3); r = np.random.default_rng(4)
+    for i in range(46):
+        a = r.uniform(0, 2 * np.pi); q = r.uniform(.2, 1) ** .5; t = np.linspace(0, 1, 5); o = np.array([np.cos(a), 0, np.sin(a)]) * q; L = r.uniform(.36, .46); P = np.stack([o[0] * (.018 + .085 * t ** 1.4), .97 + L * t, o[2] * (.018 + .055 * t ** 1.4)], 1) + r.normal(0, .003, (5, 3)); s.tube(P, .0055 * (1 - .5 * t), STRAW, 5, dirt=.2 + .4 * r.random(), wear=.3)
+    for y0 in (.985, 1.02, 1.055): a = np.linspace(0, 2 * np.pi, 17); s.tube(np.stack([.028 * np.cos(a), 0 * a + y0, .026 * np.sin(a)], 1), .0035, HIDE, 6)
+    return s
+
+
+def bucket():
+    """Hangs from the fist: the middle of the bail is the origin, the pail below it."""
+    s = Shape(); k = 24; a = np.linspace(0, 2 * np.pi, k + 1); R = lambda y: np.interp(y, [-.42, -.17], [.112, .142])
+    for y0, y1, inner in ((-.42, -.17, 0), (-.17, -.41, 1)):
+        y = np.linspace(y0, y1, 5); r = R(y) - .013 * inner; P = np.stack([r[:, None] * np.cos(a), np.repeat(y[:, None], k + 1, 1), r[:, None] * np.sin(a)], -1); s.grid(P, WOOD, occ=1. - .45 * inner, dirt=.3, wear=.4, flip=True, closed=True)
+    y = np.full(2, -.21); r = np.array([.001, .128]); s.grid(np.stack([r[:, None] * np.cos(a), np.repeat(y[:, None], k + 1, 1), r[:, None] * np.sin(a)], -1), WATER, flip=False, wear=0.)
+    for y0 in (-.385, -.215): s.tube(np.stack([(R(y0) + .002) * np.cos(a), 0 * a + y0, (R(y0) + .002) * np.sin(a)], 1), .009, DARK, 6, flat=(.4, 1.), wear=.7)
+    t = np.linspace(0, np.pi, 15); s.tube(np.stack([.140 * np.cos(t), -.17 + .165 * np.sin(t), 0 * t], 1), .0042, DARK, 7, wear=.8); x = np.linspace(-.045, .045, 6); s.tube(np.stack([x, 0 * x - .004, 0 * x], 1), .0125, WOOD, 9, wear=.6); return s
 
 
 def main():
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/people"); g = Glb("Tools")
-    for n, f in (("Shovel", shovel), ("Sword", sword), ("Scabbard", scabbard)): p = f().prim(); g.mesh(n, [p]); print(n, len(p["tri"]), p["pos"].min(0).round(3), p["pos"].max(0).round(3))
+    for n, f in (("Shovel", shovel), ("Sword", sword), ("Scabbard", scabbard), ("Hammer", hammer), ("Broom", broom), ("Bucket", bucket)): p = f().prim(); g.mesh(n, [p]); print(n, len(p["tri"]), p["pos"].min(0).round(3), p["pos"].max(0).round(3))
     g.save(f"{out}/tools.glb")
 
 

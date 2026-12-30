@@ -99,12 +99,25 @@ static func tool_material() -> ShaderMaterial:
 		flat_.fill(Color(.502, .502, 1, 1))
 		_tool.set_shader_parameter("baked", ImageTexture.create_from_image(flat_))
 		_tool.set_shader_parameter("fabric", load(People.DIR + "fabrics.webp"))
-		#         steel, dark steel, leather, brass
-		_tool.set_shader_parameter("region_colour", PackedColorArray([Color("8d8a85"), Color("504d4a"), Color("4b3222"), Color("a98446"), Color.GRAY, Color.GRAY, Color.GRAY, Color.GRAY]))
-		_tool.set_shader_parameter("region_second", PackedColorArray([Color("8d8a85"), Color("504d4a"), Color("4b3222"), Color("a98446"), Color.GRAY, Color.GRAY, Color.GRAY, Color.GRAY]))
-		_tool.set_shader_parameter("region_cloth", PackedVector4Array([Vector4(6, 6.2, .5, 0), Vector4(6, 6.2, .8, 0), Vector4(2, 14, .9, 0), Vector4(6, 6.2, .5, 0), Vector4(), Vector4(), Vector4(), Vector4()]))
-		_tool.set_shader_parameter("region_surf", PackedVector4Array([Vector4(.40, .62, 0, .8), Vector4(.5, .6, 0, .8), Vector4(.6, 0, .05, .9), Vector4(.38, .8, 0, .5), Vector4(.6, 0, 0, 0), Vector4(.6, 0, 0, 0), Vector4(.6, 0, 0, 0), Vector4(.6, 0, 0, 0)]))
+		#         steel, dark steel, leather, brass, wood, straw, water
+		_tool.set_shader_parameter("region_colour", PackedColorArray([Color("8d8a85"), Color("504d4a"), Color("4b3222"), Color("a98446"), Color("73573a"), Color("a08650"), Color("4d5f63"), Color.GRAY]))
+		_tool.set_shader_parameter("region_second", PackedColorArray([Color("8d8a85"), Color("504d4a"), Color("4b3222"), Color("a98446"), Color("73573a"), Color("a08650"), Color("4d5f63"), Color.GRAY]))
+		_tool.set_shader_parameter("region_cloth", PackedVector4Array([Vector4(6, 6.2, .5, 0), Vector4(6, 6.2, .8, 0), Vector4(2, 14, .9, 0), Vector4(6, 6.2, .5, 0), Vector4(1, 5, .5, 0), Vector4(1, 9, .8, 0), Vector4(6, 3, .4, 0), Vector4()]))
+		_tool.set_shader_parameter("region_surf", PackedVector4Array([Vector4(.40, .62, 0, .8), Vector4(.5, .6, 0, .8), Vector4(.6, 0, .05, .9), Vector4(.38, .8, 0, .5), Vector4(.7, 0, .05, .8), Vector4(.85, 0, .2, .8), Vector4(.12, 0, 0, 0), Vector4(.6, 0, 0, 0)]))
 	return _tool
+
+
+## Put a short tool in the right fist for good (a hammer, a bucket). Long ones go through Holding.
+static func give(sk: Skeleton3D, what: String) -> Node3D:
+	var hook := BoneAttachment3D.new()
+	hook.bone_name = "hand_R"
+	sk.add_child(hook)
+	var mi := thing(what)
+	hook.add_child(mi)
+	# The handle's +Y runs out past the thumb; a bucket simply hangs.
+	mi.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)), GRIP)
+	if what == "Bucket": mi.transform = Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, -1)), GRIP)
+	return hook
 
 
 static func thing(what: String) -> MeshInstance3D:

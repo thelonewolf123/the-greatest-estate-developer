@@ -84,15 +84,17 @@ def furcollar(b, d, reg, size=1., low=1.02, k=54, th=.012):
 
 @recipe
 def baroness(b):
-    b.lining = "#4a4238"; skirted(b)
-    silk = b.stuff("gown", "#3f5a58", "damask", "#33494a", scale=1.0, depth=.45, sheen=.7, wear=.2, rough=.62); under = b.stuff("petticoat", "#b3a68c", "linen", "#8d8067", scale=.8, stitch=1, sheen=.3, wear=.4); lace = b.stuff("lace", "#cbc3b1", "linen", "#b0a791", scale=1.6, depth=1.3, sheen=.3, wear=.1); wool = b.stuff("shawl", "#74564a", "homespun", "#573d33", scale=.6, depth=.8, sheen=.7, wear=.3); gold = b.stuff("metal", "#c39a4a", "steel", metal=.6, sheen=0, rough=.36, scale=.6, depth=.5); hide = b.stuff("leather", "#33251c", "leather", "#7a5d3e", stitch=1, sheen=.05, rough=.45); H, Nk, k = JAZ(b)
+    b.lining = "#a59a84"; skirted(b)
+    silk = b.stuff("gown", "#3f5a58", "damask", "#33494a", scale=1.0, depth=.45, sheen=.7, wear=.2, rough=.62); under = b.stuff("petticoat", "#b3a68c", "linen", "#8d8067", scale=.8, stitch=1, sheen=.3, wear=.4); lace = b.stuff("lace", "#cbc3b1", "linen", "#b0a791", scale=1.6, depth=1.3, sheen=.3, wear=.1); wool = b.stuff("shawl", "#35202a", "damask", "#452a36", scale=.8, depth=.35, sheen=1., wear=.1); gold = b.stuff("metal", "#c39a4a", "steel", metal=.6, sheen=0, rough=.36, scale=.6, depth=.5); hide = b.stuff("leather", "#33251c", "leather", "#7a5d3e", stitch=1, sheen=.05, rough=.45); H, Nk, k = JAZ(b)
     shoes(b, hide, hide, 1.9, heel=.022, tri=500); gown_skirt(b, silk, y=1.045, length=.98, flare=.42, fullness=1.6, tri=3600, bend=1.6)
-    d = bodice(b, silk, hem=1.045, sleeve=1.35, neck=(.045, .045), tri=1700, points=.045, sleeve_ease=.012, bend=5.); G = bib(b, under, H[1] + .10 * k, Nk[1] - .145 * k, w0=.06 * k, w1=.17 * k, lift=.003, th=.002, rows=8, cols=7); lacing(b, Surf(*mesh(G, False), W=b.surf().snap(G.reshape(-1, 3))[2]), H[1] + .14 * k, Nk[1] - .165 * k, .10 * k, wool, n=7)
+    d = bodice(b, silk, hem=1.045, sleeve=1.35, neck=(.045, .045), tri=1700, points=.045, sleeve_ease=.012, bend=5.)
+    q = front_line(b, b.surf(), H[1] + .09 * k, Nk[1] - .150 * k, 0, 9); Q, qn, qw = b.surf().snap(q, .001); [b.dome(Q[i], qn[i], gold, qw[i], r=.0062, h=.0042, seg=8) for i in range(9)]      # gold buttons down the front
     P, out, W = neck_path(b, d, 1.28, 40); b.flange(P, out, np.broadcast_to(Y_, P.shape), np.array([np.stack([np.full(40, x), y + z * np.sin(np.arange(40) * 1.9)], 1) for x, y, z in ((-.003, -.006, 0), (-.002, .012, .0), (.002, .022, .0035))]), lace, W, closed=False, th=.001, clear=(b.body, slice(0, None)), gap=.002)
     for q in "LR":
         hd, el = b.J[INDEX[f"hand_{q}"]], b.J[INDEX[f"forearm_{q}"]]; lp, _ = d.loop(near=el * .7 + hd * .3); p, w = resample(d.Y[lp], 30, True, d.W[lp]); w /= w.sum(1, keepdims=True); c = p.mean(0); ax = unit(hd - el); o = p - c; o -= np.outer(o @ ax, ax); o = unit(o); a = np.arange(30) * 2 * np.pi / 30
-        for L, r in ((.085, .034), (.050, .026)): pr = np.array([np.stack([.001 + r * t ** 1.2 + .006 * t * np.sin(a * 9 + L * 99), np.full(30, L * t) + .010 * t * np.cos(a)], 1) for t in (-.06, .15, .5, 1.)]); b.flange(p, o, np.broadcast_to(ax, p.shape), pr, lace, w, closed=True, th=.001)
-    shawl(b, wool, radius=(.075, .27), gap_=.42, tri=1500, front=.16, back=.10, drop=.02)
+        for L, r in ((.085, .034), (.050, .026)): pr = np.array([np.stack([.001 + r * max(t, 0.) ** 1.2 + .006 * t * np.sin(a * 9 + L * 99), np.full(30, L * t) + .010 * t * np.cos(a)], 1) for t in (-.06, .15, .5, 1.)]); b.flange(p, o, np.broadcast_to(ax, p.shape), pr, lace, w, closed=True, th=.001)
+    G2 = shawl(b, wool, radius=(.078, .215), gap_=.50, tri=1500, front=.14, back=.12, drop=.02, hang=.06)
+    a = np.linspace(-1, 1, 15); chain(b, [[.058 * k * x, Nk[1] - .040 * k - .075 * k * np.sqrt(1 - x * x * .97), .2] for x in a], gold, r=.0022, k=40, lift=.002, seg=4)
 
 
 @recipe
@@ -100,11 +102,12 @@ def knight(b):
     b.lining = "#5c4e36"
     quilt = b.stuff("gambeson", "#7a6a4c", "linen", "#5c4e36", scale=1.3, stitch=1, sheen=.3, wear=.8); steel = b.stuff("metal", "#a7abb2", "steel", metal=.6, sheen=0, rough=.36, scale=1.1, depth=.8, wear=.5); tab = b.stuff("tabard", "#3d4c5a", "twill", "#b79c5c", scale=.9, stitch=1, sheen=.45, wear=.6); hide = b.stuff("leather", "#4b3322", "leather", "#8f6c45", stitch=1, sheen=.05, wear=.8); dark = b.stuff("breeches", "#4a4034", "homespun", scale=.8, stitch=1, sheen=.3, wear=.8); mail_ = b.stuff("mail", "#8f939a", "mail", metal=.5, sheen=0, rough=.42, scale=.8, depth=.9, wear=.2); brass = b.stuff("brass", "#a8854a", "steel", metal=.55, sheen=0, rough=.42, scale=.6, depth=.5); H, Nk, k = JAZ(b)
     trousers(b, dark, 1.35, tri=500); boots(b, hide, hide, 1.10, tri=1100, slouch=.8, straps=(1.35, 1.62), metal=brass)
-    d = robe(b, quilt, follow=.95, length=.34, waist=1.05, sleeve=1.88, ease=.016, sleeve_ease=.010, flare=.24, tri=1700, bend=6., quilt=("channels", .036, .0035), creases=.5, grow=1.0); s = shawl(b, mail_, radius=(.050, .165), tri=600, front=.04, back=.03, bend=.5, wrinkle=.3, pinr=1, lift=.004, thick=.004); stand_collar(b, s, mail_, h=.050 * k, low=1.2)
-    c = cuirass(b, steel, hide, brass, y0=1.09, tri=900, ease=.030); y = H[1] + .085 * k
-    for at, w, L in ((0., .30, .50), (np.pi, .32, .50)): panel_down(b, tab, y, follow=.95, width=w * k, length=L * k, at=at, spread=.06, tri=450, gather=.2, cols=15)
-    bl = belt(b, y, hide, brass, width=.048); pouch(b, bl, -1.3, hide, brass, w=.085, h=.095)
-    for q in "LR": pauldron(b, q, steel, trim=brass, rivets=False); gauntlet(b, q, steel, width=.115, flare=.20, lift=.006)
+    d = robe(b, quilt, follow=.95, length=.34, waist=1.05, sleeve=1.80, ease=.016, sleeve_ease=.004, flare=.24, tri=1700, bend=6., quilt=("channels", .036, .0035), creases=.5, grow=1.0); stand_collar(b, d, quilt, h=.046 * k, th=.006)
+    c = cuirass(b, steel, hide, brass, y0=1.022, tri=1000, ease=.030, arm=.040, neck=(.012, .016)); y = H[1] + .085 * k
+    for at, w, L in ((0., .17, .56), (np.pi, .30, .56)): panel_down(b, tab, y - .02 * k, follow=.95, width=w * k, length=L * k, at=at, spread=.05, tri=420, gather=.25, cols=13)
+    fauld(b, y + .012 * k, steel, None); tassets(b, y - .135 * k, steel, hide, brass)
+    bl = belt(b, y + .010 * k, hide, brass, width=.050, pad=.018); pouch(b, bl, -1.9, hide, brass, w=.080, h=.090)
+    for q in "LR": pauldron(b, q, steel, trim=brass, rivets=False); gauntlet(b, q, steel, width=.115, flare=.15, lift=.011)
     gloves(b, hide, tri=700)
 
 
@@ -173,7 +176,7 @@ def elder(b):
     shoes(b, hide, hide, 1.86, heel=.004, tri=450); robe(b, wool, length=.88, waist=1.05, sleeve=1.90, ease=.016, sleeve_ease=.022, bell=.014, flare=.24, tri=3300, bend=1.6, shin=.5, fullness=1.12, gather=.3, belt_pin=True)
     P, out = girdle(b, H[1] + .10 * k, 0, 40, .008); W = hip_weights(b, P); a = np.arctan2(out[:, 0], out[:, 2]); b.tube(P + Y_ * (.006 * np.sin(a * 2))[:, None], .008, rope, W, seg=6, closed=True); i = int(np.argmin(np.abs(a - .25)))
     for dx, L in ((.0, .30), (.022, .24)): t = np.linspace(0, 1, 8); q = P[i] + out[i] * .012 + np.outer(t, [dx * 1.2, -L, 0]) + np.outer(np.sin(t * 3), [.006, 0, 0]); q = b.surf().snap(q, .010)[0]; b.tube(q, .0065, rope, b.hang_weights(q, np.tile(W[i], (8, 1)), np.ones(8)), seg=5); b.dome(q[-1], [0, -1., 0], rope, b.hang_weights(q[-1:], W[i][None], np.ones(1))[0], r=.013, h=.012)
-    s = shawl(b, cowl, radius=(.055, .235), tri=1100, front=.10, back=.13, bend=1.2); bag_hood(b, s, cowl, .9, low=1.2)
+    s = shawl(b, cowl, radius=(.055, .220), tri=1100, front=.10, back=.13, bend=1.2, hang=.10); bag_hood(b, s, cowl, .9, low=1.2)
 
 
 @recipe
@@ -198,7 +201,7 @@ def belt_band(b, reg, y, width=.03, k=36, bow=True):
 def goodwife(b):
     b.lining = "#4a3a30"; skirted(b)
     dress = b.stuff("kirtle", "#6e4638", "homespun", "#4f3027", scale=.7, stitch=1, sheen=.45, wear=.7); linen = b.stuff("chemise", "#b7ad97", "linen", "#8f866e", sheen=.25, stitch=1, wear=.4); shaw = b.stuff("shawl", "#5e6653", "homespun", "#454c3c", scale=1., depth=1.2, sheen=.7, wear=.5); scarf = b.stuff("scarf", "#a8997c", "linen", "#7f7258", stitch=1, sheen=.3, wear=.4); hide = b.stuff("leather", "#46301f", "leather", sheen=.05); H, Nk, k = JAZ(b)
-    shoes(b, hide, hide, 1.88, heel=.006, tri=400); gown_skirt(b, dress, y=1.045, length=.90, flare=.27, fullness=1.35, tri=1700, bend=1.3); c = bodice(b, linen, hem=1.2, sleeve=1.86, neck=(.03, .03), tri=700, ease=.005, bend=.8, puff=.0, gather=.6, sleeve_ease=.030, points=0); d = bodice(b, dress, hem=1.045, sleeve=1.15, neck=(.06, .05), tri=900, sleeve_ease=.018, bend=2.5, points=0.); y = H[1] + .120 * k; panel_down(b, scarf, y, width=.40 * k, length=.60 * k, spread=.18, tri=500, gather=.8); belt_band(b, scarf, y, .034, bow=False); shawl(b, shaw, radius=(.060, .29), gap_=.20, tri=1000, front=.20, back=.18); hood(b, scarf, tri=500, ease=.014, chin=112, face=.05, neck_=.03)
+    shoes(b, hide, hide, 1.88, heel=.006, tri=400); gown_skirt(b, dress, y=1.045, length=.90, flare=.27, fullness=1.35, tri=1700, bend=1.3); c = bodice(b, linen, hem=1.2, sleeve=1.86, neck=(.03, .03), tri=700, ease=.005, bend=.8, puff=.0, gather=.6, sleeve_ease=.030, points=0); d = bodice(b, dress, hem=1.045, sleeve=1.15, neck=(.06, .05), tri=900, sleeve_ease=.018, bend=2.5, points=0.); y = H[1] + .120 * k; panel_down(b, scarf, y, width=.40 * k, length=.60 * k, spread=.18, tri=500, gather=.8); belt_band(b, scarf, y, .034, bow=False); shawl(b, shaw, radius=(.060, .225), gap_=.24, tri=1000, front=.20, back=.18, hang=.06); hood(b, scarf, tri=500, ease=.014, chin=112, face=.05, neck_=.03)
 
 
 @recipe

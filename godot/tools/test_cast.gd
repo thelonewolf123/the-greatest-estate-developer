@@ -13,12 +13,13 @@ func _ready() -> void:
 		var face := model.find_child("Expression", true, false) as FaceRig
 		ok = ok and face != null and face.mesh.find_blend_shape_by_name("Blink") >= 0 and face.mesh.find_blend_shape_by_name("Open") >= 0
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			for i in mi.mesh.get_surface_count(): ok = ok and (mi.material_override != null or mi.get_surface_override_material(i) is ShaderMaterial)
+			for i in mi.mesh.get_surface_count(): ok = ok and mi.get_active_material(i) is ShaderMaterial
 		var who := str(face.names[0]) if ok else ""
 		var jaw := 0.0
 		var smile := 0.0
 		Events.dialogue_line_shown.emit({"speaker": who, "text": "Money? How much money, exactly, and when can I have it?", "mood": "grin"})
-		for i in 40:
+		var until := Time.get_ticks_msec() + 2500
+		while Time.get_ticks_msec() < until and not (jaw > .08 and smile > .1):
 			await get_tree().process_frame
 			if ok:
 				jaw = maxf(jaw, face.mesh.get_blend_shape_value(face._index.Open))

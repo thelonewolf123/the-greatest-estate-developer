@@ -42,7 +42,10 @@ func _ready() -> void:
 		creature.build(id)
 		var part: Node3D = (creature.legs+creature.segments)[0]
 		var start := part.position
-		for i in 30: creature._process(1.0/60)
-		check(part.position.distance_to(start)>.001,id+" procedural motion")
+		var strayed := 0.0                     # an ant that waves a leg and puts it back has moved too
+		for i in 30:
+			creature._process(1.0/60)
+			strayed = maxf(strayed, part.position.distance_to(start))
+		check(strayed>.001,id+" procedural motion")
 		creature.free()
 	get_tree().quit(1 if failed else 0)

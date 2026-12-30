@@ -58,7 +58,7 @@ func _add(key: String) -> void:
 	add_child(a)
 	a.body = FolkBody.new()
 	a.add_child(a.body)
-	a.body.build(f.look, f.has("child"))
+	a.body.build(f.look, f.has("child"), key)
 	var h := float(f.look[0])
 	a.tag = _label(18, h + .28, .0042)
 	a.tag.text = str(f.name)

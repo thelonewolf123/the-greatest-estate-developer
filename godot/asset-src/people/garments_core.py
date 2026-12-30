@@ -267,7 +267,7 @@ class Bench:
             for _ in range(2):
                 c, t, b = surf.closest(Q); nn = unit(surf.at(t, b, surf.N)); h = ((Q - c) * nn).sum(1); m = (h < gap) & (h > -.06); Q = Q + nn * np.where(m, gap - h, 0)[:, None]
             P = P.copy(); P[rowsel] = Q.reshape(P[rowsel].shape)
-        Q = P if good == "out" else P[:5] if good == "up" else P[-2:]; f = np.cross(Q[:-1, 1:] - Q[:-1, :-1], Q[1:, :-1] - Q[:-1, :-1]); sg = np.sign((f * (out[None, :-1] if good != "up" else (out[None, :-1] * .5 + Y_))).sum()); kw.setdefault('sense', sg); self.slab(P, reg, W, th=th, closed=closed, **kw); return P
+        Q = P if good == "out" else P[:5] if good == "up" else P[3:6] if good == "mid" else P[-2:]; f = np.cross(Q[:-1, 1:] - Q[:-1, :-1], Q[1:, :-1] - Q[:-1, :-1]); sg = np.sign((f * (out[None, :-1] if good != "up" else (out[None, :-1] * .5 + Y_))).sum()); kw.setdefault('sense', sg); self.slab(P, reg, W, th=th, closed=closed, **kw); return P
 
     def patch(self, surf, centre, up, outline, reg, lift=.003, th=.003, n=(5, 7), bulge=0., W=None, tuck=False, **kw):
         """A flat shape laid onto a surface. outline(u in 0..1) -> (left, right) half widths, or (w, h) for a box; rows run downwards from centre."""

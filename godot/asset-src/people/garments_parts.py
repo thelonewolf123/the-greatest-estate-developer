@@ -340,7 +340,7 @@ def hood(b, reg, tri=1300, ease=.018, bend=.8, seconds=.7, grow=1.04, face=.045,
     return b.panel(G, reg, pin, W=w, tri=tri, bend=bend, seconds=seconds, grow=grow, thick=thick, creases=creases)
 
 
-def shawl(b, reg, radius=(.05, .25), rows=13, cols=48, tri=1500, open_=.0, drop=.0, bend=1.2, lift=.012, seconds=1.2, grow=1.02, y=None, front=.10, back=.06, flare=.45, pinr=2, wrinkle=1., gather=0., tear=None, gap_=0., up=None, thick=.008, rim=.0035):
+def shawl(b, reg, radius=(.05, .25), rows=13, cols=48, tri=1500, open_=.0, drop=.0, bend=1.2, lift=.012, seconds=1.2, grow=1.02, y=None, front=.10, back=.06, flare=.45, pinr=2, wrinkle=1., gather=0., tear=None, gap_=0., up=None, thick=.008, rim=.0035, hang=.30):
     """Cape, capelet or shawl: rings of cloth from the base of the neck out over the shoulders, open at the front by `gap_` radians."""
     nk = b.J[INDEX["neck"]]; c = np.array([0, (nk[1] - .055 * b.k) if y is None else y, nk[2] - .012]); closed = gap_ <= 0; a = np.linspace(-np.pi, np.pi, cols, endpoint=False) if closed else np.linspace(gap_, 2 * np.pi - gap_, cols); d = np.stack([np.sin(a), 0 * a, np.cos(a)], 1); r0, r1 = radius; S = b.surf(); t = np.linspace(0, 1, rows); G = []
     fr = front * (.5 + .5 * np.cos(a)) + back * (.5 - .5 * np.cos(a))
@@ -349,7 +349,7 @@ def shawl(b, reg, radius=(.05, .25), rows=13, cols=48, tri=1500, open_=.0, drop=
         o = p.copy(); o[:, 1] = nk[1] + .030 * b.k; h, _ = S.ray(o, np.tile([0, -1., 0], (cols, 1)), far=.8); yy = np.where(h > 0, o[:, 1] - h + lift, c[1] - .5); yy = np.maximum(yy, c[1] - (r - r0) * (1 - flare) - fr * tt); p[:, 1] = yy; G.append(p)
     G = np.array(G); 
     for _ in range(3): G[1:-1] = .5 * G[1:-1] + .25 * (G[:-2] + G[2:])
-    pin = np.zeros((rows, cols)); pin[:pinr] = 1; W = S.snap(G.reshape(-1, 3))[2]; ch = np.zeros_like(W); ch[:, INDEX["chest"]] = 1; fr_ = .30 * np.repeat(t, cols)[:, None]; W = W * (1 - fr_) + ch * fr_; return b.panel(G, reg, pin, W=W, closed=closed, tri=tri, bend=bend, seconds=seconds, grow=grow, gather=np.exp(-t * (r1 - r0) / .05)[:, None] * gather * np.ones(cols), thick=thick, creases=wrinkle, tear=tear, rim=rim, bond=("arms", .030, .115))
+    pin = np.zeros((rows, cols)); pin[:pinr] = 1; W = S.snap(G.reshape(-1, 3))[2]; ch = np.zeros_like(W); ch[:, INDEX["chest"]] = 1; fr_ = hang * np.repeat(t, cols)[:, None]; W = W * (1 - fr_) + ch * fr_; return b.panel(G, reg, pin, W=W, closed=closed, tri=tri, bend=bend, seconds=seconds, grow=grow, gather=np.exp(-t * (r1 - r0) / .05)[:, None] * gather * np.ones(cols), thick=thick, creases=wrinkle, tear=tear, rim=rim, bond=("arms", .030, .115))
 
 
 def robe(b, reg, length=.95, sleeve=1.9, waist=1.10, flare=.22, ease=.018, sleeve_ease=.03, opening=None, tri=4200, bend=1.6, tear=None, collar_=None, gather=.0, fullness=1.05, drop=.0, wide=.0, seconds=1.5, metal=None, follow=.7, shin=.5, grow=1.02, bell=0., thick=.006, v=None, creases=1., gores=(-2., -.8, .8, 2.), quilt=None, mu=.3, belt_pin=False, vent=None, centre_back=True, rim=.0035):
@@ -359,9 +359,9 @@ def robe(b, reg, length=.95, sleeve=1.9, waist=1.10, flare=.22, ease=.018, sleev
     return b.cloth(s, reg, e, grow=lambda s: np.where(arm(s) > .3, grow + .02, grow), bend=bend, pin=lambda s: ((neckline(s, drop, wide) < .014) | (belt_pin and (s.C[:, 1] < waist + .008))).astype(float), goal=lambda s: .12 * smooth(1.36, 1.44, s.C[:, 1]) * (arm(s) < .15), skirt=dict(length=length * b.k, flare=flare, fullness=fullness, follow=follow, gores=gores, shin=shin, gather=gather, vent=vent), seconds=seconds, thick=thick, tri=tri, mu=mu, creases=creases, tear=tear, quilt=quilt, rim=rim)
 
 
-def cuirass(b, metal, leather=None, brass=None, y0=1.045, tri=1300, ease=.022, back=True, keel=.018):
+def cuirass(b, metal, leather=None, brass=None, y0=1.045, tri=1300, ease=.022, back=True, keel=.018, arm=.030, neck=(.035, .028)):
     """Breast and back plate, beaten smooth, with straps and a rolled edge."""
-    s = Sheet(1); s.cut(lambda s: s.C[:, 1] - y0 - .02 * np.cos(np.clip(s.C[:, 0] / .16, -1, 1) * np.pi) * 0); s.cut(lambda s: -armhole(s, .030)); s.cut(lambda s: neckline(s, .035, .028)); s.largest(); s.seam(lambda s: s.C[:, 2] + .012)
+    s = Sheet(1); s.cut(lambda s: s.C[:, 1] - y0 - .02 * np.cos(np.clip(s.C[:, 0] / .16, -1, 1) * np.pi) * 0); s.cut(lambda s: -armhole(s, arm)); s.cut(lambda s: neckline(s, *neck)); s.largest(); s.seam(lambda s: s.C[:, 2] + .012)
     def sh(s, X, R):
         A = adj(s.F, len(X)); bd = np.zeros(len(X), bool); bd[boundary(tris(s.F))] = True; Y = X.copy(); body = X.copy(); n = normals(X, tris(s.F))
         for _ in range(90): Q = A @ Y; Y = Y + .6 * (Q - Y); d = ((body - Y) * n).sum(1); Y += n * np.maximum(d + .002, 0)[:, None]
@@ -379,20 +379,46 @@ def cuirass(b, metal, leather=None, brass=None, y0=1.045, tri=1300, ease=.022, b
     return d
 
 
-def pauldron(b, side, metal, trim=None, plates=((.075, .165, .020), (.030, .110, .026), (-.062, .062, .032)), span=112, cols=15, rivets=True, size=1.):
+def pauldron(b, side, metal, trim=None, plates=((.075, .165, .020), (.030, .110, .026), (-.074, .062, .032)), span=112, cols=15, rivets=True, size=1.):
     """Overlapping shoulder plates, beaten round and riveted: (from, to, clearance) along the arm in metres."""
     sg = 1 if side == "L" else -1; sh, el = b.J[INDEX[f"upper_arm_{side}"]], b.J[INDEX[f"forearm_{side}"]]; k = b.k * size; u = unit(el - sh); o = unit(np.array([sg * .80, .60, .0]) - u * (np.array([sg * .80, .60, 0]) @ u)); f = np.cross(u, o); f *= np.sign(f[2]); ph = np.radians(np.linspace(-span, span, cols)); d = o * np.cos(ph)[:, None] + f * np.sin(ph)[:, None]; S = b.surf(); base = []
     for s in np.linspace(-.02, .16, 7) * k: h, _ = S.ray(np.tile(sh + u * s, (cols, 1)), d, far=.2, first=False); h = np.where(h > 0, h, np.nan); base.append(np.where(np.isnan(h), np.nanmedian(h), h))
     base = np.array(base); base = np.minimum(base, np.median(base) * 1.45); r0 = fair(np.median(base, 0)[:, None], 6)[:, 0]; r0 = np.maximum(r0, np.percentile(base, 60)); W = np.zeros(len(b.J))
     for i, (s0, s1, e) in enumerate(plates):
-        rows = 8 if i == len(plates) - 1 else 5; t = np.linspace(0, 1, rows); G = []
+        rows = 10 if i == len(plates) - 1 else 5; t = np.linspace(0, 1, rows); G = []
         for tt in t:
             s = s0 + (s1 - s0) * tt; rr = r0 + e
-            if s < .01: q = np.clip((.01 - s) / .085, 0, .97); rr = rr * np.sqrt(1 - q ** 2 * .96)                  # the cop closes towards the neck
+            if s < .01: q = np.clip((.01 - s) / .085, 0, .985); rr = rr * np.sqrt(1 - q ** 2)                  # the cop closes towards the neck
             wing = 1 + .06 * smooth(.8, 1, tt); cut = np.cos(ph) * .010 + (-.012 * (np.abs(ph) / ph.max()) ** 2); G.append(sh + u * ((s + cut * tt) * k)[:, None] + d * (rr * wing)[:, None] + o * (.010 * (1 - tt) * (i == len(plates) - 1)))
         G = np.array(G); w = np.zeros(len(b.J)); a = [.95, .80, .45][i] if len(plates) == 3 else .5; w[INDEX[f"upper_arm_{side}"]] = a; w[INDEX[f"shoulder_{side}"]] = 1 - a; b.slab(G, metal, w, N_=np.tile(d, (rows, 1, 1)), th=.0032, wear=.6); b.tube(G[-1] + d * .001, .0030, trim if trim is not None else metal, w, seg=5, wear=.7)
         if rivets: n = unit(d); [b.dome(G[-1][j] * .75 + G[-2][j] * .25 + n[j] * .002, n[j], trim if trim is not None else metal, w, r=.0055, h=.0035, seg=6) for j in (2, cols // 2, cols - 3)]
     return W
+
+
+def fauld(b, y, metal, trim=None, lames=3, depth=.050, k=40, flare=.007):
+    """Hoops of plate below the breastplate, each tucked under the one above. Returns the lowest edge (points, outward)."""
+    k = b.q(k, 24); edge = None
+    for i in range(lames):
+        a, z = y - (i * depth - .006) * b.k, y - ((i + 1) * depth + .008) * b.k; rows = []
+        for t in np.linspace(0, 1, 4): P, out = girdle(b, a + (z - a) * t, 0, k, .010 + (lames - i) * .0022 + flare * (i + t)); rows.append(P)
+        G = np.array(rows); W = np.stack([hip_weights(b, r, .85) for r in rows]); b.slab(G, metal, W, N_=np.tile(out, (4, 1, 1)), th=.0030, closed=True, wear=.6); edge = (G[-1], out, W[-1])
+        if trim is not None: b.tube(G[-1] + out * .001, .0026, trim, W[-1] / W[-1].sum(1, keepdims=True), seg=5, closed=True, wear=.6)
+    return edge
+
+
+def tassets(b, y, metal, leather, trim=None, length=.20, at=.62, span=.46, cols=11, plates=3):
+    """Thigh plates hung from the fauld on straps; they swing with the leg."""
+    k = 48
+    for sg, q in ((1, "L"), (-1, "R")):
+        a = sg * at + np.linspace(-span, span, cols); w = np.zeros(len(b.J)); w[INDEX["hips"]] = .42; w[INDEX[f"thigh_{q}"]] = .58; L = length * b.k / plates
+        for i in range(plates):
+            rows = []
+            for t in np.linspace(0, 1, 5):
+                h = y - (i * L - .010 * b.k * (i > 0)) - (L + .012 * b.k) * t; P, dr = girdle(b, h, 0, k, .020 + .0026 * (plates - i) + .010 * (i + t) / plates); an = np.arctan2(dr[:, 0], dr[:, 2]); r = np.linalg.norm((P - [0, 0, b.J[INDEX["hips"]][2]])[:, [0, 2]], axis=1)
+                aa = a if i < plates - 1 else sg * at + (a - sg * at) * (1 - .30 * t ** 2); rr = np.interp(aa, an, r, period=2 * np.pi); d = np.stack([np.sin(aa), 0 * aa, np.cos(aa)], 1); X = d * rr[:, None]; X[:, 1] = h - .012 * b.k * (1 - ((a - sg * at) / span) ** 2) * t; X[:, 2] += b.J[INDEX["hips"]][2]; rows.append(X)
+            G = np.array(rows); b.slab(G, metal, w, N_=np.tile(d, (5, 1, 1)), th=.0032, wear=.6)
+            if trim is not None: b.tube(G[-1] + d * .001, .0026, trim, w, seg=5, wear=.6)
+            [b.dome(G[1][j] + d[j] * .002, d[j], trim if trim is not None else metal, w, r=.0055, h=.0035, seg=6) for j in (1, cols - 2)]
 
 
 def sash(b, y, reg, width=.10, tails=True, side=1, folds=4, k=40, tilt=.0):
@@ -475,7 +501,7 @@ def rolled(b, d, side, reg, width=.045, k=20, bulk=.012):
     """A shirt sleeve rolled up into a soft doughnut."""
     k = b.q(k, 12)
     hd, el = b.J[INDEX[f"hand_{side}"]], b.J[INDEX[f"forearm_{side}"]]; lp, _ = d.loop(near=hd * .5 + el * .5) if side else None; P, W = resample(d.Y[lp], k, True, d.W[lp]); P = fair_ring(P, 6); W /= W.sum(1, keepdims=True); c = P.mean(0); ax = unit(el - hd); q = P - c; q -= np.outer(q @ ax, ax); out = unit(q); P = c + q; a = np.arange(k) * 2 * np.pi / k; wob = .0018 * np.sin(a * 3 + 1) + .0012 * np.sin(a * 7)
-    pr = [np.stack([x + wob * (x > .003), np.full(k, y) + wob], 1) for x, y in ((-.002, .012), (.002, -.002), (bulk * .8, -.004), (bulk, .010), (bulk * .72, .017), (bulk * .98, .024), (bulk * .9, width), (.002, width + .003))]; b.flange(P, out, np.broadcast_to(ax, P.shape), np.array(pr), reg, W, closed=True, th=.001, clear=(d.surf, slice(2, None)), gap=.003, wear=.3)
+    pr = [np.stack([x + wob * (x > .003), np.full(k, y) + wob], 1) for x, y in ((-.002, .012), (.002, -.002), (bulk * .8, -.004), (bulk, .010), (bulk * .72, .017), (bulk * .98, .024), (bulk * .9, width), (.002, width + .003))]; b.flange(P, out, np.broadcast_to(ax, P.shape), np.array(pr), reg, W, closed=True, th=.001, clear=(d.surf, slice(2, None)), gap=.003, good="mid", wear=.3)
 
 
 def shoes(b, reg, sole, top_=1.88, heel=.010, laces=None, metal=None, tri=900, buckle=False, **kw):

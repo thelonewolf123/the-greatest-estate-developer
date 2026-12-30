@@ -221,7 +221,7 @@ def build(size=1024, tris=2500, h=.0125, quick=False):
     A = ao_field(b, s.co, s.n_co, .3, -.02); c = np.stack([A, L / .12, s.lean, fbm(s.co + 5, 2.2, 3)], 1); furry = (L[s.tri] > .004).any(1)
     w = Writer("Hamster"); w.rig(RIG); w.mesh("Coat", [s.prim("Fur", c, furry)]); w.mesh("Body", [s.prim("Bare", c, ~furry)] + extras(b))
     w.clips([(n, sec, fn, 16 if sec > 2 else 30) for n, sec, fn in (("Idle", 6., idle), ("Walk", .9, walk), ("Run", .52, run), ("Dig", 1.5, dig), ("Eat", 3., eat), ("Sleep", 4., sleep), ("Happy", 1.2, happy))])
-    w.save(OUT + "hamster.glb"); print("hamster.glb", os.path.getsize(OUT + "hamster.glb") // 1024, "KB")
+    w.save(out("hamster.glb")); print("hamster.glb", os.path.getsize(out("hamster.glb")) // 1024, "KB")
 
 
 if __name__ == "__main__": build(512 if "quick" in sys.argv else 1024)

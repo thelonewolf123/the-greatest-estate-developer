@@ -312,23 +312,13 @@
     ]
   },
   "citizen_human": {
-    "path": "res://assets/models/citizens/citizen_human.glb",
+    "path": "res://assets/people/body_man_labourer.glb",
     "category": "citizen",
-    "max_tris": 90000,
-    "anims": [
-      "Idle",
-      "Walk",
-      "Run",
-      "Work",
-      "Eat",
-      "Sleep",
-      "Talk",
-      "Death"
-    ],
+    "max_tris": 16000,
+    "anims": [],
     "materials": [
       "Skin",
-      "Hair",
-      "Tunic"
+      "Cloth"
     ]
   },
   "hoe_iron": {

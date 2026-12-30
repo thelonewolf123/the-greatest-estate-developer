@@ -2,6 +2,8 @@ extends "res://tools/people/stage.gd"
 ## Redraws the little pictures beside the dialogue from the models themselves.
 ##   xvfb-run -a godot --path godot --fixed-fps 30 --rendering-driver opengl3 res://tools/people/portraits.tscn --resolution 672x792 -- [who=lloyd,javier]
 const TURN := {"javier": -24.0}
+## model, clip, where the camera looks from the head bone (metres), how far off, turn
+const BEASTS := {"ppodong": ["hamster", "Idle", Vector3(0, -.35, .1), 6.4, -26.0], "bangul": ["ore_serpent", "Idle", Vector3(0, -.06, .16), 2.3, -32.0], "hamang": ["pool_hippo", "Idle", Vector3(0, -.05, .08), 2.6, -30.0]}
 
 
 func _ready() -> void:
@@ -27,7 +29,10 @@ func _ready() -> void:
 	wall.material_override = m
 	cam.add_child(wall)
 	wall.position = Vector3(0, 0, -3)
-	for id in str(A.get("who", ",".join(People.cast().keys()))).split(","):
+	for id in str(A.get("who", ",".join(People.cast().keys()) + ",ppodong,bangul,hamang")).split(","):
+		if BEASTS.has(id):
+			await _beast(id)
+			continue
 		var c := CreatureModel.new()
 		add_child(c)
 		c.setup(id, 0.0)
@@ -51,3 +56,30 @@ func _ready() -> void:
 		c.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()
+
+
+func _beast(id: String) -> void:
+	var b := preload("res://scripts/people/beast.gd").new()
+	add_child(b)
+	var how: Array = BEASTS[id]
+	b.setup(how[0])
+	b.play(how[1], 0.0)
+	b.player.seek(1.0, true)
+	b.player.speed_scale = 0.0
+	b.rotation_degrees.y = 0.0
+	var a := deg_to_rad(float(how[4]))
+	var wall := cam.get_child(0) as Node3D
+	wall.position.z = -float(how[3]) * 2.4
+	wall.scale = Vector3.ONE * float(how[3]) * .8
+	await get_tree().process_frame
+	var at: Vector3 = b.skeleton.global_transform * b.skeleton.get_bone_global_pose(b.skeleton.find_bone("head")).origin + how[2]
+	cam.fov = 24
+	cam.look_at_from_position(at + Vector3(-sin(a), .18, cos(a)) * float(how[3]), at)
+	for i in 14: await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var im := get_viewport().get_texture().get_image()
+	im.convert(Image.FORMAT_RGB8)
+	im.resize(336, 396, Image.INTERPOLATE_LANCZOS)
+	im.save_webp("res://assets/portraits/%s.webp" % id, true, .88)
+	b.queue_free()
+	await get_tree().process_frame

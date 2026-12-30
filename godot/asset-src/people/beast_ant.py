@@ -118,7 +118,7 @@ def build(size=1024, tris=3000, h=.0105):
     at = lambda q: s.uvt.reshape(-1, 2)[np.nonzero(s.tri.reshape(-1) == np.argmin(np.linalg.norm(s.co - V(*q), axis=1)))[0][0]]; UV.update(leg=at((.42, .84, .48)), joint=at((.50, .92, .56)), hair=at((.05, .84, -.9)))
     c = np.stack([ao_field(b, s.co, s.n_co, .16, 0.), 0 * s.lean, 0 * s.lean, fbm(s.co + 3, 3, 3)], 1); w = Writer("BeastAnt"); w.rig(RIG); w.mesh("Body", [join(s.prim("Chitin", c), extras(b))])
     w.clips([(n, sec, fn, 16 if sec > 2 else 30) for n, sec, fn in (("Idle", 4., idle), ("Walk", .8, lambda u: gait(u, .40, .12, .60, .012)), ("Run", .42, lambda u: gait(u, .56, .16, .52, .020, 3.)), ("Attack", .62, attack), ("HitReact", .5, hit), ("Death", 1.1, death))])
-    w.save(OUT + "beast_ant.glb"); print("beast_ant.glb", os.path.getsize(OUT + "beast_ant.glb") // 1024, "KB")
+    w.save(out("beast_ant.glb")); print("beast_ant.glb", os.path.getsize(out("beast_ant.glb")) // 1024, "KB")
 
 
 if __name__ == "__main__": build(512 if "quick" in sys.argv else 1024)

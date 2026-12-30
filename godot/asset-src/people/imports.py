@@ -9,7 +9,7 @@ GLB = {"meshes/create_shadow_meshes": "false", "meshes/generate_lods": "true", "
 
 def put(fn, want):
     s = open(fn).read() if os.path.exists(fn) else ""
-    if not s: s = f'[remap]\n\nimporter="{"scene" if fn.endswith(".glb.import") else "texture"}"\n\n[deps]\n\nsource_file="res://assets/people/{os.path.basename(fn)[:-7]}"\n\n[params]\n\n'
+    if not s: s = f'[remap]\n\nimporter="{"scene" if fn.endswith(".glb.import") else "texture"}"\n\n[deps]\n\nsource_file="res://assets/people/{os.path.relpath(fn, D)[:-7]}"\n\n[params]\n\n'
     t = s
     for k, v in want.items():
         t = re.sub(rf"(?m)^{re.escape(k)}=.*$", f"{k}={v}", t) if re.search(rf"(?m)^{re.escape(k)}=", t) else t.rstrip("\n") + f"\n{k}={v}\n"
@@ -18,10 +18,10 @@ def put(fn, want):
 
 
 n = 0
-for f in sorted(glob.glob(f"{D}/*.webp")):
+for f in sorted(glob.glob(f"{D}/**/*.webp", recursive=True)):
     if f.endswith("fabrics.webp"): continue
     q = next((v for k, v in Q.items() if f.endswith(k)), "0.82"); n += put(f + ".import", {**TEX, "compress/lossy_quality": q})
-for f in sorted(glob.glob(f"{D}/*.glb")):
+for f in sorted(glob.glob(f"{D}/**/*.glb", recursive=True)):
     if os.path.basename(f) == "motion.glb": n += put(f + ".import", {"animation/remove_immutable_tracks": "false", "animation/import": "true"}); continue
     beast = os.path.exists(f[:-4] + ".webp"); n += put(f + ".import", {**GLB, **({"animation/import": "true"} if beast else {})})
 print(n, "changed")
