@@ -5,7 +5,6 @@ extends Node3D
 ## border walls. Heights are exposed through height_at() for gameplay queries.
 
 const MODEL_DIR := "res://assets/models/nature/"
-const WATER_PATH := "res://assets/waternormals.jpg"
 
 const CHUNK := 60                ## terrain chunk edge in samples (edge rows shared)
 const PROP_CELL := 128.0          ## prop MultiMesh spatial bucket size in world units
@@ -24,9 +23,8 @@ var size: int = 601
 var half: float = 600.0
 var step: float = 2.0
 var water_level: float = -1.2
-var water_material: StandardMaterial3D = null
+var water_material: ShaderMaterial
 
-var _uv_scroll := Vector2.ZERO
 var _prop_count := 0
 var _draw_scale: float = 1.0
 var _props_root: Node3D = null
@@ -70,13 +68,6 @@ func _ready() -> void:
 	_build_lighting()
 	_build_border()
 	print("World built: %d props" % _prop_count)
-
-
-func _process(delta: float) -> void:
-	if water_material == null:
-		return
-	_uv_scroll += Vector2(0.008, 0.005) * delta
-	water_material.uv1_offset = Vector3(_uv_scroll.x, _uv_scroll.y, 0.0)
 
 
 # --- data --------------------------------------------------------------------
@@ -145,7 +136,10 @@ func _vertex_color(i: int, j: int, normal: Vector3) -> Color:
 		col = col.lerp(_biome_colors[4], t)
 	# Slight deterministic tint so large patches do not look flat.
 	var h := float(((i * 73856093) ^ (j * 19349663)) & 0xffff) / 65535.0
-	var v := 0.94 + h * 0.12
+	if b == 2 or b == 3:
+		var wash := sin(i*.19+j*.066)+cos(j*.23-i*.07)
+		col = col.lerp(Color("#b5b653") if wash>0 else Color("#387765"),.18*absf(wash))
+	var v := 0.96 + h * 0.08
 	col = Color(col.r * v, col.g * v, col.b * v)
 	return col
 
@@ -160,22 +154,10 @@ func _build_terrain() -> void:
 	root.name = "Terrain"
 	add_child(root)
 
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	# Fine grain at walking height, mipmapped for the distant landscape.
-	var grain := NoiseTexture2D.new()
-	var noise := FastNoiseLite.new()
-	noise.frequency = .08
-	noise.fractal_octaves = 4
-	grain.noise = noise
-	grain.seamless = true
-	grain.color_ramp = Gradient.new()
-	grain.color_ramp.colors = PackedColorArray([Color("#9f9485"),Color.WHITE])
-	mat.albedo_texture = grain
-	mat.uv1_scale = Vector3(3,3,1)
-	mat.roughness = 0.95
-	mat.metallic = 0.0
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/painted.gdshader")
+	mat.set_shader_parameter("srgb_vertices",true)
+	mat.set_shader_parameter("dab",.76)
 
 	var chunks := int(ceil(float(size - 1) / float(CHUNK)))
 	for cz in chunks:
@@ -249,18 +231,10 @@ func _build_water() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(WATER_SIZE, WATER_SIZE)
 
-	water_material = StandardMaterial3D.new()
-	var tint := Color("#3d8fb8")
-	tint.a = 0.75
-	water_material.albedo_color = tint
-	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_material.roughness = 0.15
-	water_material.metallic = 0.1
-	water_material.uv1_scale = Vector3(60.0, 60.0, 1.0)
-	var normals := load(WATER_PATH) as Texture2D
-	if normals != null:
-		water_material.normal_enabled = true
-		water_material.normal_texture = normals
+	water_material = ShaderMaterial.new()
+	water_material.shader = preload("res://assets/shaders/water.gdshader")
+	water_material.set_shader_parameter("deep_color",Color("#194461"))
+	water_material.set_shader_parameter("shallow_color",Color("#368b87"))
 
 	var mi := MeshInstance3D.new()
 	mi.name = "Water"
@@ -548,11 +522,10 @@ func _build_lighting() -> void:
 	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
 
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#6fa8dc")
-	sky_mat.sky_horizon_color = Color("#cfe3f0")
-	sky_mat.ground_horizon_color = Color("#a9bfa0")
-	sky_mat.ground_bottom_color = Color("#4d5a44")
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = preload("res://assets/shaders/sky.gdshader")
+	sky_mat.set_shader_parameter("top",Color("#478bcc"))
+	sky_mat.set_shader_parameter("horizon",Color("#ffe5c2"))
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -561,15 +534,16 @@ func _build_lighting() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_sky_contribution = 0.65
+	env.ambient_light_color = Color("#c1cee6")
 	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.9
 	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_light_color = Color("#cfe3f0")
-	env.fog_density = 0.0012
-	env.fog_sky_affect = 0.3
+	env.fog_density = 0.0021
+	env.fog_sky_affect = 0.14
 	env.fog_aerial_perspective = 0.4
 
 	var world_env := WorldEnvironment.new()
@@ -737,3 +711,21 @@ func place_position(key: String) -> Vector3:
 	var x := float(at[0])
 	var z := float(at[1])
 	return Vector3(x, height_at(x, z), z)
+
+
+func footing(at: Vector3) -> String:
+	if at.y < water_level + .04: return "step_water"
+	var i := roundi((at.x+half)/step)
+	var j := roundi((at.z+half)/step)
+	for house in meta.get("buildings",[]):
+		var dx := absf(at.x-house[1])
+		var dz := absf(at.z-house[2])
+		var turned: bool = house.size()>5 and int(house[5])%2 != 0
+		if dx < float(house[4 if turned else 3])*.5 and dz < float(house[3 if turned else 4])*.5:
+			return "step_wood"
+	for street in meta.get("streets",[]):
+		if absf(at.x-street[0]) < street[2]*.5 and absf(at.z-street[1]) < street[3]*.5: return "step_stone"
+	match _biome(i,j):
+		2,3: return "step_grass"
+		4: return "step_stone"
+	return "step"

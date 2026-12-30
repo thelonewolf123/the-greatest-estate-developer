@@ -93,6 +93,8 @@ func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = fals
 		_tint(_instance, tint)
 	if toon:
 		_toon(_instance, _instance.scale.x, not cast_name.is_empty())
+	if "/citizens/" in path:
+		_paint_costume()
 	if not cast_name.is_empty():
 		_close_cuffs(cast_name)
 	_find_player(_instance)
@@ -284,3 +286,19 @@ func _relative_transform(node: Node3D, root: Node3D) -> Transform3D:
 			t = (p as Node3D).transform * t
 		p = p.get_parent()
 	return t
+
+# Preserve the eyes, metal glints and live facial shapes. Brushwork follows
+# the skinned surface instead of sliding over it in world coordinates.
+func _paint_costume() -> void:
+	for mi in _mesh_instances(_instance):
+		for i in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(i) as StandardMaterial3D
+			if not src or src.albedo_texture: continue
+			if src.resource_name not in ["Tress0","Tress1","Tress2","Coat","Breeches","Waistcoat","Facing","Linen","Tunic","Trousers","Hair","Folded hem","BootLeather"]: continue
+			var paint := ShaderMaterial.new()
+			paint.resource_name = src.resource_name
+			paint.shader = preload("res://assets/shaders/painted.gdshader")
+			paint.set_shader_parameter("moves",1.0)
+			paint.set_shader_parameter("dab",3.4)
+			paint.set_shader_parameter("tint",src.albedo_color)
+			mi.set_surface_override_material(i,paint)

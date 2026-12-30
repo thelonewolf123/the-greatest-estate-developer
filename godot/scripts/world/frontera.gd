@@ -178,6 +178,21 @@ func _house(kind: String, w: float, d: float, seed: int) -> void:
 			_piece(Vector3(bx,6.78,z+.51),Vector3(1.62,.11,.16),BRASS)
 	if manor:
 		for side in [-1,1]:
+			# A stepped cornice and capitals break up the portico silhouette.
+			for j in 4:
+				for y in [.16,3.16,3.33]:
+					_piece(Vector3(3.25*side,y,z+1.05+j),Vector3(.73,.16,.74),LIME)
+			_piece(Vector3(side*1.99,4.87,z+5.54),Vector3(4.68,.19,.25),OAK,-side*.488)
+			_piece(Vector3(side*1.99,4.68,z+5.55),Vector3(4.58,.064,.24),BRASS,-side*.488)
+			for j in 3:
+				var planter := Vector3(side*(5.5+j*3.7),0,z+1.22)
+				_piece(planter+Vector3.UP*.31,Vector3(3.55,.62,1.1),STONE)
+				_piece(planter+Vector3.UP*.62,Vector3(3.67,.12,1.17),LIME)
+				for k in 9:
+					var leaf := planter+Vector3((k-4)*.38,.88+.063*sin(k*7.6),.12*cos(k))
+					_piece(leaf,Vector3(.59,.54,.77),Color("#395f49") if k%2 else Color("#527449"),k*.17)
+					for l in 3:
+						_piece(leaf+Vector3(.13*(l-1),.29+.13*cos(l+k),.28*sin(k+l)),Vector3(.145,.17,.14),Color("#da7556") if (k+l)%3 else Color("#ffe2b6"),l*.51)
 			_piece(Vector3(12*side,h+2.8,0),Vector3(11,5.6,d+2),SLATE,0,true)
 			_piece(Vector3(12*side,h+1.5,z+1.02),Vector3(1.44,1.44,.11),BRASS,PI/4)
 			for j in 4:
@@ -556,10 +571,10 @@ func _tunnel() -> void:
 func _flush() -> void:
 	for key in batches:
 		var mesh: PrimitiveMesh = PrismMesh.new() if key.x else BoxMesh.new()
-		var material := StandardMaterial3D.new()
-		material.vertex_color_use_as_albedo = true
-		material.vertex_color_is_srgb = true
-		material.roughness = .84
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://assets/shaders/painted.gdshader")
+		material.set_shader_parameter("srgb_vertices",true)
+		material.set_shader_parameter("dab",2.3)
 		mesh.material = material
 		var instances := MultiMesh.new()
 		instances.transform_format = MultiMesh.TRANSFORM_3D

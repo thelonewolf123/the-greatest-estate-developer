@@ -27,7 +27,9 @@ func _ready() -> void:
 		cam.position = views[i][0]; cam.look_at(views[i][1])
 		for f in 12: await get_tree().process_frame
 		var shot := get_viewport().get_texture().get_image()
-		shot.resize(640, 640 * shot.get_height() / shot.get_width() if false else 640)
+		var side := mini(shot.get_width(),shot.get_height())
+		shot = shot.get_region(Rect2i((shot.get_width()-side)/2,(shot.get_height()-side)/2,side,side))
+		shot.resize(640,640,Image.INTERPOLATE_LANCZOS)
 		img.blit_rect(shot, Rect2i(0, 0, 640, 640), Vector2i(640 * i, 0))
 	img.save_png(out)
 	get_tree().quit()

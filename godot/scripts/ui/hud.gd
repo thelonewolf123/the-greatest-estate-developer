@@ -649,7 +649,7 @@ func _refresh_quest() -> void:
 	if subtitle == "":
 		subtitle = "Quest"
 	_quest_chapter.visible = Game.mode == "novel"
-	_quest_chapter.text = subtitle
+	_quest_chapter.text = subtitle + ("   •   [%s] Trail" % Inputs.label("lens") if Game.mode == "novel" else "")
 
 	_quest_title.text = str(_quest_current.get("title", ""))
 	var objective := str(_quest_current.get("objective", ""))
@@ -708,7 +708,7 @@ func _tick_quest() -> void:
 			if reps.y > 1: label += "  %d/%d" % [reps.x, reps.y]
 			var prompt := Inputs.prompt(step[0], label)
 			if e.remaining > 0: prompt = "Working…  " + label
-			elif distance >= 2.25: prompt = "%s  •  walk to the gold marker, %d m" % [label, ceili(distance)]
+			elif distance >= 2.25: prompt = "%s  •  %d m away" % [label, ceili(distance)]
 			elif Game.story.can_work(step[0]):
 				# In range: say it in the middle of the screen too, with what it does.
 				_task_prompt = Inputs.prompt(step[0], label)

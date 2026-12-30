@@ -54,6 +54,10 @@ var _skill_cool := 0.0
 var _burst_cool := 0.0
 var _since_attack := REGEN_DELAY
 var _step_dist := 0.0
+var _swing_queue := 0.0
+var _wet := false
+var _wake_time := 0.0
+var _wake_at := Vector2.ZERO
 ## Metres between the footfalls while moving on the ground.
 const STEP_LENGTH := 1.9
 
@@ -146,6 +150,7 @@ func _physics_process(delta: float) -> void:
 		_handle_powers()
 	else:
 		_dash_time = 0.0
+		_swing_queue = 0.0
 
 	# --- dash burst -----------------------------------------------------------
 	if _dash_time > 0.0 and not _dead:
@@ -207,11 +212,13 @@ func _physics_process(delta: float) -> void:
 
 	_swim(delta)
 	move_and_slide()
+	_update_wake(delta)
 
-	if was_air and is_on_floor() and fall_speed > 6.0 and not _dead:
+	if was_air and is_on_floor() and fall_speed > 6.0 and not _dead and not _wet:
 		Inputs.rumble(0.2, clampf((fall_speed - 6.0) / 20.0, 0.0, 0.5), 0.12)
 		Events.sfx.emit("land", global_position)
-		Juice.dust_ring(_host(), global_position - Vector3(0.0, COLLISION_RADIUS, 0.0),
+		if camera_rig: camera_rig.recoil(clampf(fall_speed*.005,.03,.09))
+		Juice.dust_ring(_host(), global_position + Vector3.UP*.03,
 			clampf((fall_speed - 6.0) / 14.0, 0.2, 1.0))
 		_step_dist = 0.0
 
@@ -402,9 +409,13 @@ func building() -> bool:
 
 
 func _handle_attack() -> void:
+	_swing_queue = maxf(0,_swing_queue-get_physics_process_delta_time())
 	if building():
+		_swing_queue = 0.0
 		swing_length = 0
 		return
+	if Input.is_action_just_pressed("attack") and not (fight and fight.armed()):
+		_swing_queue = .15
 	if swing_length > 0:
 		swing_time += get_physics_process_delta_time()
 		if not struck and swing_time >= swing_length*7.0/16:
@@ -417,9 +428,10 @@ func _handle_attack() -> void:
 	if fight and fight.armed():
 		if Input.is_action_just_pressed("attack"): fight.attack_pressed()
 		return
-	if _attack_cool > 0.0 or not Input.is_action_pressed("attack"):
+	if _attack_cool > 0.0 or (_swing_queue <= 0 and not Input.is_action_pressed("attack")):
 		return
 	var info := Data.skill("shovel")
+	_swing_queue = 0.0
 	_attack_cool = maxf(0.05, float(info.get("cooldown", 0.42)) - .035 * Powers.rank("shovel"))
 	_since_attack = 0.0
 	swing_time = 0
@@ -430,7 +442,9 @@ func _handle_attack() -> void:
 	lloyd.play("ShovelStrike",.045,(16.0/24)/swing_length)
 
 func _strike() -> void:
-	if Game.story and Game.story.work("attack"): return
+	if Game.story and Game.story.work("attack"):
+		_contact(.055)
+		return
 	var info := Data.skill("shovel")
 	var reach := float(info.get("range", 4.4))
 	var arc := deg_to_rad(float(info.get("arc", 75.0)) * 0.5)
@@ -471,14 +485,14 @@ func _strike() -> void:
 	if not hits.is_empty() and Powers.rank("core") > 0:
 		Game.state.mana = minf(Game.state.mana_max, Game.state.mana + 3.0 * Powers.multiplier())
 	if not hits.is_empty():
-		connected = true
+		_contact(.038)
 		camera_rig.shake(.095)
 	if hits.is_empty() and camera_rig and camera_rig.camera:
 		# Nothing to hit: the shovel bites the ground ahead (clay and stone for building).
 		var b := Builder.get_instance()
 		var cam := camera_rig.camera
 		if b and b.dig(cam.global_position, -cam.global_transform.basis.z):
-			Inputs.rumble(.1, .2, .05)
+			_contact(.045)
 			return
 	Events.sfx.emit("enemy_hit" if not hits.is_empty() else "dash", global_position)
 	Inputs.rumble(.15,.35 if not hits.is_empty() else .1,.07)
@@ -492,18 +506,42 @@ func _skill_num(id: String, key: String, fallback: float) -> float:
 
 
 ## Grounded footsteps follow distance travelled.
-func _tick_steps(delta: float) -> void:
-	if _dead or not is_on_floor() or _dash_time > 0.0:
+func _contact(weight: float) -> void:
+	connected = true
+	if camera_rig: camera_rig.recoil(weight)
+	Inputs.rumble(.16,.32,.075)
+	var fauna: Node = Game.world.get_node_or_null("Wildlife") if Game.world else null
+	if fauna: fauna.scare(global_position,16.0)
+
+
+func _update_wake(delta: float) -> void:
+	if not Game.world or not Game.world.water_material: return
+	var entered: bool = not _wet and global_position.y < Game.world.water_level
+	_wet = global_position.y < Game.world.water_level + (.07 if _wet else 0.0)
+	_wake_time = maxf(0,_wake_time-delta)
+	var p := Vector2(global_position.x,global_position.z)
+	if entered or (_wet and _wake_time < .48 and p.distance_to(_wake_at) > .95):
+		_wake_time = 1.0
+		_wake_at = p
+		Events.sfx.emit("step_water",global_position)
+	Game.world.water_material.set_shader_parameter("wake",Vector3(_wake_at.x,_wake_at.y,_wake_time))
+
+
+func _tick_steps(_delta: float) -> void:
+	if _wet or _dead or not is_on_floor() or _dash_time > 0.0:
 		return
 	var speed := Vector2(velocity.x, velocity.z).length()
 	if speed < 1.5:
 		_step_dist = minf(_step_dist, STEP_LENGTH * 0.6)
 		return
-	_step_dist += speed * delta
-	if _step_dist < STEP_LENGTH:
+	var pace := STEP_LENGTH * clampf(sqrt(speed/7.5),.65,1.22)
+	var travel := get_position_delta()
+	_step_dist += Vector2(travel.x,travel.z).length()
+	if _step_dist < pace:
 		return
-	_step_dist = 0.0
-	Events.sfx.emit("step", global_position - Vector3(0.0, COLLISION_RADIUS, 0.0))
+	_step_dist = fmod(_step_dist,pace)
+	var sound: String = Game.world.footing(global_position) if Game.world else "step"
+	Events.sfx.emit("step_quiet" if quiet else sound,global_position)
 
 
 func _host() -> Node:
@@ -686,6 +724,10 @@ func _has_skill(id: String) -> bool:
 
 ## Move the player instantly and keep the camera from lagging behind.
 func teleport(pos: Vector3) -> void:
+	_swing_queue = 0
+	_step_dist = 0
+	_wet = false
+	_wake_time = 0
 	global_position = pos
 	velocity = Vector3.ZERO
 	_dash_time = 0.0

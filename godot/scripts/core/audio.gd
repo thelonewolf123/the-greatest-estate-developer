@@ -218,6 +218,11 @@ func _synth_sfx() -> void:
 		"hurt": _sfx_hurt(),
 		"squelch": _sfx_squelch(),
 		"step": _sfx_step(),
+		"step_grass": _sfx_footing(68, .12, .41, .18),
+		"step_wood": _sfx_footing(177, .42, .18, .14),
+		"step_stone": _sfx_footing(122, .77, .27, .105),
+		"step_water": _sfx_footing(265, .32, .55, .29),
+		"step_quiet": _sfx_footing(66, .13, .10, .11),
 		"bird_a": _sfx_bird_two_note(),
 		"bird_b": _sfx_bird_trill(),
 		"bird_c": _sfx_bird_whistle(),
@@ -979,3 +984,20 @@ func _on_dialogue_finished(_source: Node) -> void:
 func _tick_voice() -> void:
 	if _music_ducked and not _voice_player.playing:
 		_set_music_ducked(false)
+
+# A heel transient, toe scuff and a resonant tail. Generate once per surface.
+func _sfx_footing(hz: float, brightness: float, grit: float, duration: float) -> AudioStreamWAV:
+	var samples := _buffer(duration)
+	var filtered := 0.0
+	var phase := 0.0
+	for i in samples.size():
+		var t := float(i) / MIX_RATE
+		var u := t / duration
+		var water := hz > 240
+		phase += TAU * hz * (1.0 + (u*1.7 if water else -.35*u)) / MIX_RATE
+		filtered += (_rng.randf_range(-1,1) - filtered) * brightness
+		var body := sin(phase) + .33*sin(phase*2.63)
+		var scuff := exp(-absf(u-.39)*8.0)
+		var gain := .06 if grit <= .1 else .19
+		samples[i] = _env(t,duration,.002,duration*.55)*(gain*body*exp(-6*u) + grit*filtered*(.7*exp(-9*u)+scuff))
+	return _to_wav(samples)

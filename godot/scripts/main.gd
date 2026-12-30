@@ -46,6 +46,10 @@ func _ready() -> void:
 	nav = Nav.new()
 	nav.name = "Nav"
 	add_child(nav)
+	var fauna := preload("res://scripts/world/woodland.gd").new()
+	fauna.name = "Wildlife"
+	world.add_child(fauna)
+	fauna.build(world,nav)
 	daynight = DayNight.new()
 	daynight.name = "DayNight"
 	add_child(daynight)
@@ -131,6 +135,12 @@ func _start(new_game: bool) -> void:
 
 	add_child(preload("res://scripts/world/project_sites.gd").new())
 	add_child(Builder.new())
+	if Game.mode == "novel":
+		var guide := preload("res://scripts/world/wayfinding.gd").new()
+		guide.name = "Wayfinding"
+		guide.nav = nav
+		add_child(preload("res://scripts/world/groves.gd").new())
+		add_child(guide)
 
 	var weather := WeatherView.new()
 	weather.name = "Weather"
@@ -169,6 +179,12 @@ func _start_open(new_game: bool) -> void:
 	add_child(OpenCompanion.new())
 	add_child(OpenSite.new())
 	add_child(Builder.new())
+	if Game.mode == "novel":
+		var guide := preload("res://scripts/world/wayfinding.gd").new()
+		guide.name = "Wayfinding"
+		guide.nav = nav
+		add_child(preload("res://scripts/world/groves.gd").new())
+		add_child(guide)
 	var weather := WeatherView.new()
 	weather.name = "Weather"
 	add_child(weather)

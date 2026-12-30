@@ -9,7 +9,7 @@ extends MultiMeshInstance3D
 
 const PATCH := 110.0              ## patch edge length in world units
 const BLADE_SEGMENTS := 5         ## vertical segments per blade (plus apex)
-const BASE_WIDTH := 0.12          ## blade width at the ground
+const BASE_WIDTH := 0.074          ## blade width at the ground
 const EDGE_FADE_START := 40.0     ## distance where blades start shrinking
 const EDGE_FADE_END := 55.0       ## distance where blades are fully gone
 const PLAYER_PUSH_RADIUS := 1.6
@@ -174,12 +174,12 @@ func setup(world: World, blade_count: int = 100000) -> void:
 	_material.set_shader_parameter("grid_step", world.step)
 	_material.set_shader_parameter("grid_size", float(world.size))
 	_material.set_shader_parameter("height_map", _build_height_map(world))
-	_material.set_shader_parameter("base_color", Color("#2f6d22"))
-	_material.set_shader_parameter("tip_color", Color("#b6e86a"))
-	_material.set_shader_parameter("pal_a_low", Color("#5aa63a"))
-	_material.set_shader_parameter("pal_a_high", Color("#c9ee7a"))
-	_material.set_shader_parameter("pal_b_low", Color("#3f8f2e"))
-	_material.set_shader_parameter("pal_b_high", Color("#9fdc5a"))
+	_material.set_shader_parameter("base_color", Color("#344f3e"))
+	_material.set_shader_parameter("tip_color", Color("#e1cf82"))
+	_material.set_shader_parameter("pal_a_low", Color("#62834e"))
+	_material.set_shader_parameter("pal_a_high", Color("#bfc478"))
+	_material.set_shader_parameter("pal_b_low", Color("#386b53"))
+	_material.set_shader_parameter("pal_b_high", Color("#8db670"))
 	material_override = _material
 
 	if _blade_mesh == null:

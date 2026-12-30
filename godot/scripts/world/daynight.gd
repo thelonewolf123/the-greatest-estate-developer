@@ -11,9 +11,14 @@ const SUNSET := 20.0
 ## Time -> [sky_top, sky_horizon] keyframes, wrapped at 24h.
 const SKY_KEYS := [
 	[0.0, "#0b1026", "#1c2444"],   # night
-	[6.0, "#5a6fa8", "#f2b38a"],   # dawn
-	[13.0, "#6fa8dc", "#cfe3f0"],  # day
-	[20.0, "#4a4f8a", "#f09a6a"],  # dusk
+	[5.1, "#292854", "#a96887"],
+	[6.0, "#635893", "#ffbb87"],
+	[8.4, "#568ec7", "#ffdeb4"],   # dawn
+	[13.0, "#488fca", "#f5e7cf"],  # day
+	[17.5, "#587fb5", "#ffd99e"],
+	[19.0, "#725794", "#fc9569"],
+	[20.0, "#343665", "#bd6781"],
+	[21.4, "#14193f", "#424476"],  # dusk
 	[24.0, "#0b1026", "#1c2444"],  # night
 ]
 
@@ -23,7 +28,7 @@ var paused := false
 var _sun: DirectionalLight3D = null
 var _world_env: WorldEnvironment = null
 var _env: Environment = null
-var _sky_mat: ProceduralSkyMaterial = null
+var _sky_mat: ShaderMaterial = null
 
 var _last_hour := -1
 
@@ -32,10 +37,10 @@ var _elevation := 62.0
 var _yaw := 35.0
 var _energy := 1.05
 var _light_color := Color("#fff1d8")
-var _sky_top := Color("#6fa8dc")
-var _sky_horizon := Color("#cfe3f0")
+var _sky_top := Color("#488fca")
+var _sky_horizon := Color("#f5e7cf")
 var _ambient := 0.45
-var _fog := Color("#cfe3f0")
+var _fog := Color("#f5e7cf")
 
 
 func _ready() -> void:
@@ -73,6 +78,7 @@ func _process(delta: float) -> void:
 	_yaw = _lerp_angle_deg(_yaw, float(target["yaw"]), w)
 	# Overcast while it rains (M5 weather): the sun dims and the sky greys.
 	var overcast := 0.6 if Sim.world != null and WeatherSystem.raining(Sim.world) else 1.0
+	if _sky_mat: _sky_mat.set_shader_parameter("overcast", (1.0-overcast)*2.0)
 	_energy = lerpf(_energy, float(target["energy"]) * overcast, w)
 	_light_color = _light_color.lerp(target["color"], w)
 	_sky_top = _sky_top.lerp(target["sky_top"], w)
@@ -117,8 +123,8 @@ func _resolve_nodes() -> void:
 	if _world_env != null:
 		_env = _world_env.environment
 		if _sky_mat == null and _env != null and _env.sky != null:
-			if _env.sky.sky_material is ProceduralSkyMaterial:
-				_sky_mat = _env.sky.sky_material as ProceduralSkyMaterial
+			if _env.sky.sky_material is ShaderMaterial:
+				_sky_mat = _env.sky.sky_material as ShaderMaterial
 
 
 # --- time helpers ------------------------------------------------------------
@@ -161,7 +167,7 @@ func _target_state(t: float) -> Dictionary:
 	if elevation >= 0.0:
 		# Daylight: energy ramps with the sun's height.
 		var p := (t - SUNRISE) / (SUNSET - SUNRISE)
-		energy = 1.05 * sin(p * PI)
+		energy = .81 * sin(p * PI)
 		day_factor = clampf(elevation / 30.0, 0.0, 1.0)
 		color = Color("#fff1d8").lerp(Color("#ffcf9a"), day_factor_inv(elevation))
 	else:
@@ -220,8 +226,12 @@ func _apply() -> void:
 		_sun.shadow_enabled = _energy >= 0.05
 
 	if _sky_mat != null:
-		_sky_mat.sky_top_color = _sky_top
-		_sky_mat.sky_horizon_color = _sky_horizon
+		var night := 1.0-smoothstep(.20,.38,_ambient)
+		_sky_mat.set_shader_parameter("top",_sky_top)
+		_sky_mat.set_shader_parameter("horizon",_sky_horizon)
+		_sky_mat.set_shader_parameter("night",night)
+		_sky_mat.set_shader_parameter("cloud_light",_light_color.lerp(Color("#384567"),night))
+		_sky_mat.set_shader_parameter("cloud_dark",_sky_top.lerp(Color("#c2b7bd"),.53*(1.0-night)))
 
 	if _env != null:
 		_env.ambient_light_energy = _ambient

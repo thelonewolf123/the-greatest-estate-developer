@@ -112,7 +112,8 @@ func _ready() -> void:
 	sfx_log.clear()
 	main.rig.yaw = 0.0
 	Input.action_press("move_forward"); await f(120); Input.action_release("move_forward")
-	check(sfx_log.count("step") >= 2, "D footsteps while moving (%d)" % sfx_log.count("step"))
+	var footsteps := sfx_log.filter(func(sound: String): return sound == "step" or sound.begins_with("step_"))
+	check(footsteps.size() >= 2, "D footsteps while moving (%d)" % footsteps.size())
 	await f(20)
 	var p0: Vector3 = main.player.global_position
 	main.player.teleport(p0 + Vector3(0, 8, 0))

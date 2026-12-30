@@ -171,3 +171,13 @@ func _line_walkable(a: Vector3, b: Vector3) -> bool:
 		if not is_walkable(a.lerp(b, t)):
 			return false
 	return true
+
+
+## Permanent scenery placed when a campaign starts. Update both the shortcut
+## checker and A* so neither steers walkers into a trunk.
+func block_cell(at: Vector3) -> void:
+	var cell := cell_of(at)
+	if _astar == null or nav_data.is_empty(): return
+	nav_data[cell.y*size+cell.x] = 0
+	_astar.set_point_solid(cell,true)
+	_cache.clear()
