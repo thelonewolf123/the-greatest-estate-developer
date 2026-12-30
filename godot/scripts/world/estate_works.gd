@@ -360,7 +360,6 @@ static func bare(id: String, _state: int, _estate: Dictionary, at: Vector3) -> A
 ## their centring, 5 the second tier begun, 10 all of it up, 12 the water let in, 20 cleared up.
 static func _arches(root: Node3D, state: int) -> void:
 	const Z := -4.0
-	const OUT := -Z + 2.3               # a scaffold's middle, before the face
 	if state < 2:
 		var pegs := []
 		for i in range(-5, 6): pegs.append(_at(i * 6.0, _ground(root, i * 6.0, Z), Z, .06 * (i % 3)))
