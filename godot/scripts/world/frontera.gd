@@ -43,6 +43,7 @@ func _ready() -> void:
 	add_child(TownDressing.new())
 	add_child(TribeDressing.new())
 	add_child(LandDressing.new())
+	_rest()
 
 
 # --- collision ----------------------------------------------------------------
@@ -54,6 +55,18 @@ func _solid(p: Vector3, size: Vector3, pitch := 0.0, body: StaticBody3D = solids
 	col.shape = box
 	col.transform = frame*Transform3D(Basis(Vector3.RIGHT,pitch),p)
 	body.add_child(col)
+
+
+## Whatever else one can see but would walk through (door posts, stools, stall legs, counters' ends):
+## boxes found by tools/realism/solids.tscn, [x, y, z, width, height, depth], in bodies of 48 m.
+func _rest() -> void:
+	var list: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/solids.json"))
+	var tiles := {}
+	for b: Array in list:
+		var k := Vector2i(floori(b[0] / 48.0), floori(b[2] / 48.0))
+		if not tiles.has(k): tiles[k] = StaticBody3D.new()
+		_solid(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), 0.0, tiles[k])
+	for body: StaticBody3D in tiles.values(): add_child(body)
 
 
 ## A lamp for people and loose things. The rooms themselves carry their light baked in.

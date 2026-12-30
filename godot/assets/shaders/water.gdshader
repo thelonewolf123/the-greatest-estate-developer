@@ -12,6 +12,7 @@ uniform vec3 body = vec3(0.030, 0.048, 0.026);       // silt and weed, lit from 
 uniform float roughen = 1.0;                         // 0 glass .. 1 a light breeze
 uniform vec2 drift = vec2(0.05, 0.11);               // which way it all slides, metres a second
 uniform vec3 woods = vec3(0.055, 0.075, 0.032);      // what stands along the banks, for the mirror
+uniform float scum = 1.0;                            // the pale line where it laps a bank; none on puddles in mud
 global uniform vec3 sun_power;
 
 varying vec3 wpos;
@@ -84,7 +85,7 @@ void fragment() {
 	vec3 shallow = lit + vec3(0.050, 0.046, 0.026) * (sky_zenith + sun_power * max(sun_way.y, 0.0) * 0.7) * exp(-below * 0.9);
 	float solid = 1.0 - dot(through, vec3(0.34, 0.40, 0.26));
 	// a thin scum line that breathes at the very edge
-	float edge = smoothstep(0.10, 0.015, below) * smoothstep(0.35, 0.65, w_noise(p * 5.5 + slope * 6.0) * 0.6 + w_noise(p * 1.3 + t * 0.10) * 0.4) * 0.5;
+	float edge = smoothstep(0.10, 0.015, below) * smoothstep(0.35, 0.65, w_noise(p * 5.5 + slope * 6.0) * 0.6 + w_noise(p * 1.3 + t * 0.10) * 0.4) * 0.5 * scum;
 
 	vec3 colour = (shallow * solid * (1.0 - mirror) + sky * mirror + glint);
 	colour = mix(colour, vec3(0.62, 0.60, 0.52) * (sky_zenith + sun_power * max(sun_way.y, 0.0)) * 0.55, edge);
