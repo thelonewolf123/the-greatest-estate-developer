@@ -615,7 +615,7 @@ def partitions(m, s, z, seed):
             m.bar((s * 8.6 + e * .16, .09, c), (.05, .18, L), "oak", vary(m, .5), None, .012, "z", 0, 3, .3); m.bar((s * 8.6 + e * .165, 1.25, c), (.07, .06, L), "oak", vary(m, .6), None, .018, "z", 0, 3)
     for g in (-5.0, 5.0):
         m.beam((s * 8.6, 3.05, g - 2.05), (s * 8.6, 3.05, g + 2.05), .32, .26, tint=vary(m, .5), rough=.01, bevel=.035); m.slab((s * 8.6, 3.28, g), (.22, .20, 4.0), "plaster", dye("#dcd2be", "smooth", .9)); [brace(m, (s * 8.6, 2.2, g + e * 1.98), (s * 8.6, 2.94, g + e * 1.2), .16, .14, .5) for e in (-1, 1)]
-        m.tube([(s * 8.6 - s * .22, 2.86, g - 1.95), (s * 8.6 - s * .22, 2.86, g + 1.95)], .018, 6, "brass", dye(BRASS, "brass")); [m.add(P.curtain(seed + int(g), .85, 2.75, "#5c2f33", True), (s * 8.6 - s * .22, 2.85, g + e * 1.6), rot_y(pi / 2 if e > 0 else -pi / 2)) for e in (-1, 1)]
+        m.tube([(s * 8.6 - s * .22, 2.86, g - 1.95), (s * 8.6 - s * .22, 2.86, g + 1.95)], .018, 6, "brass", dye(BRASS, "brass")); [m.add(P.curtain(seed + int(g), .85, 2.75, "#5c2f33", True), (s * 8.6 - s * .22, 2.85, g + e * 1.6), rot_y(pi / 2 if e > 0 else -pi / 2)) for e in (-1, 1) if not (s > 0 and g > 0 and e > 0)]      # the seized goods stand there
 
 def canopy(m, z, c):
     """Cloth of estate over the seat, from the landing's edge."""
