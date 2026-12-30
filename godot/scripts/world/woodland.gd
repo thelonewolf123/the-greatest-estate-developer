@@ -268,19 +268,20 @@ func _meadows() -> void:
 	seedling.seed = 317
 	for i in range(0, animals.size(), 3):
 		var origin := animals[i].home
-		var species: String = ["bluebells","flower_daisy","flower_thistle"][seedling.randi_range(0,2)]
+		var species: String = ["Flower_4_Group","Flower_3_Group","Clover_1"][seedling.randi_range(0,2)]
 		var transforms: Array[Transform3D] = []
-		for j in 65:
+		for j in 22:
 			var pos := origin + Vector3(seedling.randfn(0,4.2),0,seedling.randfn(0,1.9))
 			pos.y = _ground(pos)
 			if not _clear(pos,RABBIT): continue
 			var basis := Basis(Vector3.UP,seedling.randf_range(0,TAU))
-			transforms.append(Transform3D(basis.scaled(Vector3.ONE*seedling.randf_range(.84,1.5)),pos-origin))
+			transforms.append(Transform3D(basis.scaled(Vector3.ONE*seedling.randf_range(.7,1.05)),pos-origin))
 		if transforms.is_empty(): continue
 		var group := MultiMeshInstance3D.new()
 		var flowers := MultiMesh.new()
 		flowers.transform_format = MultiMesh.TRANSFORM_3D
-		flowers.mesh = _model(species)
+		flowers.mesh = Plants.mesh(species)
+		group.material_override = Plants.material()
 		flowers.instance_count = transforms.size()
 		for j in transforms.size(): flowers.set_instance_transform(j,transforms[j])
 		group.multimesh = flowers
