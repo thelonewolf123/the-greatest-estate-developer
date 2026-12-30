@@ -159,7 +159,7 @@ def stone_ring(seed=0, R=5.4):
             a0 = (i + .5 * (k % 2)) * tau / n; w = tau / n; g = .035 / r0; e = m.rng.uniform(-.03, .03, 4); q = [(r0 + e[0], a0 + g), (r0 + e[1], a0 + w - g), (r1 + e[2], a0 + w - g * .8), (r1 + e[3], a0 + g * .8)]
             c = np.array([(r * math.cos(a), r * math.sin(a)) for r, a in q]); mid = c.mean(0); c = c - mid; c = np.concatenate([c[:2], [(c[1] + c[2]) / 2 * 1.02], c[2:], [(c[3] + c[0]) / 2 * 1.02]]); P = [(p[0], -p[1]) for p in c]
             if np.cross(np.array(P[1]) - P[0], np.array(P[2]) - P[1]) < 0: P = P[::-1]
-            m.panel(P, .05, "cut", vary(m, v * 1.1, .22), (mid[0], -.004 + m.rng.uniform(-.006, .006), mid[1]), rot_x(-pi / 2))
+            m.panel(P, .09, "cut", vary(m, v * .80, .20) * [1.06, 1.0, .90], (mid[0], -.022 + m.rng.uniform(-.006, .006), mid[1]), rot_x(-pi / 2))
     m.lathe([(.90, 0), (.90, .022), (.86, .03), (.0002, .032)], 22, "cut", vary(m, .7)); 
     for s in (-1, 1): a = np.linspace(-.5, 1.5, 9); m.tube(np.stack([s * (.18 + .42 * np.sin(a + .5) * .9), 0 * a + .034, .30 - .42 * a], 1), np.linspace(.085, .012, 9), 6, "smooth", dye(IVORY) * .95)
     return m

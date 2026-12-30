@@ -43,7 +43,7 @@ func _ready() -> void:
 		elif n is MultiMeshInstance3D and n.multimesh:
 			mesh = n.multimesh.mesh
 			for i in n.multimesh.instance_count: ats.append(n.global_transform * n.multimesh.get_instance_transform(i))
-		if mesh == null or not mesh.resource_path.begins_with("res://assets/models/estate/"): continue
+		if mesh == null or not (mesh.resource_path.begins_with("res://assets/models/estate/") or mesh.resource_path.begins_with("res://assets/models/later/")): continue
 		var id := mesh.resource_path.get_file().get_basename()
 		if SKIP.any(func(s: String) -> bool: return s in id) or SOFT.any(func(s: String) -> bool: return s in id): continue
 		var cells := _filled(id, mesh)
