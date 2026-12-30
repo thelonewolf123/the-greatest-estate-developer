@@ -474,18 +474,21 @@ static func _sod(root: Node3D) -> void:
 	var tufts := []
 	var weeds := []
 	var thorn := []
-	for i in 640:
+	for i in 900:
 		var x := rng.randf_range(-7.7, 7.7)
 		var z := rng.randf_range(-8.2, 5.4)
 		if absf(x) < .7 and (absf(z + 3.1) < .7 or absf(z - 2.3) < .7): continue
-		var at := _at(x, _mound(x, z) - .04, z, rng.randf() * TAU, rng.randf_range(.7, 1.5))
-		(weeds if i % 25 == 0 else tufts).append(at)
+		# They lean out with the slope, so its shaded side shades them too.
+		var lean := Vector3(_mound(x - .2, z) - _mound(x + .2, z), .4, _mound(x, z - .2) - _mound(x, z + .2)).normalized()
+		var at := _at(x, _mound(x, z) - .04, z, rng.randf() * TAU, rng.randf_range(.6, 1.35))
+		at.basis = Basis(Quaternion(Vector3.UP, lean)) * at.basis
+		(weeds if i % 40 == 0 else tufts).append(at)
 	for i in 14:
 		var side := -1.0 if i % 2 else 1.0
 		var x := side * rng.randf_range(4.9, 6.9)
 		var z := rng.randf_range(-6.6, 4.4)
 		thorn.append(_at(x, _mound(x, z) - .1, z, rng.randf() * TAU, rng.randf_range(.38, .62)))
-	_many(root, "grass_clump", tufts, 80, false)
+	Plants.scatter(root, "grass_clump", tufts, 80)
 	Plants.scatter(root, "wall_weeds", weeds, 60)
 	Plants.scatter(root, "Bush_Common", thorn, 90)
 
@@ -678,7 +681,7 @@ static func _banks(root: Node3D, z: float, half: float, off: float, seed_: int, 
 		var d := rng.randf_range(2.95, 4.05)
 		if side < 0 and absf(x) < 1.9 and d < 4.0 and not foul: continue
 		grass.append(_at(x, lerpf(.56, .12, clampf((d - 3.1) / .95, 0, 1)), z + side * d, rng.randf() * TAU, rng.randf_range(.6, 1.25)))
-	_many(root, "grass_clump", grass, 60, false)
+	Plants.scatter(root, "grass_clump", grass, 60)
 
 
 ## The dyers' wharf: six lengths drying behind it, and what runs off going straight into the river.
@@ -724,7 +727,7 @@ static func _tarn(root: Node3D) -> void:
 		var z := 7.6 + sin(a) * d * 5.7
 		if absf(x) < 2.6 and z < 4: continue
 		grass.append(_at(x, lerpf(.46, .10, (d - 1.01) / .11), z, rng.randf() * TAU, rng.randf_range(.7, 1.4)))
-	_many(root, "grass_clump", grass, 70, false)
+	Plants.scatter(root, "grass_clump", grass, 70)
 	_strew(root, [["bucket", 1.2, .3, 0], ["bucket", 1.6, .1, 1], ["survey_arrow", 4.4, .2, 0]], 60)
 
 
