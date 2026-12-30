@@ -27,7 +27,7 @@ const BARE := {
 }
 
 static var _waters := {}
-static var _gold: ShaderMaterial
+static var _gold := {}                                      ## height it starts at -> material
 static var _frozen: ShaderMaterial
 static var _pit: ShaderMaterial
 
@@ -62,10 +62,12 @@ static func _ground(root: Node3D, x: float, z: float) -> float:
 	return Game.height_at(root.position.x + x, root.position.z + z) - root.position.y
 
 
-## The next piece, drawn in light where it will stand.
-static func _ghost(root: Node3D, id: String, at: Transform3D, far := 90.0) -> void:
-	if _gold == null: _gold = _glow(Color(1.0, .80, .36), 1.0)
-	EstateSkin.put(root, id, at, far, _gold, false)
+## The next piece, drawn in light where it will stand; only what is over `above` if its foot is built.
+static func _ghost(root: Node3D, id: String, at: Transform3D, far := 90.0, above := -100.0) -> void:
+	if not _gold.has(above):
+		_gold[above] = _glow(Color(1.0, .80, .36), 1.0)
+		_gold[above].set_shader_parameter("above", above)
+	EstateSkin.put(root, id, at, far, _gold[above], false)
 
 
 ## The same light in another colour, for lit glass and warded lines.
@@ -425,13 +427,14 @@ static func _arches(root: Node3D, state: int) -> void:
 
 
 ## The cold store: 10 by 12 metres, its door towards +z. 0 sills in the trench, 1 the first
-## course, 2 and 3 double walls waist high, 4 the vault closed, 10 clay going on, moulds inside,
+## course, 2 and 3 double walls waist high with the vault to come in light, 4 the vault closed, 10 clay going on, moulds inside,
 ## 12 the turf roof, 20 the first ice.
 static func _icehouse(root: Node3D, state: int) -> void:
 	if state < 4:
 		_put(root, "ice_footing", _at(0, 0 if state == 0 else -.12, 0))
 		if state > 0: _put(root, "ice_low", _at(0, -.62 if state == 1 else 0.0, 0))
-		if state > 0 and state < 3: _ghost(root, "ice_low", _at(0, 0, 0))
+		if state == 1: _ghost(root, "ice_low", Transform3D.IDENTITY, 90, .42)
+		elif state > 1: _ghost(root, "ice_shell", Transform3D.IDENTITY, 90, 1.03)
 		_strew(root, [["ashlar_pile", 8.2, 2.5, PI/2], ["stone_pile", -8.0, 3.5, 1.2], ["timber_pile", -8.3, -2.0, PI/2], ["wheelbarrow_earth", 7.0, 6.6, .7], ["shovel", -6.6, 6.2, .4], ["hay_bale", 7.7, -2.6, .3], ["hay_bale", 7.6, -3.9, .2], ["sack", 6.7, -1.2, .8], ["sack_slumped", 6.9, -.4, 2.0]], 90)
 		return
 	_put(root, "ice_shell", Transform3D.IDENTITY)

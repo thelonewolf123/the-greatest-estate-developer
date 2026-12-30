@@ -5,12 +5,16 @@ render_mode unshaded, blend_mix, cull_back, depth_draw_opaque, fog_disabled, sha
 uniform vec3 gold = vec3(1.0, 0.80, 0.36);
 uniform float strength = 1.0;
 uniform float own_colour = 0.0;             // 1: glass, each piece lit in the colour it was given
+uniform float above = -100.0;               // nothing under this height: that part is built already
 varying vec3 at;
+varying float height;
 void vertex() {
+	height = VERTEX.y;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX += NORMAL * 0.004;
 }
 void fragment() {
+	if (height < above) discard;
 	vec3 hue = mix(gold, COLOR.rgb, own_colour);
 	float rim = pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 2.2);
 	float edge = clamp(length(fwidth(NORMAL)) * 1.6, 0.0, 1.0);             // where two faces meet
