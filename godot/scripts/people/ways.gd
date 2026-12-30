@@ -34,6 +34,7 @@ var _probe := CylinderShape3D.new()
 var _block := BoxShape3D.new()
 var _q := PhysicsShapeQueryParameters3D.new()
 var _lloyd: Walker
+var _push := Vector3.ZERO                    ## which way Lloyd wants to go, also when somebody stands there
 var _asked := 0                              ## ways looked for this frame: two at most, the others wait their turn
 var spent := [0, 0, 0]                       ## microseconds on reading, on finding ways, on walking (for tests)
 
@@ -98,6 +99,7 @@ class Walker:
 	var _stamp := Vector2i(-9999, -9999)
 	var _map: Map
 	var _side := 1.0
+	var _pressed := 0.0                       ## seconds Lloyd has been pushing at them
 
 	func step(goal: Vector3, pace: float, delta: float) -> Vector3:
 		return Ways.here._step(self, goal, pace, delta)
@@ -408,6 +410,11 @@ func _process(_delta: float) -> void:
 	var from := Time.get_ticks_usec()
 	_keep_up()
 	spent[0] += Time.get_ticks_usec() - from
+	_push = Vector3.ZERO
+	var p := Game.player as Player
+	if p and not p.input_locked and p.camera_rig:
+		var v := Inputs.move_vector()
+		if v.length() > .2: _push = (p.camera_rig.right_flat() * v.x - p.camera_rig.forward_flat() * v.y).normalized()
 	if _tick % 3: return
 	_near.clear()
 	if Game.player and is_instance_valid(Game.player):
@@ -454,18 +461,21 @@ func _weigh(m: Map, c: Vector2i, much: float) -> void:
 
 func _make_way(w: Walker, delta: float) -> Vector3:
 	var at := w.node.global_position
-	if _lloyd == null or not is_instance_valid(_lloyd.node) or _lloyd.vel.length() < .4: return at
+	if w.body and w.body.collision_layer == 0 and (_lloyd == null or at.distance_to(_lloyd.node.global_position) > .8): w.body.collision_layer = PEOPLE
+	if _lloyd == null or not is_instance_valid(_lloyd.node) or _push.length() < .3: return at
 	var d := (at - _lloyd.node.global_position) * Vector3(1, 0, 1)
-	if absf(at.y - _lloyd.node.global_position.y) > 1.3 or d.length() > 1.0 or d.dot(_lloyd.vel) <= 0.0: return at
-	var ahead := _lloyd.vel.normalized()
-	var aside := (d - ahead * d.dot(ahead))
-	if aside.length() < .05: aside = ahead.rotated(Vector3.UP, PI * .5)
+	if absf(at.y - _lloyd.node.global_position.y) > 1.3 or d.length() > .95 or d.dot(_push) <= 0.0:
+		w._pressed = 0.0
+		return at
+	w._pressed += delta
+	if w._pressed > .7 and w.body: w.body.collision_layer = 0      # nowhere to go: he squeezes past
+	var aside := d - _push * d.dot(_push)
+	if aside.length() < .05: aside = _push.rotated(Vector3.UP, PI * .5)
 	var m := _map_at(at)
-	for way: Vector3 in [aside.normalized() + ahead * .3, -aside.normalized() + ahead * .3, ahead]:
-		var to := at + way.normalized() * 1.5 * delta
+	for way: Vector3 in [aside.normalized() + _push * .3, -aside.normalized() + _push * .3, _push]:
 		if m == null or _upstairs(at) or m.open(m.cell(at + way.normalized() * .35)):
 			if w.stands: _unsettle(w)
-			return to
+			return at + way.normalized() * 1.5 * delta
 	return at
 
 

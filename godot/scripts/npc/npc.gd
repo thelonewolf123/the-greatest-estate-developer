@@ -185,6 +185,11 @@ func _physics_process(delta: float) -> void:
 			else:
 				_process_schedule(delta, player)
 	_tick_hold(delta)
+	if _feet.stands and _state != State.TALK and not _asleep:
+		var aside := _feet.make_way(delta) - global_position
+		if aside.length() > 0.001:
+			velocity.x = aside.x / delta
+			velocity.z = aside.z / delta
 
 	move_and_slide()
 	_check_blocked(delta)

@@ -339,7 +339,8 @@ func boot() -> bool:
 	main = load("res://scenes/main.tscn").instantiate()
 	get_parent().add_child.call_deferred(main)
 	for i in 20: await get_tree().physics_frame
-	(main.menus._title_first if from != "" else main.menus._title_new_button).emit_signal("pressed")
+	if from != "": main.menus._title_first.emit_signal("pressed")
+	else: main.menus._on_new_game()              # the title's first button starts the novel
 	for i in 20: await get_tree().physics_frame
 	if G.mode != "open" or main.player == null: print("PLAY FAILED: title did not start the open world"); get_tree().quit(1); return false
 	p = main.player
