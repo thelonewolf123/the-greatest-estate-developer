@@ -13,6 +13,33 @@ const CURLS := {
 	"relaxed": [[14, 20, 12], [20, 26, 14], [25, 30, 16], [28, 30, 18], [15, 11, 14]],
 }
 
+## A fist closed on a shaft 30 mm thick, fitted finger by finger to the skin of Lloyd's own hand
+## (asset-src/people/grip.py): where the shaft's middle runs, how far it slants across the palm
+## (degrees, up towards the forefinger), then spread and three bends for each finger, and the
+## thumb's bend, turn and spread at its root with its two outer bends.
+static var CLASP := {
+	"at": Vector3(0, 0.0840, -0.0365), "tilt": 11.1,
+	"fingers": [[-1.0, 58.1, 33.1, 51.9], [-1.3, 63.3, 44.7, 42.9], [1.2, 62.7, 36.0, 39.1], [0.5, 55.7, 19.2, 29.9]],
+	"thumb": [35.5, -18.4, 12.6, 6.6, 16.0],
+}
+
+
+## Close the hand round a shaft it holds (Hands.hold with clasp).
+static func clasp(sk: Skeleton3D, side: String, w := 1.0) -> void:
+	var m := 1.0 if side == "R" else -1.0
+	for f in 5:
+		var finger: String = "thumb" if f == 4 else FINGERS[f]
+		var bends: Array = CLASP.thumb if f == 4 else CLASP.fingers[f]
+		for j in 3:
+			var i := sk.find_bone("%s%d_%s" % [finger, j + 1, side])
+			if i < 0: continue
+			var turn := Quaternion(Vector3.RIGHT, -deg_to_rad(bends[j if j == 0 else j + 2] if f == 4 else bends[j + 1]))
+			if j == 0:
+				if f == 4: turn = Quaternion(Vector3.UP, m * deg_to_rad(bends[1])) * turn
+				turn = Quaternion(Vector3.BACK, m * deg_to_rad(bends[2] if f == 4 else bends[0])) * turn
+			var q := sk.get_bone_rest(i).basis.get_rotation_quaternion() * turn
+			sk.set_bone_pose_rotation(i, q if w >= 1.0 else sk.get_bone_pose_rotation(i).slerp(q, w))
+
 
 ## Close one hand by w (0 leaves the clip's own fingers).
 static func curl(sk: Skeleton3D, side: String, how: String, w := 1.0) -> void:
@@ -33,16 +60,19 @@ static func frame(x: Vector3, y: Vector3) -> Basis:
 
 
 ## Bring a fist round a shaft at `grip` running along `x` (the hand's X axis). Elbow leans towards `pole`.
-static func hold(sk: Skeleton3D, side: String, grip: Vector3, x: Vector3, pole: Vector3, w := 1.0, k := 1.0) -> void:
+## roll: how far the wrist is cocked back (+) or in, round the shaft, in radians.
+static func hold(sk: Skeleton3D, side: String, grip: Vector3, x: Vector3, pole: Vector3, w := 1.0, k := 1.0, fitted := false, roll := 0.0) -> void:
 	var u := sk.find_bone("upper_arm_" + side)
 	var s := sk.get_bone_global_pose(u).origin
 	var f := (grip - s + Vector3(0, -.15, 0)).normalized()
 	var wrist := grip
 	var h := Basis()
+	var at: Vector3 = CLASP.at if fitted else GRIP
+	var slant := Basis(Vector3.BACK, deg_to_rad(CLASP.tilt) * (1.0 if side == "R" else -1.0)) if fitted else Basis()
 	x = x.normalized()
 	for i in 4:
-		h = frame(x, f)
-		wrist = grip - h * (GRIP * k)
+		h = Basis(x, roll) * frame(x, f) * slant
+		wrist = grip - h * (at * k)
 		f = (f + (wrist - elbow(sk, side, wrist, pole)).normalized()).normalized()
 	reach(sk, side, wrist, h, pole, w)
 
@@ -69,7 +99,7 @@ static func reach(sk: Skeleton3D, side: String, wrist: Vector3, h: Basis, pole: 
 	var u := sk.get_bone_global_pose(ui)
 	var ub := u.basis.orthonormalized()
 	var aim := Basis(Quaternion(ub.y, (e - u.origin).normalized())) * ub
-	sk.set_bone_global_pose(ui, Transform3D(ub.slerp(aim, w), u.origin))
+	sk.set_bone_global_pose(ui, Transform3D(ub.slerp(aim.orthonormalized(), w), u.origin))
 	var f := sk.get_bone_global_pose(fi)
 	var fb := f.basis.orthonormalized()
 	var fy := (wrist - f.origin).normalized()
@@ -79,12 +109,27 @@ static func reach(sk: Skeleton3D, side: String, wrist: Vector3, h: Basis, pole: 
 	aim = Basis(fy, turn * .55) * aim
 	sk.set_bone_global_pose(fi, Transform3D(fb.slerp(aim.orthonormalized(), w), f.origin))
 	var hp := sk.get_bone_global_pose(hi)
-	sk.set_bone_global_pose(hi, Transform3D(hp.basis.orthonormalized().slerp(h, w), hp.origin))
+	sk.set_bone_global_pose(hi, Transform3D(hp.basis.orthonormalized().slerp(h.orthonormalized(), w), hp.origin))
 
 
 ## Middle of a shaft held in this hand.
-static func grip_of(sk: Skeleton3D, side: String, k := 1.0) -> Vector3:
-	return sk.get_bone_global_pose(sk.find_bone("hand_" + side)) * (GRIP * k)
+static func grip_of(sk: Skeleton3D, side: String, k := 1.0, fitted := false) -> Vector3:
+	return sk.get_bone_global_pose(sk.find_bone("hand_" + side)) * ((CLASP.at if fitted else GRIP) * k)
+
+
+## Which way a shaft held in this hand runs, towards the hand's own X.
+static func shaft_of(sk: Skeleton3D, side: String, fitted := false) -> Vector3:
+	var h := sk.get_bone_global_pose(sk.find_bone("hand_" + side)).basis.orthonormalized()
+	return h * (Basis(Vector3.BACK, -deg_to_rad(CLASP.tilt) * (1.0 if side == "R" else -1.0)) if fitted else Basis()).x
+
+
+## Close a hand the clip has already brought to a shaft properly round it, elbow where the clip has it.
+static func settle(sk: Skeleton3D, side: String, grip: Vector3, x: Vector3, w := 1.0, k := 1.0) -> void:
+	var s := sk.get_bone_global_pose(sk.find_bone("upper_arm_" + side)).origin
+	var e := sk.get_bone_global_pose(sk.find_bone("forearm_" + side)).origin
+	var h := sk.get_bone_global_pose(sk.find_bone("hand_" + side)).origin
+	hold(sk, side, grip, x, e - (s + h) * .5, w, k, true)
+	clasp(sk, side, w)
 
 
 # ---- the things themselves (assets/people/tools.glb)
@@ -120,11 +165,24 @@ static func give(sk: Skeleton3D, what: String) -> Node3D:
 	return hook
 
 
+const PAINTED := {"Shovel": "shovel_wood", "SteelShovel": "shovel_steel"}     ## seen close up, so each has its own maps
+static var _painted := {}
+
 static func thing(what: String) -> MeshInstance3D:
-	var all: Node = (load(People.DIR + "tools.glb") as PackedScene).instantiate()
+	var all: Node = (load(People.DIR + ("shovels.glb" if PAINTED.has(what) else "tools.glb")) as PackedScene).instantiate()
 	var mi := MeshInstance3D.new()
 	mi.name = what
 	mi.mesh = (all.find_child(what, true, false) as MeshInstance3D).mesh
-	mi.material_override = tool_material()
+	mi.material_override = _paint(PAINTED[what]) if PAINTED.has(what) else tool_material()
 	all.free()
 	return mi
+
+
+static func _paint(file: String) -> ShaderMaterial:
+	if not _painted.has(file):
+		var m := ShaderMaterial.new()
+		m.shader = load(People.DIR + "tool.gdshader")
+		m.set_shader_parameter("albedo_tex", load(People.DIR + file + ".webp"))
+		m.set_shader_parameter("relief_tex", load(People.DIR + file + "_n.webp"))
+		_painted[file] = m
+	return _painted[file]

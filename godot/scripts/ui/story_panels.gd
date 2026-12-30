@@ -158,7 +158,7 @@ func play_line(line: Dictionary, hold: float) -> void:
 		hud = get_tree().get_first_node_in_group("estate_hud") as CanvasLayer
 		if hud and hud.visible: hud.hide()
 		else: hud = null
-		location_camera.fov = LOCATIONS[pose][4]
+		location_camera.fov = Lens.fit(LOCATIONS[pose][4], Lens.aspect_of(get_viewport()), .35)
 		location_camera.make_current()
 		caption.text = line.text
 		nameplate.text = LOCATIONS[pose][0] + "    /    " + str(line.speaker).to_upper()

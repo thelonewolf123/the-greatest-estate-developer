@@ -30,13 +30,21 @@ func _process_modification_with_delta(delta: float) -> void:
 	if u > 0.0:
 		var a := fix * fist
 		var d := (fix * over - a).normalized()
-		Hands.hold(sk, "R", a, -d, fix.basis * Vector3(-.65, -1, -.35), u, size)
-		Hands.curl(sk, "R", "grip", u)
-	var from := Hands.grip_of(sk, "R", size)
-	var x := -sk.get_bone_global_pose(sk.find_bone("hand_R")).basis.orthonormalized().x
-	if _rest < 1.0:
-		var both := (Hands.grip_of(sk, "L", size) - from).normalized()
-		x = x.slerp(both, 1.0 - smoothstep(0, 1, _rest)) if x.dot(both) > -.99 else both
+		Hands.hold(sk, "R", a, -d, fix.basis * Vector3(-.65, -1, -.35), u, size, true)
+		Hands.clasp(sk, "R", u)
+	var from := Hands.grip_of(sk, "R", size, true)
+	var x := -Hands.shaft_of(sk, "R", true)
+	var both := (1.0 - smoothstep(0, 1, _rest)) * _w
+	if both > 0.0:
+		# The clip brings both fists to one line; settle each one on the shaft itself.
+		var r := Hands.grip_of(sk, "R", size)
+		var l := Hands.grip_of(sk, "L", size)
+		var along := (l - r).normalized()
+		r = from.lerp(r, both)
+		x = x.slerp(along, both) if x.dot(along) > -.99 else along
+		Hands.settle(sk, "R", r, x * signf(Hands.shaft_of(sk, "R").dot(along) + .001), both, size)
+		Hands.settle(sk, "L", l, x * signf(Hands.shaft_of(sk, "L").dot(along) + .001), both, size)
+		from = r
 	var z := Vector3.UP - x * x.dot(Vector3.UP)
 	z = z.normalized() if z.length() > .05 else Vector3.BACK
 	if _rest > .5: z = (Vector3(0, 0, 1) - x * x.z).normalized()

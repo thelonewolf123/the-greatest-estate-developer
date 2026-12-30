@@ -249,8 +249,8 @@ func _process(delta: float) -> void:
 	if camera_rig != null and camera_rig.camera != null:
 		body.visible = not camera_rig.in_eyes()
 		shovel.global_transform = camera_rig.camera.global_transform
+		shovel.stowed = building()
 		shovel.pose(self,swing_time/swing_length if swing_length>0 else 0.0,delta)
-		if building(): shovel.visible = false
 		# The novel's Lloyd wakes up empty-handed; the shovel comes with work.
 		shovel.packed = Game.mode == "novel" and Game.story != null and str(Game.story.current().get("id", "")) in ["seoul", "road", "hall"]
 	_animate_body(delta)

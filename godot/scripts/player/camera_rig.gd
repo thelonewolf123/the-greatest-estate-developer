@@ -8,6 +8,9 @@ const MAX_PITCH := 1.18
 const FOLLOW_HEIGHT := 1.1
 const FOLLOW_RATE := 14.0
 const LOCK_RATE := 8.0
+const EYES_FOV := 58.0        ## vertical, in a 16:9 window (Lens): 89 degrees from side to side
+const BACK_FOV := 50.0
+const TALK_FOV := 43.0
 
 var target: Node3D = null
 var lock_target: Node3D = null
@@ -44,7 +47,7 @@ func _ready() -> void:
 
 	camera = Camera3D.new()
 	camera.name = "Camera"
-	camera.fov = 62.0
+	camera.fov = 58.0
 	camera.near = 0.05
 	camera.far = 900.0
 	camera.current = true
@@ -101,15 +104,17 @@ func _process(delta: float) -> void:
 		# a frame lands between ticks (web, high refresh rates). Follow the
 		# interpolated transform the renderer draws.
 		var want := _follow_point() + Vector3.UP * (1.64-_lower if eyes else FOLLOW_HEIGHT)
-		var fov := 67.0 if eyes else 54.0
+		# Named for a 16:9 window; Lens fits them to the one the game is in.
+		var wide := Lens.aspect_of(get_viewport())
+		var fov := Lens.play(EYES_FOV if eyes else BACK_FOV, wide)
 		if not eyes and Game.open_mode() and is_instance_valid(focus) and not focus is Enemy:
 			# Conversations in the open world: move in on whoever is speaking.
 			var gap := Vector2(focus.global_position.x - want.x, focus.global_position.z - want.z).length()
 			var slide := clampf(1.0 - 1.9 / maxf(gap, .1), 0.0, .85)
 			want = want.lerp(focus.global_position + Vector3.UP * (FOLLOW_HEIGHT + .12), slide)
-			fov = 45.0
+			fov = Lens.fit(TALK_FOV, wide, .35)
 		if eyes and Input.is_action_pressed("sprint") and (target as CharacterBody3D).velocity.length() > 6:
-			fov += 5
+			fov += 3.5
 		camera.fov = lerpf(camera.fov,fov,1-exp(-8*delta))
 		if eyes:
 			global_position = want
