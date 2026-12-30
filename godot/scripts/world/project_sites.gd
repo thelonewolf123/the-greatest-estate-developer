@@ -128,7 +128,7 @@ func _process(_delta: float) -> void:
 			actor.position = at
 			actor.rotation.y = PI/2 if leg>6 else -PI/2
 
-## Where Lloyd stands while he works at a place, measured from its middle.
+## Where Lloyd stands while he works at a place, and where the story puts its people, measured from its middle.
 func _marks(id: String) -> Array:
 	var list := []
 	for q: Dictionary in Data.quests:
@@ -136,6 +136,9 @@ func _marks(id: String) -> Array:
 		var plan: Array = Game.Estate.plan(q.id)
 		for step: Array in plan:
 			for i in Game.Estate.step_count(step): list.append(Game.Estate.step_offset(q.id,step,i))
+	for person: Dictionary in Data.raw.get("npcs", {}).values():
+		for e: Dictionary in person.get("appears", []):
+			if e.at == id and e.has("offset"): list.append(Vector2(e.offset[0], e.offset[1]))
 	return list
 
 
