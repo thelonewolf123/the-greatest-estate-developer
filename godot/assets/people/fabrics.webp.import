@@ -2,16 +2,25 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
+uid="uid://cieu4v6k7jf30"
+path="res://.godot/imported/fabrics.webp-4f6acec0c16c40eb84ad2eec2f0c7700.ctexarray"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/people/fabrics.webp"
+dest_files=["res://.godot/imported/fabrics.webp-4f6acec0c16c40eb84ad2eec2f0c7700.ctexarray"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.92
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/channel_pack=0
 mipmaps/generate=true

@@ -16,7 +16,7 @@ FB = PchipInterpolator([0, .25, .48, .68, .88, 1], [0, .10, .30, .64, .93, 1])  
 gA = np.linspace(0, 1, 4001); IA = lambda y: np.interp(y, FA(gA), gA); IB = lambda y: np.interp(y, FB(gA), gA)
 HEAD = (1300, 360, 744, 1400)
 #        source rect (px of 2048: x, y, w, h)   -> atlas rect
-RECTS = {"body": ((0, 30, 1400, 1760), (1412, 4, 540, 696)),
+RECTS = {"body": ((0, 30, 1562, 1760), (1412, 4, 540, 696)),
          "hand": ((735, 1635, 850, 411), (1412, 706, 632, 312)),
          "foot": ((30, 1690, 715, 356), (1956, 4, 90, 60)),
          "mouth": ((1535, 1755, 375, 265), (1956, 70, 90, 64))}
@@ -43,11 +43,35 @@ def layout():
     return out / [AW, AH], reg
 
 
+@functools.lru_cache(None)
+def scalp():
+    """Where the photos show a shaved scalp, 0..1 over the atlas."""
+    from PIL import ImageDraw
+    from mh import morph
+    from hair import scalp_mask
+    class P: pass
+    p = P(); p.v = morph(dict(gender=1., age=.5)); p.male = True
+    try: m = scalp_mask(p)
+    except Exception:
+        from person import Person
+        m = scalp_mask(Person(dict(gender=1., age=.5)))
+    uv, reg = layout(); q = base()[2]; im = Image.new("L", (AW, AH)); d = ImageDraw.Draw(im)
+    for f in np.where(reg == "head")[0]: d.polygon([(float(a) * AW, float(b) * AH) for a, b in uv[f]], fill=int(255 * m[q[f]].mean()))
+    return np.asarray(im, np.float32) / 255
+
+
 def _pores(shape, seed, scale):
     """Little pits: thresholded band noise, 0..1."""
     r = np.random.default_rng(seed); n = r.standard_normal(shape)
     d = gaussian_filter(n, scale, mode="wrap") - gaussian_filter(n, scale * 2.2, mode="wrap"); d /= d.std()
     return np.clip(d - .55, 0, 3) / 3
+
+
+def _above():
+    """The crown island above the brow line, so receding and bald heads are clean too."""
+    y, x = np.mgrid[0:AH, 0:AW]; u = np.abs(x / HW - .5)
+    line = 235 + 420 * np.clip((u - .26) / .24, 0, 1) ** 1.2                 # behind the ears the hair runs lower
+    return ((x < HW) & (y < line)).astype(np.float32)
 
 
 def atlas(name, tone=None, sat=1., seed=1):
@@ -61,6 +85,11 @@ def atlas(name, tone=None, sat=1., seed=1):
     for s, d in RECTS.values():
         im = Image.fromarray((src[s[1]:s[1] + s[3], s[0]:s[0] + s[2]] * 255).astype(np.uint8)).resize((d[2], d[3]), Image.LANCZOS)
         out[d[1]:d[1] + d[3], d[0]:d[0] + d[2]] = np.asarray(im, np.float32) / 255
+    # the photos show a shaved head: grow it over with skin from the brow, hair is laid on by the shader
+    m = np.clip(gaussian_filter(np.maximum(scalp(), _above()), 9) * 1.25, 0, 1)[..., None]
+    lump = out.mean(-1); lump = gaussian_filter(lump, 2) - gaussian_filter(lump, 16); ok = (1 - m) * (np.mgrid[0:AH, 0:AW][0] < 420)[..., None] * (np.mgrid[0:AH, 0:AW][1] < HW)[..., None]
+    g = lambda a: gaussian_filter(a, (70, 70, 0)); soft = g(out * ok) / np.maximum(g(ok), 1e-3); far = out[330:380, 560:850].mean((0, 1)); t = np.clip(g(ok) * 12, 0, 1); soft = (soft * t + far * (1 - t)) * (1 + np.clip(lump, -.02, .02)[..., None])
+    out = out * (1 - m) + soft * m
     fine = out - gaussian_filter(out, (1.6, 1.6, 0)); out += fine * .9            # bring back what the enlargement softened
     lum = out.mean(-1); p = _pores(lum.shape, seed, 1.15)
     blot = gaussian_filter(np.random.default_rng(seed + 5).standard_normal(lum.shape), 9); blot /= blot.std()

@@ -7,7 +7,7 @@ func frames(n: int) -> void:
 func shot(id: String) -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("/private/tmp/fps-"+id+".png")
+		get_viewport().get_texture().get_image().save_png("/tmp/fps-"+id+".png")
 
 func check(value: bool, label: String, detail := "") -> void:
 	print(("PASS " if value else "FAIL ")+label+(" ("+detail+")" if detail != "" and not value else ""))

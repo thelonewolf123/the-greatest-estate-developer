@@ -9,7 +9,7 @@ def recipe(f): OUTFITS[f.__name__.strip("_")] = f; return f
 def lloyd(b):
     b.lining = "#59402c"
     linen = b.stuff("shirt", "#b9ae96", "linen", "#8f8468", sheen=.25, stitch=1, vary=.35, wear=.5); wool = b.stuff("coat", "#74523a", "twill", "#4a2f1b", stitch=1, sheen=.55, wear=.8); vst = b.stuff("waistcoat", "#46523f", "twill", "#2b3526", scale=.8, stitch=1, sheen=.45, wear=.6); face = b.stuff("facing", "#553520", "twill", "#33200f", scale=.8, stitch=1, sheen=.6)
-    buff = b.stuff("breeches", "#948059", "homespun", "#6b5a3c", scale=.7, depth=.8, stitch=1, sheen=.35, wear=.9); hide = b.stuff("leather", "#5b3a22", "leather", "#b08a58", stitch=1, sheen=.05, wear=1., rough=.55, vary=.9); dark = b.stuff("sole", "#33231a", "leather", scale=1.3, sheen=0, wear=.9, rough=.7); brass = b.stuff("metal", "#c09a55", "steel", metal=.55, sheen=0, rough=.40, scale=.6, depth=.5, wear=.5)
+    buff = b.stuff("breeches", "#7f6f53", "twill", "#5b4d36", scale=.8, depth=.9, stitch=1, sheen=.35, wear=.45, vary=.2); hide = b.stuff("leather", "#5b3a22", "leather", "#b08a58", stitch=1, sheen=.05, wear=1., rough=.55, vary=.9); dark = b.stuff("sole", "#33231a", "leather", scale=1.3, sheen=0, wear=.9, rough=.7); brass = b.stuff("metal", "#c09a55", "steel", metal=.55, sheen=0, rough=.40, scale=.6, depth=.5, wear=.5)
     breeches(b, buff, tri=850); boots(b, hide, dark, 1.13, fold=.065, tri=1300)
     d = shirt(b, linen, metal=brass, tri=800, unseen=under(1.46), v=(1.36, .35, 1.2), wide=.004, body=.009, full=.034, puff=(1.0, 1.5))
     vest(b, vst, brass, vy=1.27, hem=.965, tri=650); collar(b, d, linen, k=30, stand=.030, fall=.060, point=.022, th=.0018, open_=.5, spread=.012); bl = belt(b, b.J[INDEX["hips"]][1] + .075, hide, brass, tilt=-.012); pouch(b, bl, -.66, hide, brass, w=.092, h=.105)
@@ -28,7 +28,7 @@ def lloyd_shirt(b):
 @recipe
 def javier(b):
     b.lining = "#5f6a80"
-    navy = b.stuff("coat", "#2b3142", "twill", "#4b5365", scale=.75, stitch=1, sheen=.55, wear=.25, vary=.35); steel = b.stuff("metal", "#b9bec6", "steel", metal=.6, sheen=0, rough=.32, scale=.8, depth=.5, wear=.25); linen = b.stuff("shirt", "#cfccc2", "linen", "#a9a69b", sheen=.2, wear=.1, vary=.2); black = b.stuff("boots", "#2b2727", "leather", "#4a4545", stitch=1, sheen=.05, rough=.34, wear=.3, vary=.6)
+    navy = b.stuff("coat", "#323a4f", "twill", "#4b5365", scale=.75, stitch=1, sheen=.55, wear=.25, vary=.35); steel = b.stuff("metal", "#8b9099", "steel", metal=.8, sheen=0, rough=.46, scale=.8, depth=.5, wear=.25); linen = b.stuff("shirt", "#cfccc2", "linen", "#a9a69b", sheen=.2, wear=.1, vary=.2); black = b.stuff("boots", "#2b2727", "leather", "#4a4545", stitch=1, sheen=.05, rough=.34, wear=.3, vary=.6)
     hide = b.stuff("leather", "#3d2f28", "leather", "#7b6a56", stitch=1, sheen=.05, rough=.45, wear=.4); dark = b.stuff("breeches", "#35363c", "twill", "#222328", scale=.8, stitch=1, sheen=.35, wear=.3); glove = b.stuff("gloves", "#988f7e", "leather", "#6d6555", scale=.6, stitch=1, sheen=.1, rough=.6, wear=.4); trim = b.stuff("trim", "#aab0bb", "linen", "#e0e4ea", scale=.5, sheen=.6, rough=.5, wear=.1)
     H, Nk = b.J[INDEX["hips"]], b.J[INDEX["neck"]]; k = b.k
     breeches(b, dark, end=1.2, tri=700, ease=.005, full=.004); boots(b, black, black, 1.07, slouch=.45, tri=1300, ease=.006, shaft=.004, heel=.026, creases=.7)
@@ -41,7 +41,7 @@ def javier(b):
     for q in "LR": g = gauntlet(b, q, navy, width=.085, flare=.10, lift=.006, surf=b.surf()); wq = np.zeros(len(b.J)); wq[INDEX[f"forearm_{q}"]] = 1; b.tube(g[-1], .0026, trim, wq, seg=5, closed=True); gauntlet(b, q, glove, width=.020, flare=.0, lift=.0035, surf=b.body)
     bl = belt(b, H[1] + .085 * k, hide, steel, tilt=-.006, tail=False, buckle="plate", width=.038); sb = belt(b, H[1] + .035 * k, hide, steel, width=.028, tail=False, pad=.008, drop=lambda a: -.055 * np.sin(a) * k + .0 * a, at=-.5, loops_=False)
     a = np.arctan2(sb[1][:, 0], sb[1][:, 2]); i = int(np.argmin(np.abs(a - 1.45))); p, n, w = sb[0][i], sb[1][i], sb[2][i]; s = np.cross(Y_, n); u = np.linspace(-1, 1, 5); v = np.linspace(0, 1, 6); U, V = np.meshgrid(u, v); F = p + s * (U * .030 * (1 - .25 * V) - .02 * V)[..., None] - Y_ * (V * .13 - .012)[..., None] + n * (.006 + .014 * (1 - U ** 2) * smooth(0, .3, V))[..., None]; b.slab(F, hide, w, N_=np.tile(n, (6, 5, 1)), th=.004); b.dome(F[1, 1], n, steel, w, r=.006); b.dome(F[1, 3], n, steel, w, r=.006); b.frog = F[-1, 2]
-    pauldron(b, "L", steel, trim=steel)
+    b.palette.setdefault("shader", {})["fold_depth"] = 1.35
 
 
 def skirted(b): b.hide_bones = ["thigh_L", "thigh_R", "hips"]

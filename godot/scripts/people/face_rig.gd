@@ -1,0 +1,124 @@
+class_name FaceRig
+extends Node
+## Expressions, blinking and talking. Follows the dialogue: a line's `mood`
+## (calm, grin, shock, deadpan, angry, tired, smug, sad) shows on the speaker's face.
+
+const MOODS := {
+	"calm": {},
+	"grin": {"Smile": .85, "Squint": .25, "Teeth": .22, "BrowUp": .15},
+	"shock": {"Wide": 1.0, "BrowUp": 1.0, "Open": .55},
+	"deadpan": {"Blink": .24, "Press": .35, "BrowDown": .12},
+	"angry": {"BrowDown": 1.0, "Squint": .35, "Teeth": .32, "Frown": .25},
+	"tired": {"Blink": .34, "BrowSad": .45, "Frown": .18},
+	"smug": {"Smirk": .9, "BrowOne": .7, "Blink": .16, "Smile": .12},
+	"sad": {"BrowSad": 1.0, "Frown": .55, "Blink": .16},
+	"asleep": {"Blink": 1.0},
+}
+
+var figure: Figure
+var mesh: MeshInstance3D
+var names: Array = []                     ## how the story calls this person
+var mood := "calm": set = feel
+var rest := "calm"                        ## the face between lines
+var sleeping := false
+var reaction := 0.0: set = _react         ## the old lead models' single smile, still used by the cut-in panels
+
+var _index := {}
+var _now := {}
+var _want := {}
+var _blink_in := 2.0
+var _blink := 0.0
+var _talk := 0.0                          ## seconds of speech left
+var _clock := 0.0
+var _syllable := 0.0
+var _jaw := 0.0
+var _jaw_to := 0.0
+var _round := 0.0
+var _round_to := 0.0
+
+
+func _ready() -> void:
+	mesh = figure.part("Face")
+	for i in mesh.get_blend_shape_count():
+		var n := String(mesh.mesh.get_blend_shape_name(i))
+		_index[n] = i
+		_now[n] = 0.0
+	names = figure.entry.get("names", [figure.id.capitalize()])
+	_blink_in = randf_range(.6, 4.0)
+	Events.dialogue_line_shown.connect(_on_line)
+	Events.dialogue_finished.connect(_on_end)
+	Events.subtitles_finished.connect(_on_end.bind(null))
+	feel(rest)
+
+
+func feel(what: String) -> void:
+	mood = what
+	_want = MOODS.get(what, {})
+
+
+func _react(v: float) -> void:
+	reaction = v
+	feel(("smug" if figure.id.begins_with("lloyd") else "deadpan") if v > .5 else rest)
+
+
+## Moves the mouth for about as long as the words take to say.
+func speak(words: String) -> void:
+	_talk = clampf(words.length() * .062, .5, 9.0)
+
+
+func _on_line(line: Dictionary) -> void:
+	var who := str(line.get("speaker", ""))
+	var thought := who.contains("(thought)")
+	who = who.replace(" (thought)", "")
+	if who in names:
+		feel(str(line.get("mood", rest)))
+		if not thought: speak(str(line.get("text", "")))
+		else: _talk = 0.0
+	else:
+		_talk = 0.0
+		if not names.is_empty(): feel(rest)
+
+
+func _on_end(_source: Node) -> void:
+	_talk = 0.0
+	feel(rest)
+
+
+func _process(delta: float) -> void:
+	if mesh == null or not mesh.is_visible_in_tree(): return
+	_clock += delta
+	# Blinks come in uneven gaps, sometimes two at once.
+	_blink_in -= delta
+	if _blink_in <= 0.0:
+		_blink = 1.0
+		_blink_in = .22 if randf() < .14 else randf_range(1.6, 5.6)
+	_blink = maxf(0.0, _blink - delta / .19)
+	var lid := 1.0 - absf(_blink * 2.0 - 1.0) if _blink > 0.0 else 0.0
+	lid = clampf(lid * 1.5, 0.0, 1.0)
+	# Speech: a new mouth shape for every syllable.
+	if _talk > 0.0:
+		_talk -= delta
+		_syllable -= delta
+		if _syllable <= 0.0:
+			_syllable = randf_range(.085, .17)
+			var closed := randf() < .22
+			_jaw_to = 0.0 if closed else randf_range(.18, .72)
+			_round_to = randf_range(.25, .8) if randf() < .3 and not closed else 0.0
+	else:
+		_jaw_to = 0.0
+		_round_to = 0.0
+	var quick := 1.0 - exp(-delta * 22.0)
+	_jaw = lerpf(_jaw, _jaw_to, quick)
+	_round = lerpf(_round, _round_to, quick)
+	var slow := 1.0 - exp(-delta * 9.0)
+	for n: String in _index:
+		var goal: float = _want.get(n, 0.0)
+		_now[n] = lerpf(_now[n], goal, slow)
+		var v: float = _now[n]
+		match n:
+			"Blink": v = 1.0 if sleeping else maxf(v, lid)
+			"Open": v = clampf(maxf(v * (0.4 if _talk > 0.0 else 1.0), 0.0) + _jaw, 0.0, 1.0)
+			"Round": v = clampf(v + _round, 0.0, 1.0)
+			"Wide", "Squint": v *= 1.0 - lid
+			"Teeth": v *= 1.0 - .5 * _round
+		if absf(mesh.get_blend_shape_value(_index[n]) - v) > .002: mesh.set_blend_shape_value(_index[n], v)

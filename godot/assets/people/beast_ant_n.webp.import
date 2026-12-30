@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bsuyk71ixsq8u"
+uid="uid://b0a4iyj102itj"
 path="res://.godot/imported/beast_ant_n.webp-f4238ad3f21fa7dc2b1fdc1b9ba2490b.ctex"
 metadata={
 "vram_texture": false
@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/beast_ant_n.webp-f4238ad3f21fa7dc2b1fdc1b9ba2
 compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.86
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -17,12 +17,15 @@ SHAPES = {  # expression -> source targets
     "Frown": {"mouth-depression": .75, "neck-platysma": .15},
     "Teeth": {"mouth-upward-retraction": .5, "mouth-depression-retraction": .3},
     "Press": {"mouth-compression": .7},
+    "Smirk": {"mouth-corner-puller": .95, "eye-left-slit": .25},                       # one side only, see shape_delta
+    "BrowOne": {"eyebrows-left-up": 1., "eyebrows-left-extern-up": .5},
 }
 
 
 def shape_delta(name, v):
     d = delta({f"expression/units/caucasian/{k}": w for k, w in SHAPES[name].items()})
-    return d * (np.ptp(v[5000:5400, 1]) and 1)
+    if name == "Smirk": u = np.clip((v[:, 0] + .008) / .026, 0, 1); d = d * (u * u * (3 - 2 * u))[:, None]
+    return d
 
 
 def vnormals(v, q):

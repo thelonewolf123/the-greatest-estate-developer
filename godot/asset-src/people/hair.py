@@ -452,7 +452,7 @@ def braid(G, path, R, period=.046, m=4, seg=None, taper=.45, width=.0125, tail_l
 SHORT = ((100, .003, .018, ("dense0", "short0"), .4, 3), (230, .007, .0125, ("short0", "short0", "dense1"), .75, 3), (260, .012, .0095, ("short0", "short1", "loose1"), 1., 4), (50, .014, .008, ("short1", "fine"), 1., 4))
 
 
-def crop(G, n=1., line="man", long=1., tex=1., side=1., mess=0., aside=.35, gap_=1.):
+def crop(G, n=1., line="man", long=1., tex=1., side=1., mess=0., aside=.35, gap_=1., long_back=0.):
     """Short back and sides, a couple of fingers of textured hair on top."""
     H, r = G.H, G.r; base_ = cropped(H, fwd=.45); hi = lambda q: step(q[:, 1], 1.688, 1.718)
     def f(p, s):
@@ -461,7 +461,7 @@ def crop(G, n=1., line="man", long=1., tex=1., side=1., mess=0., aside=.35, gap_
         return d
     clipped(G, n, line, f, 330, .028 * side, 1.697)
     layered(G, n, line, f, lambda q: .020 + (.028 * long) * (.45 * hi(q) + .55 * step(q[:, 1], 1.70, 1.738)) * (1 - .3 * step(.03 - q[:, 2], 0, .05)) + .003 * long * step(q[:, 2], .08, .13), SHORT, vol=lambda q: .25 + (.80 + .35 * long) * hi(q), up=.42 + .10 * tex, rise=.016,
-            gravity=lambda s: .1 + .30 * long * s, cling=.45, lock=.24 * tex, nlocks=130, wave=.0010 * long, loose=.0018 * tex, gap=.0015, edge=.001, vary=.32, dens=lambda q, k: .06 + .94 * step(q[:, 1], 1.680, 1.700), after=None)
+            gravity=lambda s: .1 + .30 * long * s, cling=.45, lock=.24 * tex, nlocks=130, wave=.0010 * long, loose=.0018 * tex, gap=.0015, edge=.001, vary=.32, dens=lambda q, k: .06 + .94 * step(q[:, 1] + .062 * step(azimuth(q), 95, 130) * long_back, 1.680, 1.700), after=None)
     edging(G, n * 1.4, line, f, 90, (.009, .020), .003, .009, cells=("short1", "fine"), grav=.05, loose=.0015)
 
 
@@ -474,6 +474,18 @@ def sidepart(G, n=1., line="man", px=.030, long=1., sleek=1.):
     layered(G, n, line, f, lambda q: .030 + .050 * long * hi(q), layers, vol=lambda q: .32 + .75 * hi(q) + .70 * hi(q) * step(q[:, 2], .07, .12) * (q[:, 0] < px), part=px, up=lambda q: .30 + .30 * step(.016 - inside(q, line), 0, .012) * step(q[:, 1], 1.70, 1.712), rise=.022, gravity=.12, cling=.5,
             lock=.22, nlocks=100, wave=.0010, loose=.0010, gap=.0018, edge=.0008, dens=lambda q, k: (.10 + .90 * step(q[:, 1], 1.672, 1.70)) * off_ear(q))
     edging(G, n, line, f, 90, (.012, .026), .004, .009, cells=("fine", "short1", "wisp0"), grav=.0, loose=.0015, up=.24, where=lambda q: (np.abs(q[:, 0] - px) > .005) & (off_ear(q) > .5))
+
+
+def sleek(G, n=1., line="man", px=.034, fwd=.55, long=1., fall=.75):
+    """Combed over from a side parting, the front falling loosely towards the brow, the sides kept short."""
+    H, r = G.H, G.r; hi = lambda q: step(q[:, 1], 1.688, 1.716); par = parted(H, px, 1., fwd, .9, soft=.002); dn = cropped(H, fwd=.2)
+    def f(p, s): k = (step(p[:, 0], px - .002, px + .012) * .75 + .6 * (1 - hi(p))).clip(0, 1)[:, None]; return norm(par(p, s)) * (1 - k) + norm(dn(p, s)) * k
+    layers = ((130, .003, .023, DENSE, .4, 5), (210, .008, .0165, DENSE + ("loose0",), .75, 6), (210, .0125, .0130, ("loose0", "dense1", "dense0"), 1., 7), (26, .015, .008, WISP, 1., 7))
+    clipped(G, n, line, f, 330, .030, 1.690)
+    front = lambda q: step(q[:, 2], .055, .115) * (q[:, 0] < px)
+    layered(G, n, line, f, lambda q: (.034 + .046 * hi(q) + .022 * front(q)) * long, layers, vol=lambda q: .34 + .70 * hi(q) + .55 * hi(q) * front(q), part=px, up=lambda q: .30 + .34 * step(.018 - inside(q, line), 0, .012) * step(q[:, 1], 1.70, 1.712), rise=.026, gravity=lambda s: .12 + fall * s ** 1.6, cling=lambda s: .5 * (1 - s) + .16,
+            lock=.24, nlocks=95, wave=.0014, loose=.0012, gap=.0018, edge=.0008, vary=.16, dens=lambda q, k: (.10 + .90 * step(q[:, 1] + .066 * step(azimuth(q), 95, 130), 1.672, 1.70)) * off_ear(q))
+    edging(G, n, line, f, 100, (.012, .028), .004, .009, cells=("fine", "short1", "wisp0"), grav=.1, loose=.0015, up=.24, where=lambda q: off_ear(q) > .5)
 
 
 def tousled(G, n=1., line="man"):
@@ -632,7 +644,7 @@ def kid_pigtails(G, n=1., line="woman"):
     baby_hairs(G, n, line, around_ear(H, f))
 
 
-STYLES = {"crop": dict(fn=crop), "sidepart": dict(fn=sidepart), "tousled": dict(fn=tousled), "straight": dict(fn=straight), "bedhead": dict(fn=bedhead), "curly": dict(fn=curly), "shaggy": dict(fn=shaggy),
+STYLES = {"sleek": dict(fn=sleek), "sleek2": dict(fn=sleek, args=dict(px=.038, fwd=.90, long=1.04, fall=1.0)), "swept": dict(fn=crop, args=dict(long=2.3, tex=.75, mess=.14, aside=1.15)), "fringe": dict(fn=crop, args=dict(long=2.7, tex=.8, mess=.18, aside=.55, long_back=1.)), "silver": dict(fn=straight, args=dict(px=.024, long=.66)), "crop": dict(fn=crop), "sidepart": dict(fn=sidepart), "tousled": dict(fn=tousled), "straight": dict(fn=straight), "bedhead": dict(fn=bedhead), "curly": dict(fn=curly), "shaggy": dict(fn=shaggy),
           "receding": dict(fn=receding, line="receding", tint=.8, thin=.45), "ring": dict(fn=ring, line="ring", tint=.8), "tied": dict(fn=tied), "long_man": dict(fn=long_man),
           "updo": dict(fn=updo, line="woman"), "braid": dict(fn=long_braid, line="woman"), "bun": dict(fn=bun, line="woman", args=dict(part=.004)), "wavy_long": dict(fn=flowing, line="woman"), "bob": dict(fn=bob, line="woman"),
           "grey_bun": dict(fn=bun, line="woman", args=dict(c=(0., 1.715, -.055), R=.025, neat=1.6)), "kid_messy": dict(fn=kid_messy), "kid_pigtails": dict(fn=kid_pigtails, line="woman")}
@@ -701,7 +713,7 @@ def outward(p):
     t = p["tri"]; a, b, c = (p["pos"][t[:, i]] for i in range(3)); m = (np.cross(b - a, c - a) * p["nrm"][t[:, 0]]).sum(1) < 0; t[m] = t[m][:, ::-1]; return p
 
 
-def cell_uv(name, u, v): x0, y0, x1, y1 = CELLS[name]; return np.stack([(x0 + .5 + u * (x1 - x0 - 1)), (y0 + .5 + v * (y1 - y0 - 1))], 1) / ATLAS
+def cell_uv(name, u, v): x0, y0, x1, y1 = CELLS[name]; return np.stack([(x0 + 1.5 + u * (x1 - x0 - 3)), (y0 + 3.5 + v * (y1 - y0 - 7))], 1) / ATLAS
 
 
 def brows(person, kind="soft"):
@@ -763,7 +775,7 @@ def lashes(person, kind="soft"):
 def soft_shader(folder):
     """hair_soft.gdshader: the same code as the blended edge pass."""
     s = open(f"{folder}/hair.gdshader").read(); a = s.index("render_mode"); b = s.index("\n", a)
-    s = s[:s.index("//")] + "// Made from hair.gdshader by hair.py: the blended edges, drawn as next_pass over the solid core.\n#define SOFT\nrender_mode cull_disabled, depth_draw_never, blend_mix;" + s[b:]
+    s = s[:s.index("//")] + "// Made from hair.gdshader by hair.py: the blended edges, drawn as next_pass over the solid core.\n#define SOFT\nrender_mode cull_disabled, depth_draw_never, blend_mix, ambient_light_disabled, fog_disabled;" + s[b:]
     open(f"{folder}/hair_soft.gdshader", "w").write(s)
 
 

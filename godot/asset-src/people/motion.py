@@ -992,11 +992,21 @@ class Writer(Glb):
         super().save(path)
 
 
+# People at rest let their arms hang; captured actors in marker suits hold them off the body. Degrees brought in.
+TUCK = dict(Idle=8, Idle_2=4, IdleOld=3, Listen=8, Walk=7, WalkF=5, WalkProud=7, WalkOld=4, Nod=8, ShakeHead=8, Run=3)
+
+
+def tuck(c, deg):
+    for sd, sg in (("L", -1), ("R", 1)): c.rot(f"upper_arm_{sd}", Ro.from_euler("z", sg * deg, degrees=True).as_matrix()); c.rot(f"forearm_{sd}", Ro.from_euler("z", -sg * deg * .35, degrees=True).as_matrix())
+    return c
+
+
 def build(only=()):
     g = Writer("Motion"); g.skeleton(NAMES, PARENT, J0, R0); rows = []
     for name, (fn, loop, src) in CLIPS.items():
         if only and name not in only: continue
         Clip.mode = "nearest"; c = fn()
+        if name in TUCK: c = tuck(c, TUCK[name])
         if loop: c = seal(c)
         g.put(name, c); rows.append((name, c, loop, src))
     return g, rows
