@@ -447,6 +447,10 @@ func _strike() -> void:
 	if Game.story and Game.story.work("attack"):
 		_contact(.055)
 		return
+	var ledger := get_tree().get_first_node_in_group("novel_ledger")
+	if ledger and ledger.work("attack"):
+		_contact(.055)
+		return
 	var info := Data.skill("shovel")
 	var reach := float(info.get("range", 4.4))
 	var arc := deg_to_rad(float(info.get("arc", 75.0)) * 0.5)

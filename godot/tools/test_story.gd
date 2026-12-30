@@ -170,7 +170,8 @@ func _walk_to_waiting_scene() -> void:
 	if not _walked.has(key):
 		_walked[key] = true
 		print("Q   scene waits beside ", anchor.name, "; walking over")
-	main.player.teleport(anchor.global_position + Vector3(0, 0.6, 2.5))
+	var at: Vector3 = main.story.staged_point() if main.story.has_method("staged_point") else anchor.global_position
+	main.player.teleport(at + Vector3(0, 0.6, 2.5))
 	await f(5)
 	# Scenes wait out fights: deal with anything hostile close by, as a player would.
 	for e in get_tree().get_nodes_in_group("enemies"):

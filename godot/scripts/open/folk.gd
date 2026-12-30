@@ -175,11 +175,31 @@ func _assign(a: Actor, spot: String) -> void:
 		"square":
 			var ang := n * 1.13
 			a.goal = SQUARE + Vector3(cos(ang) * (3.2 + n % 3), 0, sin(ang) * 2.6 - 2.0)
+			# Never two people on one spot: try round the ring and further out, and keep the
+			# spot with the most room.
+			var best := a.goal
+			var best_room := -1.0
+			var best_ang := ang
+			for tries in 24:
+				var ring := 3.2 + float((n + tries / 8) % 4) * .8
+				var try_at := SQUARE + Vector3(cos(ang) * ring, 0, sin(ang) * (2.6 + float(tries / 8) * .6) - 2.0)
+				var room := INF
+				for k in actors:
+					var o: Actor = actors[k]
+					if o != a: room = minf(room, Vector2(o.goal.x - try_at.x, o.goal.z - try_at.z).length())
+				if room > best_room:
+					best_room = room
+					best = try_at
+					best_ang = ang
+				if room >= 1.1: break
+				ang += .55
+			a.goal = best
+			ang = best_ang
 			a.face = ang + PI
 			a.anim = "Talk" if n % 2 else "Idle"
 		"well":
 			var done: bool = state().flags.has("well_fixed")
-			a.goal = Vector3(31.8, 6, 30.2) if done else Vector3(-56, 6, 33)
+			a.goal = Vector3(31.8, 6, 30.2) if done else Vector3(-54.4, 6, 32.8)
 			a.anim = "Work"
 			tool = "bucket"
 		"stroll":
@@ -218,7 +238,7 @@ func _assign(a: Actor, spot: String) -> void:
 			else:
 				a.goal = building(int(f.home)) * Vector3(0, 0, 8)
 	if a.key == "grummet" and spot == "work" and state().flags.has("bed_carry"):
-		a.goal = Vector3(12.6, 9.6, -98.6)
+		a.goal = Vector3(12.1, 9.6, -99.2)
 	a.feet.claim = Vector3.INF
 	a.goal = Ways.room(a.goal, 4.0, a)           # beside the table or the stall, not in it
 	a.feet.claim = a.goal

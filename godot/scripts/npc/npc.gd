@@ -178,6 +178,8 @@ func _physics_process(delta: float) -> void:
 				if _asleep:
 					_set_asleep(false)
 				_state = State.ACT   # the brain is steering (fight, flee, knocked down)
+			elif escort and _escort_free(player):
+				_process_escort(delta, player)
 			elif _cue or _speak_face > 0.0:
 				_process_cue(delta, player)
 			elif cid != 0:
@@ -1006,6 +1008,122 @@ func has_story_cue() -> bool:
 	return _cue
 
 
+# --- walking with Lloyd ---------------------------------------------------------
+# Javier in the novel (npcs.javier.escort_from): a step behind Lloyd and to one
+# side of the way he walks. The spot follows where he walks, never where the
+# camera looks, so turning on the spot never sends Javier round him. When Lloyd
+# stops, Javier stops, unless he is standing on him or has fallen behind; he
+# faces Lloyd while they stand. Scenes, talk and work hold him as usual.
+
+const ESCORT_BEHIND := 0.9
+const ESCORT_BESIDE := 1.3
+const ESCORT_CATCH_UP := 20.0
+
+var escort := false
+var _esc_heading := Vector3.ZERO
+var _esc_side := 1.0
+
+
+func _escort_free(player: Node3D) -> bool:
+	if player == null or not is_instance_valid(player) or _cue:
+		return false
+	if Game.story != null and bool(Game.story.call("_dialogue_open")):
+		return false
+	# Upstairs or below ground (the bedroom, the mine): the walk grid doesn't reach.
+	return absf(player.global_position.y - Game.height_at(player.global_position.x, player.global_position.z)) < 2.5
+
+
+func _process_escort(delta: float, player: Node3D) -> void:
+	var pv: Vector3 = player.get("velocity") if player.get("velocity") != null else Vector3.ZERO
+	var vel := Vector2(pv.x, pv.z)
+	var moving := vel.length() > 0.5
+	if moving:
+		_esc_heading = Vector3(vel.x, 0.0, vel.y).normalized()
+	elif _esc_heading == Vector3.ZERO:
+		_esc_heading = (global_position - player.global_position) * Vector3(-1, 0, -1)
+		_esc_heading = _esc_heading.normalized() if _esc_heading.length() > 0.1 else Vector3.FORWARD
+	var side_axis := _esc_heading.cross(Vector3.UP)
+	var rel := global_position - player.global_position
+	rel.y = 0.0
+	var across := rel.dot(side_axis)
+	if absf(across) > 0.3:
+		_esc_side = signf(across)
+	var goal := player.global_position - _esc_heading * ESCORT_BEHIND + side_axis * _esc_side * ESCORT_BESIDE
+	goal.y = Game.height_at(goal.x, goal.z)
+	var d := rel.length()
+	if d > ESCORT_CATCH_UP:
+		# Lost (a ride, a fall, a door): step in behind him rather than run a marathon.
+		put(goal)
+		return
+	var stay := not moving and d > 1.3 and d < 4.5
+	if stay or _flat_distance(goal) < 0.45:
+		_stop()
+		_state = State.IDLE
+		if _model != null and _model.current in ["Walk", "Run"]:
+			_model.play("Idle")
+		_face(player.global_position - global_position, delta)
+		return
+	_target = goal
+	_state = State.TRAVEL
+	# Keep pace with him: a walk when he walks, a run when he runs, faster when behind.
+	var speed := clampf(maxf(vel.length(), AI_WALK_SPEED) * (1.0 + clampf((_flat_distance(goal) - 1.0) * 0.15, 0.0, 0.8)), AI_WALK_SPEED, 9.0)
+	_walk_at(goal, speed, delta)
+
+
+# --- a job for Lloyd (NovelLedger) --------------------------------------------
+# Someone with work for Lloyd shows a smaller teal mark: "!" while they are
+# asking, "?" when the work is done and they are waiting to hear. They call
+# their own line now and then when he passes, and turn to him when he is
+# close. A story scene's gold "!" always wins.
+
+const JOB_CALL_RANGE := 22.0
+const JOB_CALL_EVERY := 16.0
+const JOB_COLOR := Color("#7fe0d0")
+
+var _job := ""
+var _job_mark: Label3D = null
+var _job_barks: Array = []
+
+
+func set_job_cue(kind: String, barks: Array = []) -> void:
+	_job_barks = barks
+	if kind == _job:
+		return
+	_job = kind
+	if kind != "":
+		if _job_mark == null:
+			_job_mark = _make_label("!", 80, JOB_COLOR)
+			_job_mark.no_depth_test = true
+			add_child(_job_mark)
+		_job_mark.text = "?" if kind == "report" else "!"
+		_bark_cd = minf(_bark_cd, 2.0)
+	if _job_mark != null:
+		_job_mark.visible = kind != "" and not _cue
+
+
+func job_cue() -> String:
+	return _job
+
+
+func _tick_job(delta: float, player: Node3D) -> void:
+	if _job_mark == null:
+		return
+	_job_mark.visible = _job != "" and not _cue and visible
+	if _job == "" or _cue:
+		return
+	_job_mark.position.y = model_height + 0.6 + sin(_cue_t * 2.4) * 0.05
+	if player == null or not is_instance_valid(player) or _job_barks.is_empty():
+		return
+	var dist := global_position.distance_to(player.global_position)
+	_bark_cd -= delta
+	if _bark_cd <= 0.0 and dist > CUE_QUIET_RANGE and dist < JOB_CALL_RANGE:
+		_bark_cd = JOB_CALL_EVERY
+		_say(str(_job_barks[randi() % _job_barks.size()]))
+		if _model != null and _model.has_anim(greet_anim):
+			_model.play_once(greet_anim, "Idle")
+		_speak_face = 3.0
+
+
 ## The bark on screen ("" when none), for tests.
 func bark_text() -> String:
 	return _bark.text if _bark != null and _bark.visible else ""
@@ -1032,9 +1150,10 @@ func _tick_cue(delta: float, player: Node3D) -> void:
 		_bark.modulate.a = clampf(_bark_time / 0.4, 0.0, 1.0)
 		if _bark_time <= 0.0:
 			_bark.visible = false
+	_cue_t += delta
+	_tick_job(delta, player)
 	if not _cue:
 		return
-	_cue_t += delta
 	if _cue_mark != null:
 		_cue_mark.position.y = model_height + 0.75 + sin(_cue_t * 3.2) * 0.08
 	if player == null or not is_instance_valid(player):

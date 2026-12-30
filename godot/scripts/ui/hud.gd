@@ -55,6 +55,8 @@ var _quest_chapter: Label
 var _quest_title: Label
 var _quest_objective: Label
 var _quest_progress: Label
+var _quest_ledger: Label
+const LEDGER_COLOR := Color("#7fe0d0")
 var _quest_current: Dictionary = {}
 var _quest_progress_value := 0
 var _quest_tween: Tween
@@ -617,6 +619,13 @@ func _build_quest_tracker() -> void:
 	_quest_progress = _make_label_sized("", 14, ACCENT)
 	box.add_child(_quest_progress)
 
+	# Lloyd's ledger (novel): the side job he is on, or who wants him. Smaller, teal,
+	# under the chapter's own goal.
+	_quest_ledger = _make_label_sized("", 13, LEDGER_COLOR)
+	_quest_ledger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_ledger.visible = false
+	box.add_child(_quest_ledger)
+
 	_quest_panel.visible = false
 
 
@@ -697,6 +706,11 @@ func _on_quest_completed(_quest: Dictionary) -> void:
 
 func _tick_quest() -> void:
 	_task_prompt = ""
+	if _quest_ledger != null:
+		var ledger := get_tree().get_first_node_in_group("novel_ledger")
+		var line: String = ledger.call("hud_line") if ledger != null else ""
+		_quest_ledger.text = line
+		_quest_ledger.visible = line != ""
 	if _quest_current.get("type") == "project" and Game.story:
 		var step: Array = Game.story.project_step()
 		if not step.is_empty():
@@ -913,6 +927,19 @@ func draw_compass(c: Control) -> void:
 		if clear:
 			taken.append(x)
 			_draw_text_centered(c, x, 32.0, item[3], 11, Color(MUTED.r, MUTED.g, MUTED.b, 0.8))
+
+	# Lloyd's ledger: small teal marks for people who want him and the job he is on.
+	var ledger := get_tree().get_first_node_in_group("novel_ledger")
+	if ledger != null:
+		for item in ledger.call("compass_points"):
+			var lo: Vector3 = item[0] - player
+			var lrel := wrapf(atan2(lo.x, -lo.z) + yaw, -PI, PI)
+			if absf(lrel) > COMPASS_HALF_SPAN and not item[1]:
+				continue
+			var lx := center_x + (clampf(lrel, -COMPASS_HALF_SPAN, COMPASS_HALF_SPAN) / COMPASS_HALF_SPAN) * half_width
+			_draw_diamond(c, lx, 15.0, 4.0 if item[1] else 3.0, Color(LEDGER_COLOR.r, LEDGER_COLOR.g, LEDGER_COLOR.b, 0.95 if item[1] else 0.6))
+			if item[1] and absf(lx - marker_x) > 40.0:
+				_draw_text_centered(c, lx, 31.0, "%d m" % roundi(Vector2(lo.x, lo.z).length()), 12, Color(LEDGER_COLOR.r, LEDGER_COLOR.g, LEDGER_COLOR.b, 0.85))
 
 	if marker != Vector3.INF:
 		var offset := marker - player

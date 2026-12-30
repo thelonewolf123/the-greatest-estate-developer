@@ -215,10 +215,29 @@ const people={
  publican:person('Publican','citizen_human',[{from:'contract',at:'pub',offset:[-3,-2]}],'Pay first. Sit down second.',{Tunic:'=#784532'}),
  baron:person('Baron','citizen_human',[{from:'road',at:'manor',offset:[-3,1]},{from:'letters',at:'court',offset:[-2,2]},{from:'route',at:'manor',offset:[-3,1]},{from:'ceremony',at:'marez',offset:[-3,1]},{from:'plans',at:'manor',offset:[-3,1]}],'Show me how the figures add up, son.',{Tunic:'=#523669',Hair:'=#a9a4a1'})
 }
-const data={title:TITLE,start:{place:'manor',offset:[-12.8,5.0],hour:8,y:9.6},setpieces:{},skills:SKILLS,
+// Lloyd's ledger (story-src/novel/jobs.mjs): townspeople with small jobs between chapters.
+const jobs=(await import(new URL('./novel/jobs.mjs', import.meta.url))).default
+const qids=[prologue.id,...quests.map(q=>q.id)]
+for(const j of jobs){
+ for(const k of ['from','until']) if(j[k] && !qids.includes(j[k]) && j[k]!=='hall') throw Error('job '+j.id+': no quest '+j[k])
+ if(!places[j.home[0]]) throw Error('job '+j.id+': no place '+j.home[0])
+ for(const st of j.steps) if(!places[st[2][0]]) throw Error('job '+j.id+': no place '+st[2][0])
+ if(j.work && j.work.length!==j.steps.length) throw Error('job '+j.id+': one work entry per step')
+ // A new townsperson stands at home from the chapter after the one that opens the job.
+ const after=qids[qids.indexOf(j.from)+1]
+ if(!people[j.client]) people[j.client]=person(j.name,j.model,[{from:after,at:j.home[0],offset:j.home[1]}],j.waiting.t)
+ else people[j.client].appears.push({from:after,at:j.home[0],offset:j.home[1]})
+}
+// Javier walks with Lloyd once he leaves the mansion (scripts/npc/npc.gd, walking with Lloyd).
+people.javier.escort_from='contract'
+// The last entry that has begun wins (scripts/npc/npc_director.gd), so keep each list in story order.
+const order=Object.fromEntries(qids.map((id,i)=>[id,i<2?i:i+(id==='road'?0:1)]))
+order.hall=2
+for(const n of Object.values(people)) n.appears.sort((a,b)=>(order[a.from]??0)-(order[b.from]??0))
+const data={title:TITLE,jobs,start:{place:'manor',offset:[-12.8,5.0],hour:8,y:9.6},setpieces:{},skills:SKILLS,
  enemies:{...ENEMIES,newman:{...ENEMIES.newman,name:'Sir Neumann'},wild_ant:{...ENEMIES.wild_ant,name:'Beast ant'}},
  collectibles:COLLECTIBLES,kill_resources:{},resource_nodes:{},roamers:[],resources:{},kingdom:{name:'Frontera Estate',place:'manor'},villages:{},buildings:{},
- speakers:{Suho:'#e8e2d4','Suho (thought)':'#c9c2b4',Maid:'#e6c7b0',Baroness:'#e7b8d0',Ppodong:'#f0c48a',Bangul:'#e89ab0',Hamang:'#f2a5b8',Ruperlan:'#b59ad6','Viscount Lacona':'#d6a66a',Lloyd:'#ffcd86','Lloyd (thought)':'#ffcd86',Javier:'#b5d6ff',Narrator:'#d8d8e0',System:'#9cecff',Baron:'#ebc38b',Publican:'#cfa872',
+ speakers:{Suho:'#e8e2d4','Suho (thought)':'#c9c2b4',Maid:'#e6c7b0',Baroness:'#e7b8d0',Ppodong:'#f0c48a',Bangul:'#e89ab0',Hamang:'#f2a5b8',Ruperlan:'#b59ad6','Viscount Lacona':'#d6a66a',Lloyd:'#ffcd86','Lloyd (thought)':'#ffcd86',Javier:'#b5d6ff',Narrator:'#d8d8e0',System:'#9cecff',Baron:'#ebc38b',Publican:'#cfa872','Goodwife Marta':'#d8b9a0','Tomas the cooper':'#c7a982','Carter Hob':'#b9ab8c','Ida the chandler':'#d3b5c4','Sister Amabel':'#c9c4e0','Settler Jonn':'#b6c29b',
   'Publican’s mother':'#d9bfa6',Servant:'#c8bfb0',Villager:'#c2c8b4',Worker:'#b9b3a3',Craftsman:'#c9b08f','Shepherd boy':'#bcd1a8',Woodcutter:'#b3a487',
   Child:'#e3d3a6',Blacksmith:'#c79a7a',Soldier:'#a9b4bf',Physician:'#a8c9bd',Creditor:'#a7a29a',Administrator:'#b8b2c8',
   'Sir Bayern':'#c9a57d','Sir Ulrich':'#b7a08a','Sir Neumann':'#b08f8f','Sir Curno':'#9fa9b8',
