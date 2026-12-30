@@ -85,7 +85,7 @@ def refine(A, dark, lights, groups, lift, coarse=1.2, fine=.18, steps=2, more=.6
         if not again: break
     return A
 
-def save_room(m, name, around=None, panes=(), glow=1.0, rays=96, bounces=3, direct=16, calm=.10, lift=.012, skip=0, fill=.012, meta=None, fine=.18, sun=None):
+def save_room(m, name, around=None, panes=(), glow=1.0, rays=96, bounces=3, direct=16, calm=.10, lift=.012, skip=0, fill=.012, meta=None, fine=.18, more=.6, sun=None):
     """panes: lights from pane(). skip: that many triangles at the start only stand in the light.
     sun = (way to the sun, [windows as (axis, at, a0, a1, y0, y1)], strength): a morning sun of the room's own."""
     A = m.arrays(); p, n, uv, c, k = A; n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); q = skip * 3; D = [p[:q].reshape(-1, 9)]; G = [albedo(c[:q:3], k[:q:3])]
@@ -93,7 +93,7 @@ def save_room(m, name, around=None, panes=(), glow=1.0, rays=96, bounces=3, dire
     for l in panes: a, r, u = np.array(l[:3]), np.array(l[3:6]), np.array(l[6:9]); o = a - unit(np.cross(r, u)) * .03; D.append(np.array([[*o, *(o + r), *(o + r + u)], [*o, *(o + r + u), *(o + u)]])); G.append(np.zeros((2, 3)))      # what is behind a pane doesn't count twice
     dark = (np.vstack(D), np.vstack(G)); A = (p[q:], n[q:], uv[q:], c[q:], k[q:].astype(np.int64)); lamps = [[*l[:3], l[3], .05] for l in m.lamps] + flames(p, k); L = [list(l) for l in panes] + [[*l[:3], 0, 0, 0, 0, 0, 0, l[3], l[3] * .55, l[3] * .22, 1, -l[4]] for l in lamps]; groups = 2
     if not L: L = [[0, -99, 0, .1, 0, 0, 0, 0, .1, 0, 0, 0, 0, 1]]
-    A = refine(A, dark, L, groups, lift, fine=fine); p, n, uv, c, k = A; e = bake(A, dark, L, rays, bounces, direct, calm, groups, lift); day = e[:, 0] * glow + fill * np.array([1.0, .93, .80]); fire = e[:, 1].sum(1) / 1.77; extra = None
+    A = refine(A, dark, L, groups, lift, fine=fine, more=more); p, n, uv, c, k = A; e = bake(A, dark, L, rays, bounces, direct, calm, groups, lift); day = e[:, 0] * glow + fill * np.array([1.0, .93, .80]); fire = e[:, 1].sum(1) / 1.77; extra = None
     if sun: extra = sunlight(A, (np.vstack(D[:2 if around is not None else 1]), np.vstack(G[:2 if around is not None else 1])), sun, rays, bounces, calm, lift)
     write_room(name, p, n, uv, c, k, np.column_stack([day, fire]), extra, {**(meta or {}), "panes": [[float(v) for v in l[:9]] for l in panes]}); return len(p) // 3
 

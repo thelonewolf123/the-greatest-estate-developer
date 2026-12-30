@@ -19,6 +19,7 @@ func _ready() -> void:
 	var only: PackedStringArray = args[2].split(",") if args.size() > 2 and args[2] != "" else PackedStringArray()
 	if only.size(): views = views.filter(func(v: Dictionary) -> bool: return only.has(v.name))
 	Game.use_test_save_root("shot_works")
+	Game.mode = "novel"
 	world = World.new()
 	world.name = "World"
 	add_child(world)

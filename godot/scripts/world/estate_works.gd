@@ -196,6 +196,34 @@ static func heating(root: Node3D, stage: int, count: int) -> void:
 		_many(root, "ondol_flue", flues, 45, false)
 		_many(root, "ondol_spoil", heaps, 45, false)
 		if stage == 1 and dug < 5: _ghost(root, "ondol_flue", _at(-.8 + dug * .4, .012, 0), 40)
+	# In the book Lloyd floors it with flat stones; The First Instalment lays boards over thin slabs.
+	if Game.mode == "novel": _flags(root, stage, laid)
+	else: _boards(root, stage, laid)
+	_put(root, "ondol_firebox_lit" if done else "ondol_firebox", _at(1.52, 0, 1.4), 45, false)
+	if stage == 4: _ghost(root, "ondol_firebox_lit", _at(1.52, 0, 1.4), 40)
+	if not done: return
+	_put(root, "ondol_seal", Transform3D.IDENTITY, 45, false)
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(.95, .42, 1.4)
+	glow.light_color = Color("ff9a48")
+	glow.omni_range = 4.5
+	glow.light_energy = 1.3
+	root.add_child(glow)
+	root.add_child(_smoke(Vector3(1.52, 1.36, .9), 12, .16, 3.2, .20))
+
+
+## Flat stones over the flues, a strip to a stroke, from a stack that shrinks as they go down.
+static func _flags(root: Node3D, stage: int, laid: int) -> void:
+	for i in laid: _put(root, "ondol_stones_%d" % (i % 3), _at(0, 0, -2.2 + i * .88, PI if i % 2 else 0.0), 45, false)
+	var stack := []
+	for i in (6 - laid) * 2: stack.append(_at(-1.62 + .02 * ((i * 3) % 5 - 2), .022 + i * .043, -1.6 + .014 * ((i * 5) % 4), PI / 2 + .07 * ((i * 2) % 5 - 2)))
+	if stage == 2: _ghost(root, "ondol_flag", _at(-1.62, .022, -1.6, PI / 2), 40)
+	if stage == 3:
+		_many(root, "ondol_flag", stack, 45, false)
+		if laid < 6: _ghost(root, "ondol_stones_%d" % (laid % 3), _at(0, .02, -2.2 + laid * .88, PI if laid % 2 else 0.0), 40)
+
+
+static func _boards(root: Node3D, stage: int, laid: int) -> void:
 	if stage >= 3: _put(root, "ondol_slabs", Transform3D.IDENTITY, 45, false)
 	if stage == 2: _put(root, "ondol_logs", _at(-1.62, 0, -1.6), 45, false)
 	var boards := []
@@ -209,17 +237,6 @@ static func heating(root: Node3D, stage: int, count: int) -> void:
 	_many(root, "ondol_plank", boards, 45, false)
 	if stage == 3 and laid < 6:
 		for q in [-1, 1]: _ghost(root, "ondol_plank", _at(0, .125, -2.2 + laid * .88 + q * .215), 40)
-	_put(root, "ondol_firebox_lit" if done else "ondol_firebox", _at(1.52, 0, 1.4), 45, false)
-	if stage == 4: _ghost(root, "ondol_firebox_lit", _at(1.52, 0, 1.4), 40)
-	if not done: return
-	_put(root, "ondol_seal", Transform3D.IDENTITY, 45, false)
-	var glow := OmniLight3D.new()
-	glow.position = Vector3(.95, .42, 1.4)
-	glow.light_color = Color("ff9a48")
-	glow.omni_range = 4.5
-	glow.light_energy = 1.3
-	root.add_child(glow)
-	root.add_child(_smoke(Vector3(1.52, 1.36, .9), 12, .16, 3.2, .20))
 
 
 ## Soft smoke or steam rising from a point.

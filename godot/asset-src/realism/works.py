@@ -514,6 +514,19 @@ def ondol_slabs():
             stones(m, [[(p + .005, .058, b - .005), (q - .005, .058, b - .005), (q - .005, .058, a + .005), (p + .005, .058, a + .005)]], .032, .012, tint=GREY, var=.3, rough=.004, toward=(0, 1, 0), grime=.12)
     return m
 
+def ondol_stones(k=0):
+    """One stroke of the book's floor: a strip of flat stones, .88 along the flues, clay squeezed up between them."""
+    m = Mesh(140 + k); x = split(m.rng, -1.04, 1.04, .50); dirt(m, -1.03, 1.03, -.43, .43, lambda X, Z: 0 * X + .083, 14, 6, seed=20 + k)
+    for i, (p, q) in enumerate(zip(x[:-1], x[1:])):
+        cut_ = m.rng.uniform(-.12, .12) if (i + k) % 3 else None
+        for a, b in (((-.435, cut_), (cut_, .435)) if cut_ is not None else ((-.435, .435),)):
+            sk = m.rng.uniform(-.014, .014, 4); stones(m, [[(p + .006 + sk[0], .066, b - .006), (q - .006 + sk[1], .066, b - .006), (q - .006 + sk[2], .066, a + .006), (p + .006 + sk[3], .066, a + .006)]], .036, .012, tint=GREY, var=.34, rough=.005, toward=(0, 1, 0), grime=.14)
+    return m
+
+def ondol_flag():
+    """One flat stone lying in the stack."""
+    m = Mesh(146); m.box((0, 0, 0), (.62, .040, .46), "cut", GREY * .95, None, .010, "x", .008, 4, .15); return m
+
 def ondol_plank():
     """One of the boards Javier cut: 2.1 long, .42 wide, pegged at the ends."""
     m = Mesh(126); m.bar((0, 0, 0), (2.1, .040, .415), "oak", pine(m, .55), None, .007, "x", .003, 5); nails(m, [(e * .98, .021, q * .13) for e in (-1, 1) for q in (-1, 1)], .009, "y"); return m
@@ -1168,7 +1181,7 @@ WORKS = {
     "aq_centre": (aq_centre, {}), "aq_shores": (aq_shores, dict(ground=0)), "aq_stage": (aq_stage, dict(ground=0)), "crane": (crane, dict(ground=0)), "aq_stub": (aq_stub, dict(ground=0)), "ashlar_pile": (ashlar_pile, dict(ground=0)),
     "ice_footing": (ice_footing, dict(ground=0)), "ice_low": (ice_low, dict(ground=0)), "ice_shell": (ice_shell, dict(rays=128, around=lambda: ice_dark(), fill=.035, ground=0)),
     "ice_bare": (lambda: ice_back("bare"), dict(ground=0)), "ice_turf": (lambda: ice_back("turf"), dict(ground=0)), "ice_bins": (ice_bins, dict(around=lambda: ice_lit(), fill=.035)), "ice_bins_full": (lambda: ice_bins(True), dict(around=lambda: ice_lit(), fill=.035)), "ice_stack": (ice_stack, dict(light=False)), "ice_mould": (mould, dict(around=lambda: ice_lit(3.38, .81, 0), fill=.035)),
-    "ondol_frame": (ondol_frame, IN), "ondol_chalk": (ondol_chalk, IN), "ondol_flue": (ondol_flue, IN), "ondol_spoil": (ondol_spoil, IN), "ondol_slabs": (ondol_slabs, IN), "ondol_plank": (ondol_plank, dict(indoor=.08)), "ondol_logs": (ondol_logs, IN),
+    "ondol_frame": (ondol_frame, IN), "ondol_chalk": (ondol_chalk, IN), "ondol_flue": (ondol_flue, IN), "ondol_spoil": (ondol_spoil, IN), "ondol_slabs": (ondol_slabs, IN), "ondol_plank": (ondol_plank, dict(indoor=.08)), "ondol_stones_0": (ondol_stones, IN), "ondol_stones_1": (lambda: ondol_stones(1), IN), "ondol_stones_2": (lambda: ondol_stones(2), IN), "ondol_flag": (ondol_flag, dict(indoor=.08)), "ondol_logs": (ondol_logs, IN),
     "ondol_firebox": (ondol_firebox, IN), "ondol_firebox_lit": (lambda: ondol_firebox(True), IN), "ondol_seal": (ondol_seal, IN),
     "road_peg": (road_peg, dict(ground=0)), "road_bed": (road_bed, {}), "road_setts": (road_setts, {}), "road_kerb": (road_kerb, dict(around=lambda: around_boxes((-7, 7, -.1, .05, -2.5, 2.5)))),
     "shield_frame": (shield_frame, dict(around=lambda: mine_air(), fill=.004)), "shield_lining": (shield_lining, dict(around=lambda: mine_air(), fill=.004)), "shield_spoil": (shield_spoil, dict(around=lambda: mine_air(3.3), fill=.004)), "shield_rod": (shield_rod, dict(around=lambda: mine_air(3.84), fill=.004)),

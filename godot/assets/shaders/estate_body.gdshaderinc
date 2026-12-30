@@ -26,7 +26,7 @@ varying flat float home;            // one number per house or thing, so no two 
 #ifdef ROOM
 uniform int pane_count = 0;                              // windows as the floor shows them: corner, edge, edge (in the house's own frame)
 uniform vec3 panes[72];
-uniform vec3 warmth = vec3(1.0);
+uniform vec3 warmth = vec3(1.62, 1.52, 1.40);           // an eye that has come in from the street
 varying vec3 here;
 varying vec3 facing;
 #ifdef ROOM_SUN
@@ -90,7 +90,7 @@ float sun_patch() {
 		vec3 q = here + own_sun * t - c;
 		vec2 size = vec2(length(a), length(b));
 		vec2 uv = vec2(dot(q, a), dot(q, b)) / size;
-		float s = 0.004 + 0.0075 * t;
+		float s = 0.003 + 0.0042 * t;
 		vec2 e = smoothstep(vec2(-s), vec2(s), uv) * smoothstep(size + s, size - s, uv);
 		vec2 g = vec2(uv.x * 9.0 + uv.y * 6.4, uv.x * 9.0 - uv.y * 6.4);
 		vec2 lead = abs(fract(g) - 0.5);

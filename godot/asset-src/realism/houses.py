@@ -439,7 +439,7 @@ def inside(id_, s, kind, seed, floors, rays=96):
     panes = []
     for fc, a, y, ww, hh in info["windows"]: q = 1 if fc[0] == "+" else -1; at_ = q * ((s.z if fc[1] == "z" else s.x) + .008); panes.append(RL.pane((a, y, at_) if fc[1] == "z" else (at_, y, a), (0, 0, -q) if fc[1] == "z" else (-q, 0, 0), ww - .12, hh - .12))
     if kind not in ("shed",): dw = {"manor": 2.0, "pub": 1.55}.get(kind, 1.05); panes.append(RL.pane((0, 1.42, s.z + .10), (0, 0, -1), dw * 2, 2.75))      # the door stands open
-    n = RL.save_room(m, id_, s.shade, panes, rays=rays, meta={"solids": info["solids"], "ceiling": float(info["ceiling"]), "lamps": [list(map(float, l)) for l in info["lamps"]]})
+    n = RL.save_room(m, id_, s.shade, panes, rays=rays, fine=.30 if kind == "manor" else .24 if kind == "pub" else .18, more=.95 if kind == "manor" else .8 if kind == "pub" else .6, meta={"solids": info["solids"], "ceiling": float(info["ceiling"]), "lamps": [list(map(float, l)) for l in info["lamps"]]})
     print("%-12s in %6d" % (id_, n), flush=True)
 
 def window_unit(id_):

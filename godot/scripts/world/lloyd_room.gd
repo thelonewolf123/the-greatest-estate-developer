@@ -92,7 +92,7 @@ func _ready() -> void:
 	name = "LloydRoom"
 	_walls = EstateSkin.room("lloyd_in", true)
 	_walls.set_shader_parameter("own_sun", SUN.normalized())
-	_walls.set_shader_parameter("warmth", Vector3(1.10, 1.0, .88))
+	_walls.set_shader_parameter("warmth", Vector3(2.5, 2.3, 2.1))
 	var room := EstateSkin.put(self, "lloyd_in", Transform3D.IDENTITY, SEEN, _walls, false)
 	if room: room.layers = 2
 	_beams()
