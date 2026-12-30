@@ -33,7 +33,7 @@ func _ready() -> void:
 			q.transform = Transform3D(Basis(), Vector3(at.x, y + 1.05, at.z))
 			var why := []
 			for hit in space.intersect_shape(q, 4):
-				if hit.collider is CharacterBody3D: continue
+				if hit.collider is CharacterBody3D or _person(hit): continue
 				why.append("inside " + _what(hit))
 			for other in spots:
 				if str(other) > str(key) and Vector2(at.x - spots[other].x, at.z - spots[other].z).length() < .7 and absf(at.y - spots[other].y) < 1.0: why.append("on top of " + other)
@@ -48,7 +48,7 @@ func _ready() -> void:
 		q.shape = cap
 		q.transform = Transform3D(Basis(), Vector3(a.goal.x, folk._ground(a.goal).y + 1.05, a.goal.z))
 		for hit in space.intersect_shape(q, 4):
-			if hit.collider is CharacterBody3D: continue
+			if hit.collider is CharacterBody3D or _person(hit): continue
 			bad += 1
 			print("FOLK hall %-10s inside %s" % [spot[0], _what(hit)])
 	print("FOLK checked, problems: ", bad)
@@ -68,3 +68,12 @@ func _what(hit: Dictionary) -> String:
 			elif sh is CylinderShape3D: size = "r%.1f h%.1f" % [sh.radius, sh.height]
 			return "%s %s at %s" % [sh.get_class(), size, (o as Node3D).global_position.snapped(Vector3.ONE * .1)]
 	return str(c.name)
+
+
+## Somebody's own body (people carry a capsule now), not a wall or a table.
+func _person(hit: Dictionary) -> bool:
+	var c = hit.collider
+	if c is CollisionObject3D:
+		var o = c.shape_owner_get_owner(c.shape_find_owner(int(hit.shape)))
+		return o is CollisionShape3D and (o as CollisionShape3D).shape is CapsuleShape3D
+	return false

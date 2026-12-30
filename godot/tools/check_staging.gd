@@ -36,7 +36,7 @@ func _ready() -> void:
 			q.collision_mask = 1
 			for hit in space.intersect_shape(q, 4):
 				var c = hit.collider
-				if c is CharacterBody3D: continue
+				if c is CharacterBody3D or _person(hit): continue
 				if c.get_parent() and c.get_parent().name in ["Terrain", "Ground"]: continue
 				why.append("inside " + _what(hit))
 			for other in spots:
@@ -61,3 +61,12 @@ func _what(hit: Dictionary) -> String:
 			elif sh is CylinderShape3D: size = "r%.1f h%.1f" % [sh.radius, sh.height]
 			return "%s %s at %s" % [sh.get_class(), size, (o as Node3D).global_position.snapped(Vector3.ONE * .1)]
 	return str(c.name)
+
+
+## Somebody's own body (people carry a capsule now), not a wall or a table.
+func _person(hit: Dictionary) -> bool:
+	var c = hit.collider
+	if c is CollisionObject3D:
+		var o = c.shape_owner_get_owner(c.shape_find_owner(int(hit.shape)))
+		return o is CollisionShape3D and (o as CollisionShape3D).shape is CapsuleShape3D
+	return false

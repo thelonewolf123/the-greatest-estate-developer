@@ -730,7 +730,7 @@ func _speech(delta: float, me: Vector3) -> void:
 	_hush -= delta
 	if _bubble_left > 0.0:
 		_bubble_left -= delta
-		if _bubble_left <= 0.0 or not _bubble_of.out: _bubble.visible = false; _bubble_left = 0.0
+		if _bubble_left <= 0.0 or not _bubble_of.out or not is_instance_valid(_bubble_of.root): _bubble.visible = false; _bubble_left = 0.0
 		else:
 			_bubble.global_position = _bubble_of.root.global_position + Vector3.UP * (float(People.cast()[_bubble_of.who].height) + .34)
 			_bubble.modulate.a = clampf(_bubble_left / .4, 0.0, 1.0)
