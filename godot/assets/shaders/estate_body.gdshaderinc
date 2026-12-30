@@ -123,7 +123,7 @@ void fragment() {
 	vec3 fire_light = vec3(1.0, 0.50, 0.19) * light0.g * light0.g * 4.0 * fire;
 #ifdef MINE
 	vec3 day_light = glow_caps * light0.b * light0.b * 6.0;
-	fire_light = LANTERN * (light0.g * light0.g * 32.0 + 0.170) * fire;
+	fire_light = LANTERN * (light0.g * light0.g * 34.0 + 0.250) * fire;
 	float shine = 0.0, own = 1.0;
 	if (loose > 0.5) { own = sky; sky = 0.0; }
 #else
@@ -226,9 +226,23 @@ void fragment() {
 			float coal = 1.0 - smoothstep(0.10, 0.22, tint.g);
 			rough = mix(rough - 0.22 * smoothstep(0.35, 0.75, cloud(vec2(at.x * 1.7, at.y * 0.35 + at.z)) * 0.7 + light0.a * 0.6), 0.30 + 0.25 * cloud(at.xy * 9.0 + at.z), coal);
 			shine = 0.4 + 0.6 * coal;
-			if (coal > 0.01) {                          // cleaved faces, each tilted its own way
-				vec2 face = floor(UV * 34.0); float f1 = speck(face), f2 = speck(face + 5.0);
-				n = normalize(n + vec3(f1 - 0.5, f2 - 0.5, 0.0) * 0.85 * coal);
+			if (coal > 0.01) {                          // bright coal and dull in beds, broken into sharp lumps; each face is tilted its own way and mirrors the lamps or doesn't
+				vec2 g = loose > 0.5 ? UV * vec2(24.0, 30.0) : vec2((at.x + at.z * 0.6) * 5.2, at.y * 7.6 + at.x * 0.35);
+				g += (vec2(cloud(g * 0.55), cloud(g * 0.55 + 17.0)) - 0.5) * 1.5;
+				vec2 base = floor(g), face = base; float d1 = 9.0, d2 = 9.0;
+				for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
+					vec2 c = base + vec2(float(i), float(j)), o = abs(c + 0.15 + 0.7 * vec2(speck(c), speck(c + 31.0)) - g);
+					float d = max(o.x * 0.8 + o.y * 0.45, o.y);              // corners, not circles
+					if (d < d1) { d2 = d1; d1 = d; face = c; } else if (d < d2) d2 = d;
+				}
+				float f1 = speck(face + 2.0), f2 = speck(face + 5.0), bed = at.y * 2.6 + cloud(at.xz * 0.6) * 1.4;
+				float dull = loose > 0.5 ? 0.25 : smoothstep(0.42, 0.62, speck(vec2(floor(bed), 9.0)) * 0.7 + 0.3 * f2);
+				float crack = 1.0 - smoothstep(0.0, 0.10 + fwidth(g.y) * 0.6, d2 - d1), chip = cloud(g * 3.1 + f1 * 9.0);
+				n = normalize(n + vec3(f1 - 0.5, f2 - 0.5, 0.0) * mix(0.80, 0.30, dull) * coal);
+				albedo = mix(albedo, mix(vec3(0.019, 0.020, 0.024), vec3(0.050, 0.049, 0.052), dull * 0.8) * (0.6 + 0.8 * chip), coal);
+				rough = mix(rough, mix(0.20 + 0.16 * f1, 0.62, dull), coal);
+				albedo *= 1.0 - 0.75 * crack * coal;
+				glow += fire_light * vec3(0.78, 0.92, 1.14) * (0.03 + smoothstep(0.45, 1.0, f1 * 0.75 + chip * 0.35) * (0.10 + 0.34 * f2)) * (1.0 - dull * 0.75) * (1.0 - crack) * coal;
 			}
 		}
 		else if (layer > 39.5 && layer < 40.5 && at.x > lamp_row.x + lamp_row.w * 8.0) {      // the ants' resin: hard, slick, a little wet

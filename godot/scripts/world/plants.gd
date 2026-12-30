@@ -126,6 +126,7 @@ static func scatter(root: Node3D, id: String, places: Array, far := 45.0, shadow
 	var node := _bunch(shape, material(), places.size(), shadow)
 	for i in places.size(): node.multimesh.set_instance_transform(i, places[i])
 	node.multimesh.visible_instance_count = -1
+	node.set_meta("places", places)
 	node.visibility_range_end = far
 	root.add_child(node)
 	return node

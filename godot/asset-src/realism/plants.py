@@ -308,8 +308,31 @@ def ivy(name, seed, w, h):
                     (lambda nx, ny: lambda p: np.stack([nx + 0 * p[:, 0], ny + 0 * p[:, 0], 1 + 0 * p[:, 0]], 1))(r.normal(0, .45), r.uniform(.15, .8)), deep, (.02, .10), .28)
     pl.solid(M, ao=.6); pl.save(name)
 
+def clipped(name, seed, boxes, cones=(), size=.27, tint=(.335, .36, .30)):
+    """Shorn box: a dark heart, and sprays standing off every face, close enough to hide it. boxes: (middle, size); cones: (foot, height, radius)."""
+    pl = Plant(seed); r = pl.r; M = Mesh(seed); t0 = np.asarray(tint, float)
+    def spray(q, nn, low, k=1.0):
+        way = unit(nn * r.uniform(.25, .75) + r.normal(0, .55, 3) + UP * .25); face = unit(nn + r.normal(0, .38, 3)); way = unit(way - np.dot(way, face) * face * .8); h = size * k * r.uniform(.8, 1.2)
+        pl.card(q - way * h * .5 + nn * .015, way, np.cross(way, face), h, h * .95, "bush", np.clip(t0 * (1 + r.normal(0, .06)) * np.exp(r.normal(0, .03, 3)), 0, 1), lambda p: np.repeat((nn + UP * .22)[None], len(p), 0), np.clip(.34 + .66 * low, .2, 1), (.0, .06), .35)
+    for c, b in boxes:
+        c, b = np.asarray(c, float), np.asarray(b, float); M.box(c, b * [.92, .92, .86], "smooth", (.20, .235, .15), None, .02)
+        for ax in range(3):
+            for sg in (-1, 1):
+                if ax == 1 and sg < 0: continue
+                o = [i for i in range(3) if i != ax]; nu, nv = [max(1, round(b[i] / (size * .46))) for i in o]
+                for i in range(nu):
+                    for j in range(nv):
+                        q = c.copy(); q[ax] += sg * b[ax] * .47; q[o[0]] += b[o[0]] * ((i + .5 + r.normal(0, .22)) / nu - .5) * .96; q[o[1]] += b[o[1]] * ((j + .5 + r.normal(0, .22)) / nv - .5) * .96
+                        nn = np.zeros(3); nn[ax] = sg; spray(q, nn, np.clip((q[1] - c[1] + b[1] / 2) / b[1], 0, 1) if ax != 1 else 1.0)
+    for f, H, R in cones:
+        f = np.asarray(f, float); M.lathe([(R * .86, 0), (R * .45, H * .5), (.0002, H * .95)], 9, "smooth", (.20, .235, .15), f); n = int(H * R * 6.283 / 2 / (size * .46) ** 2 * 1.35)
+        for i in range(n): t = 1 - math.sqrt(1 - (i + .5) / n); a = i * 2.39996; d = np.array([math.cos(a), .24, math.sin(a)]); spray(f + UP * H * t + d * [1, 0, 1] * R * (1 - t) * .97, unit(d), .5 + .5 * t, .72 - .2 * t)
+    pl.solid(M, ao=.35); pl.save(name)
+
 G = (.40, .41, .36)
 MAKE = {
+    "box_hedge": lambda n: clipped(n, 1201, [((0, .42, 0), (2.4, .84, .54))]), "box_cone": lambda n: clipped(n, 1202, [], [((0, 0, 0), 1.55, .38)], .22),
+    "box_bed": lambda n: clipped(n, 1203, [((0, .17, s * 1.42), (3.05, .34, .24)) for s in (-1, 1)] + [((s * 1.42, .17, 0), (.24, .34, 2.6)) for s in (-1, 1)] + [((s * .42, .18, 0), (.5, .36, .22)) for s in (-1, 1)] + [((0, .18, s * .42), (.22, .36, .5)) for s in (-1, 1)], [((0, .1, 0), 1.0, .25)], .25),
     "CommonTree_1": lambda n: broadleaf(n, 101, 7.4, .165, np.array([0, 4.55, 0]), np.array([3.25, 2.75, 3.2]), 22, 1.05, "oak", (.385, .39, .335), 1.4, 21, .98, .05),
     "CommonTree_2": lambda n: broadleaf(n, 202, 7.7, .150, np.array([0, 4.7, 0]), np.array([2.75, 2.95, 2.7]), 21, 1.0, "linden", (.355, .365, .325), 1.5, 21, .92, .05),
     "CommonTree_3": lambda n: broadleaf(n, 303, 9.4, .165, np.array([.1, 5.6, 0]), np.array([2.7, 3.7, 2.7]), 24, 1.0, "wild", (.385, .39, .345), 1.7, 21, 1.0, .05),
