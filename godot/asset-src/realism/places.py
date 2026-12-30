@@ -61,6 +61,11 @@ def _section(U, A, seed, coal, length, room=.62):
     k = np.clip(-lie / .16, 0, 1) * (thick > .03); block = (np.floor(noise3(q, 1.9, 75) * 3.2) / 3.2).reshape(U.shape)          # coal breaks in cubes
     D = D * (1 - .75 * k) + k * (.45 + .30 * block * calm); out = np.stack([0 * U, s, c], 2); return np.stack([U, Y, Z], 2) + out * (room - D * .72)[..., None], k, Y, Z
 
+def _turn(m):
+    """The last thing added, inside out."""
+    for arr in (m.p, m.n, m.uv, m.c, m.k): z = arr[-1]; arr[-1] = z.reshape((-1, 3) + z.shape[1:])[:, ::-1].reshape(z.shape)
+    m.n[-1] = -m.n[-1]
+
 def tunnel(seed=0, coal=(0, 0), side=1, L=8.0, mouth=False):
     """Eight metres of the coal mine along x, floor at y=0. Neighbours meet because the rock is the same at both ends of every piece."""
     m = Mesh(3100 + seed); nu, nv = 27, 37; u = np.linspace(-L / 2, L / 2, nu); a = np.linspace(-.10, pi + .10, nv); U, A = np.meshgrid(u, a, indexing="ij"); Q, k, Y, Z = _section(U, A, seed, coal, L)
@@ -68,8 +73,10 @@ def tunnel(seed=0, coal=(0, 0), side=1, L=8.0, mouth=False):
     wet = np.clip(fbm3(q * [1, .22, 1], .7, 79).reshape(U.shape) * 1.8 - .35, 0, .55); run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(Z[0]), np.diff(Y[0])))])
     m.grid(Q, np.stack([U, np.repeat(run[None], nu, 0)], 2), "rock", T, True, wet)
     if (m.p[-1] * m.n[-1])[:, 1:].sum(1).mean() > 0:                                   # look inwards
-        for arr in (m.p, m.n, m.uv, m.c, m.k): z = arr[-1]; arr[-1] = z.reshape((-1, 3) + z.shape[1:])[:, ::-1].reshape(z.shape)
-        m.n[-1] = -m.n[-1]
+        _turn(m)
+    if mouth:                                                      # a brim of rock round the first ring, behind the portal's masonry: no daylight past its corners
+        k3 = np.array([1.0, 1.12, 1.4])[:, None]; m.grid(np.stack([np.repeat([[-L / 2 + .03]], 3, 0) * np.ones((1, nv)), Y[0][None] * 0 + Q[0, :, 1][None] * k3, Q[0, :, 2][None] * k3], 2), np.stack([Q[0, :, 2][None] * k3, Q[0, :, 1][None] * k3], 2), "rock", np.repeat(T[:1], 3, 0), True, .3)
+        if m.n[-1][:, 0].mean() > 0: _turn(m)
     # floor: trodden fines in the middle, muck along the walls, wet where it lies low (grime)
     U2, W = np.meshgrid(np.linspace(-L / 2, L / 2, 21), np.linspace(-5.45, 5.45, 23), indexing="ij"); nn = np.clip((L / 2 - np.abs(U2)) / 1.0, 0, 1); f = np.stack([U2.ravel(), 0 * W.ravel(), W.ravel()], 1); f0 = np.stack([0 * W.ravel(), 0 * W.ravel(), W.ravel()], 1)
     lump = noise3(f, 1.1, 81 + seed).reshape(U2.shape) * nn + noise3(f0, 1.1, 81).reshape(U2.shape) * (1 - nn); H = .075 + .30 * np.clip(np.abs(W) / 4.9 - .74, 0, 1) ** 1.3 * 3 + .035 * lump; pool = np.clip(noise3(f, .42, 85 + seed).reshape(U2.shape) * 2.2 - .15, 0, 1) * nn * np.clip(1.25 - np.abs(W) / 4.2, 0, 1); H = H - .025 * pool
@@ -266,18 +273,20 @@ def portal(seed=0):
     m = Mesh(seed + 3341); steps = [(4.50, 6.30, 8.15), (6.30, 7.75, 6.75), (7.75, 9.15, 5.05), (9.15, 10.6, 3.10)]
     for e in (-1, 1):                                             # wing walls going down in steps, each with its coping
         for i, (d0, d1, H) in enumerate(steps):
-            m.slab((.36, (H - .4) / 2, e * ((d0 if i else 5.2) + d1 - .1) / 2), (.8, H + .4, d1 - (d0 if i else 5.2) + .1), "rubble", tn(.9), None, "y", .3, open=("+x", "-y"))
+            m.slab((.36, (H - .4) / 2, e * ((d0 if i else 5.2) + d1 - .14) / 2), (.8, H + .4, d1 - (d0 if i else 5.2) + .06), "rubble", tn(.9), None, "y", .3, open=("+x", "-y"))
             D, TT = np.meshgrid(np.linspace(d0, d1, 4), np.linspace(0, 1, max(4, round(H / .75))), indexing="ij"); Y = -.4 + (H + .4) * TT; q = np.stack([0 * D.ravel(), Y.ravel(), e * D.ravel()], 1); X = -.10 - (noise3(q, .9, 5) * .05 + noise3(q, 2.6, 6) * .035).reshape(D.shape) - .34 * np.clip(1 - Y / 8.15, 0, 1) - .10 * i
             g = np.clip(1 - Y / 1.8, 0, 1) * .7 + .30 * np.clip(TT * 3 - 2, 0, 1) + .15; m.grid(np.stack([X, Y, e * D], 2), np.stack([D, -Y], 2), "rubble", tn(1.0), True, g, flip=e < 0)
+            if i:                                                 # each step stands a hand's breadth before the last: its cheek
+                m.grid(np.stack([np.stack([X[0], X[0] + .22]), np.stack([Y[0]] * 2), np.full((2, Y.shape[1]), e * (d0 + .004))], 2), np.stack([np.stack([X[0], X[0] + .22]), np.stack([-Y[0]] * 2)], 2), "rubble", tn(.9), False, np.stack([g[0]] * 2))
+                if m.n[-1][:, 2].mean() * e > 0: _turn(m)
             n = 2; [m.box((.10 - .05 * i, H + .08, e * (d0 + (d1 - d0) / n * (j + .5) + .04)), (1.05 + .1 * i, .19, (d1 - d0) / n + .06 * j), "cut", vary(m, 1.0, .2), None, .035, "x", .014, 1, .55) for j in range(n)]
-            low = steps[i + 1][2] if i < 3 else -.3; k = max(1, round((H - low) / .45)); [m.box((.10 - .05 * i - .02 * (j % 2), low + (H - low) / k * (j + .5) + (.17 if i < 3 else 0) * (1 - (j + .5) / k), e * (d1 - (.26 if j % 2 else .19))), (.98 + .1 * i, (H - low) / k - .015, .52 if j % 2 else .38), "cut", vary(m, 1.02, .2), None, .035, None, .014, 1, .35) for j in range(k)]
+            low = steps[i + 1][2] if i < 3 else -.3; k = max(1, round((H - low) / .45)); [m.box((.10 - .05 * i - .02 * (j % 2), low + (H - low) / k * (j + .5) + (.17 if i < 3 else 0) * (1 - (j + .5) / k), e * (d1 - (.26 if j % 2 else .19))), (.98 + .1 * i, (H - low - (.17 if i < 3 else 0)) / k - .02, .52 if j % 2 else .38), "cut", vary(m, 1.02, .2), None, .035, None, .014, 1, .35) for j in range(k)]
         for i in range(13):                                       # jamb: long and short work, standing out like a pier
             w = 1.15 if i % 2 else .82; m.box((-.30 + .03 * (i % 2), .22 + i * .455, e * (4.50 + w / 2)), (.72, .435, w), "cut", vary(m, 1.05, .2), None, .035, "z", .012, 1, .35 if i > 2 else .6)
     # wall over the opening
     z = np.linspace(-4.7, 4.7, 19); t = np.linspace(0, 1, 5); Zg, TT = np.meshgrid(z, t, indexing="ij"); Y = 6.55 + 1.6 * TT; q = np.stack([0 * Y.ravel(), Y.ravel(), Zg.ravel()], 1); m.grid(np.stack([-.10 - noise3(q, .9, 5).reshape(Y.shape) * .05, Y, Zg], 2), np.stack([Zg, -Y], 2), "rubble", tn(1.0), True, .15 + .3 * TT, flip=False)
     if m.n[-1][:, 0].mean() > 0:
-        for arr in (m.p, m.n, m.uv, m.c, m.k): z_ = arr[-1]; arr[-1] = z_.reshape((-1, 3) + z_.shape[1:])[:, ::-1].reshape(z_.shape)
-        m.n[-1] = -m.n[-1]
+        _turn(m)
     for i in range(10): m.box((.12, 8.24, -4.95 + 1.1 * i), (.95, .17, 1.085), "cut", vary(m, 1.0, .2), None, .03, "x", .012, 1, .55)
     # timber: posts, knees, two lintels, a pent of boards over the sign
     for e in (-1, 1):
@@ -323,8 +332,7 @@ def nest(part=0):
     tone = .85 + .45 * fbm3(q, .6, 21).reshape(U.shape) + .25 * (rib - .6); T = RESIN * np.sqrt(np.clip(tone, .2, 2))[..., None] * (1 - .82 * np.clip(np.maximum(hole * 1.5, dim), 0, 1))[..., None]; run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(Z[24]), np.diff(Y[24])))])
     m.grid(P0, np.stack([U, np.repeat(run[None], nu, 0)], 2) * .5, "leather", np.clip(T, 0, 1), True, .0)
     if (m.p[-1] * m.n[-1])[:, 1:].sum(1).mean() > 0:
-        for arr in (m.p, m.n, m.uv, m.c, m.k): z = arr[-1]; arr[-1] = z.reshape((-1, 3) + z.shape[1:])[:, ::-1].reshape(z.shape)
-        m.n[-1] = -m.n[-1]
+        _turn(m)
     foot = lambda e: P0[:, 2 if e > 0 else -3, 2]                    # floor, from wall to wall
     t = np.linspace(0, 1, 19); zl, zr = foot(-1), foot(1); W = zl[:, None] * (1 - t) + zr[:, None] * t; Uf = np.repeat(u[:, None], 19, 1); f = np.stack([Uf.ravel() + part * L, 0 * W.ravel(), W.ravel()], 1); edge = np.minimum(t, 1 - t)[None] * (zr - zl)[:, None]; H = .09 + .05 * fbm3(f, .7, 31).reshape(W.shape) + .30 * np.clip(1 - edge / 1.1, 0, 1) ** 2; mine = np.clip((Uf + L / 2) / 2.5, 0, 1) if part == 0 else np.ones_like(Uf); pool = np.clip(fbm3(f, .33, 33).reshape(W.shape) * 2.4 - .25, 0, 1) * np.clip(edge - .8, 0, 1)
     lap = (Uf > L / 2 - .01) * (part == 0)                          # runs a little under the next piece's floor, so no light shows between

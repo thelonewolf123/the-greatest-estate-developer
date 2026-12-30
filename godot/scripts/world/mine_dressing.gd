@@ -46,7 +46,9 @@ static func loose() -> ShaderMaterial:
 
 func _in(id: String, at: Transform3D, far: float, own_light := true) -> MeshInstance3D:
 	var node := EstateSkin.put(self, id, at, far, inside() if own_light else loose(), false)
-	if node: node.layers = 2              # its light is baked; people's lamps leave it alone
+	if node:
+		node.layers = 2                   # its light is baked; people's lamps leave it alone
+		node.lod_bias = .4                # deep in the dark nobody counts stones
 	return node
 
 
