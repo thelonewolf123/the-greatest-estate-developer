@@ -665,78 +665,25 @@ func _tag(root: Node3D, at: Vector3, number: String, yaw := 0.0) -> void:
 	boxes(root, [b(at + back, Vector3(.42, .15, .008), Color("f0e2bd"), yaw), b(at + back + Vector3(0, .13, 0), Vector3(.008, .12, .008), Color("8a6a4a"), yaw)], false, 1.0, 14)
 
 
-## Lloyd's room: what a man owns the morning it is carried off.
+## Lloyd's room: the lenders' papers on everything he owns. The room itself, with its
+## walls, bed, mirror and the rest, stands in the manor always (scripts/world/lloyd_room.gd).
 func _bedroom() -> void:
 	var root := Node3D.new()
 	root.name = "Bedroom"
 	add_child(root)
-	var f := 9.6
-	var l := []
-	# Pale patches where a rug and three paintings used to be.
-	l.append(b(Vector3(8.6, f + .012, -93.0), Vector3(3.4, .01, 4.6), Color("a5683f")))
-	for i in 2: l.append(b(Vector3(4.6 + i * 5.4, f + 1.75, -85.2), Vector3([.9, .8][i], [1.1, 1.0][i], .02), Color("d9ccb8")))
-	# Standing mirror.
-	var m := Vector3(5.75, f, -97.2)
-	l.append(b(m + Vector3(0, 1.0, 0), Vector3(.09, 1.8, .92), DARK, 0, 0, .07))
-	l.append(b(m + Vector3(.05, 1.02, 0), Vector3(.04, 1.6, .74), Color("9fb9c4"), 0, 0, .07))
-	l.append(b(m + Vector3(.075, 1.35, .1), Vector3(.012, .5, .02), Color("5f7480"), 0, .7, .07))
-	for sz in [-1, 1]: l.append(b(m + Vector3(0, .06, sz * .4), Vector3(.6, .1, .08), DARK))
-	# Desk under a drift of unopened letters.
-	var d := Vector3(12.75, f, -94.4)
-	l.append(b(d + Vector3(0, .76, 0), Vector3(.8, .07, 1.5), OAK))
-	for sx in [-1, 1]:
-		for sz in [-1, 1]: l.append(b(d + Vector3(sx * .32, .37, sz * .66), Vector3(.08, .74, .08), DARK))
-	for i in 41:
-		var a := fposmod(i * .618, 1.0)
-		var c := fposmod(i * .377, 1.0)
-		var on: bool = i < 30
-		l.append(b(d + (Vector3(a * .62 - .31, .8 + (i % 7) * .017, c * 1.2 - .6) if on else Vector3(-.7 + a * .5, .015 + i * .0005, c * 1.7 - .85)), Vector3(.2, .014, .13), Color("f2e6c8").darkened(.07 * (i % 3)), i * 1.3))
-		if i % 2 == 0: l.append(b(d + (Vector3(a * .62 - .31, .809 + (i % 7) * .017, c * 1.2 - .6) if on else Vector3(-.7 + a * .5, .025, c * 1.7 - .85)), Vector3(.03, .012, .03), Color("a03328"), i * 1.3))
-	l.append(b(d + Vector3(-.85, .45, 0), Vector3(.5, .06, .5), OAK))
-	l.append(b(d + Vector3(-1.08, .8, 0), Vector3(.06, .7, .5), DARK))
-	for sz in [-1, 1]: l.append(b(d + Vector3(-.85, .22, sz * .2), Vector3(.46, .44, .06), DARK))
-	# Wardrobe, one door open, nine coats.
-	var w := Vector3(2.65, f, -89.6)
-	l.append(b(w + Vector3(-.27, 1.15, 0), Vector3(.08, 2.3, 1.9), OAK.darkened(.3)))
-	for sz in [-1, 1]: l.append(b(w + Vector3(.05, 1.15, sz * .95), Vector3(.7, 2.3, .07), OAK))
-	for y in [.08, 2.28]: l.append(b(w + Vector3(.05, y, 0), Vector3(.8, .1, 2.05), DARK))
-	l.append(b(w + Vector3(.42, 1.15, -.48), Vector3(.05, 2.1, .92), OAK))
-	l.append(b(w + Vector3(.8, 1.15, 1.02), Vector3(.8, 2.1, .05), OAK, -.25))
-	l.append(b(w + Vector3(.05, 2.02, 0), Vector3(.04, .04, 1.8), Color("b3914e")))
-	for i in 9: l.append(b(w + Vector3(.05, 1.42 - (i % 3) * .05, -.78 + i * .19), Vector3(.46, 1.1 + (i % 3) * .1, .13), [Color("7a2e3a"), Color("2f4a62"), Color("8a6a2a"), Color("4d3a5e"), Color("2f5a4a")][i % 5]))
-	# The window over the town.
-	var v := Vector3(7.2, f + 1.65, -85.22)
-	l.append(b(v, Vector3(1.9, 1.7, .06), DARK))
-	for sx in [-1, 1]:
-		l.append(b(v + Vector3(sx * 1.05, .02, -.08), Vector3(.34, 1.95, .1), Color("7a2e3a")))
-		l.append(b(v + Vector3(sx * .47, 0, -.04), Vector3(.05, 1.6, .05), DARK))
-	l.append(b(v + Vector3(0, 1.02, -.1), Vector3(2.6, .06, .06), Color("b3914e")))
-	l.append(b(v + Vector3(0, 0, -.045), Vector3(1.8, .05, .05), DARK))
-	# Boots, dated by their mud.
-	for i in 2:
-		var at := Vector3(7.9 + i * .22, f, -99.5 + i * .1)
-		l.append(b(at + Vector3(0, .24, 0), Vector3(.13, .44, .15), Color("3a2a20"), .3 * i))
-		l.append(b(at + Vector3(0, .07, .09), Vector3(.14, .14, .3), Color("6b5138"), .3 * i))
-		l.append(b(at + Vector3(0, .17, 0), Vector3(.145, .12, .165), Color("7d6245"), .3 * i))
-	# Packed already.
-	for i in 5: l.append(b(Vector3(12.6 - (i % 3) * .75, f + .28 + (i / 3) * .56, -90.4 + (i % 2) * .15), Vector3(.7, .54, .6), Color("8a6a42").darkened(.06 * i), .1 * i))
-	l.append(b(Vector3(9.6, f + .15, -90.2), Vector3(.3, .3, 2.6), Color("7a2e3a"), PI / 2 + .12))
-	boxes(root, l, false, 1.0, 60)
-	var glass := boxes(root, [b(v + Vector3(0, 0, -.034), Vector3(1.78, 1.56, .02), Color("cfe3ee")), b(v + Vector3(0, -.42, -.038), Vector3(1.78, .7, .02), Color("93a07c")), b(v + Vector3(-.35, -.3, -.041), Vector3(.5, .3, .02), Color("a5634a")), b(v + Vector3(.4, -.36, -.041), Vector3(.6, .24, .02), Color("8a5038"))], false, 1.0, 60)
-	(glass.multimesh.mesh as BoxMesh).material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var sun := OmniLight3D.new()
-	sun.position = Vector3(7.2, f + 1.8, -87.2)
-	sun.light_color = Color("dfeaf2")
-	sun.light_energy = 1.5
-	sun.omni_range = 9
-	sun.distance_fade_enabled = true
-	sun.distance_fade_begin = 28
-	root.add_child(sun)
-	_tag(root, m + Vector3(.13, 1.75, .28), "22", PI / 2)
-	_tag(root, w + Vector3(.46, 1.5, -.5), "20", PI / 2)
-	_tag(root, Vector3(10, f + 1.0, -97.72), "19", 0.0)
-	_tag(root, d + Vector3(-.41, .6, .4), "21", -PI / 2)
-	_tag(root, Vector3(12.2, f + .4, -90.02), "14 TO 18", 0.0)
+	var f := 9.62
+	_tag(root, Vector3(5.77, f + 1.60, -96.93), "22", PI / 2)                 # the mirror
+	_tag(root, Vector3(3.06, f + 1.55, -89.13), "20", PI / 2)                 # the wardrobe, opposite the bed
+	_tag(root, Vector3(10, f + 1.95, -100.03), "19", 0.0)                     # a picture that is not there any more
+	_tag(root, Vector3(12.46, f + .62, -93.95), "21", -PI / 2)                # the writing desk
+	_tag(root, Vector3(10.96, f + .70, -88.4), "23", -PI / 2)                 # the bed, on its foot
+	_tag(root, Vector3(12.84, f + 1.78, -97.1), "24", -PI / 2)                # the books
+	_tag(root, Vector3(11.13, f + .82, -90.55), "25", PI + .42)               # Javier's chair, on its back
+	_tag(root, Vector3(9.27, f + .30, -85.97), "26", PI)                       # the chest under the window
+	if name == "NovelBedroom": return
+	# In the open estate the carriers have been: packed already.
+	EstateSkin.put(root, "trunk_stack", Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(12.95, f, -92.1)), 30.0)
+	EstateSkin.put(root, "rolled_rug", Transform3D(Basis.IDENTITY, Vector3(10.0, f, -99.6)), 30.0)
 
 
 ## Miss Pell's travelling desk, set up in the middle of someone else's hall.

@@ -350,9 +350,12 @@ class Mesh:
 
     def count(self): return sum(len(p) for p in self.p) // 3
 
-    def save(self, name, rays=72, bounces=2, reach=30.0, ground=None, around=None, light=True, lod=True, meta=None, fill=0.0, indoor=0.0, lift=0.0):
+    def save(self, name, rays=72, bounces=2, reach=30.0, ground=None, around=None, light=True, lod=True, meta=None, fill=0.0, indoor=0.0, lift=0.0, skip=0, gain=1.0, calm=0.0):
         """ground: height of plain ground under it (darkens the foot). around: another Mesh that only casts.
         fill: daylight that hangs in a closed room after many bounces, added where no sky is seen (about .015).
+        gain: how much brighter than measured the windows light the room.
+        calm: metres over which the measured light is evened out (few rays find a small window).
+        skip: triangles before this one only take part in the light; they are not written.
         lift: plaster is measured this far out from the wall, clear of the timbers let into it, so panels don't smudge at the edges.
         indoor: for furniture the game puts into rooms: open sky turns into this much window light (about .08) and a little lamplight."""
         p, n, uv, c, k = self.arrays()
@@ -376,10 +379,16 @@ class Mesh:
             F = ctypes.POINTER(ctypes.c_float); f = lambda a: np.ascontiguousarray(a, np.float32).ctypes.data_as(F)
             tri = np.ascontiguousarray(tri); emit = np.ascontiguousarray(emit); L = np.ascontiguousarray(L)
             lib().bake(f(tri), len(tri), f(emit), f(alb), f(pts), f(nr), len(pts), f(L), len(L), rays, bounces, ctypes.c_float(reach), res.ctypes.data_as(F))
-            if fill: d = res[:, 0] < .10; res[d, 2] += res[d, 0]; res[d, 0] = 0; res[:, 2] += fill * np.clip(1 - res[:, 0] * 8, 0, 1)   # the bit of sky through a door counts as window light, so no moss grows indoors
+            if calm:
+                from scipy.spatial import cKDTree
+                T = cKDTree(pts)
+                for reach_ in (calm, calm * .6):
+                    d_, j = T.query(pts, k=24, distance_upper_bound=reach_ * 2, workers=-1); ok = np.isfinite(d_); j = np.where(ok, j, 0); w = np.where(ok, np.exp(-(np.where(ok, d_, 0) / reach_) ** 2), 0) * np.clip((nr[j] * nr[:, None]).sum(2), 0, 1) ** 3 + 1e-9; res = ((res[j] * w[..., None]).sum(1) / w.sum(1)[:, None]).astype(np.float32)
+            res[:, 2] *= gain
+            if fill: d = res[:, 0] < (2 if gain != 1 else .10); res[d, 2] += res[d, 0]; res[d, 0] = 0; res[:, 2] += fill * np.clip(1 - res[:, 0] * 8, 0, 1)   # the bit of sky through a door counts as window light, so no moss grows indoors
             if indoor: res[:, 2] += res[:, 0] * indoor; res[:, 1] += res[:, 0] * indoor * .35; res[:, 0] = 0
             out = res[inv]
-        write_raw(name, p, n, uv, c, k, out, lod, meta)
+        q = skip * 3; write_raw(name, p[q:], n[q:], uv[q:], c[q:], k[q:], out[q:], lod, meta)
         return len(p) // 3
 
 

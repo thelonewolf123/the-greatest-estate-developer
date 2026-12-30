@@ -97,6 +97,7 @@ func _house(kind: String, w: float, d: float, seed: int, index: int) -> void:
 
 
 func _dress(kind: String, w: float, d: float, seed: int, index: int, floors: int, door: float) -> void:
+	var z := d*.5
 	var id := "%s_%dx%d" % [kind,int(w),int(d)]
 	var room := id
 	var wide := 1.0
@@ -114,7 +115,17 @@ func _dress(kind: String, w: float, d: float, seed: int, index: int, floors: int
 	if near == null: return
 	var tiles: Color = TILES[(seed/11)%TILES.size()] if style != "" else Color.WHITE
 	for r in near.mesh.get_meta("roofs",[]): EstateSkin.roof(self,r,at,NEAR+reach,tiles)
-	EstateSkin.windows(self,near.mesh.get_meta("windows",{}),at,NEAR+reach,Color(str(near.mesh.get_meta("paint","#5b4a35"))))
+	var panes: Dictionary = near.mesh.get_meta("windows",{}).duplicate(true)
+	var colour := Color(str(near.mesh.get_meta("paint","#5b4a35")))
+	if kind == "manor":                              # Lloyd's middle window stands open; from afar nobody sees
+		for unit in panes:
+			for i in panes[unit].size():
+				var p: Array = panes[unit][i]
+				if Vector3(p[0],p[1],p[2]).distance_to(Vector3(-14.675,5.44,z)) < .6:
+					EstateSkin.windows(self,{unit:[p]},at,NEAR+reach,colour,LloydRoom.SEEN)
+					panes[unit].remove_at(i)
+					break
+	EstateSkin.windows(self,panes,at,NEAR+reach,colour)
 	var far := EstateSkin.put(self,id+"_far",at,FAR,paint,false)
 	far.visibility_range_begin = NEAR+reach
 	var shade := EstateSkin.put(self,id+"_shade",at,130.0,null,true)
@@ -124,6 +135,10 @@ func _dress(kind: String, w: float, d: float, seed: int, index: int, floors: int
 		inside.layers = 2
 		for s in inside.mesh.get_meta("solids",[]):
 			_solid(Vector3(s[0][0]*wide,s[0][1],s[0][2]),Vector3(s[1][0],s[1][1],s[1][2]))
+		if kind == "manor":
+			var chamber := LloydRoom.new()
+			chamber.transform = at
+			add_child(chamber)
 		var top := float(inside.mesh.get_meta("ceiling",99.0))
 		if top < floors*3.6-.3: _solid(Vector3(0,top+.1,0),Vector3(w,.2,d),0,lids)
 	# From further off the open door shows only a dark hall.
@@ -238,19 +253,40 @@ func _gallery(x: float, z: float, manor: bool) -> void:
 	for side in [-1,1]:
 		var outside := x if side==1 else x-3.16
 		_solid(Vector3(side*(outside+edge)/2,3.49,1.8),Vector3(outside-edge,.22,2*z-3.6))
-		_solid(Vector3(side*edge,4.1,1.8),Vector3(.15,1,2*z-3.6))
-		_bed(Vector3(side*(edge+1.52),3.6,z-2.2))
+		if manor and side == -1: _chamber(z)
+		else:
+			_solid(Vector3(side*edge,4.1,1.8),Vector3(.15,1,2*z-3.6))
+			_bed(Vector3(side*(edge+1.52),3.6,z-2.2))
 		_light(Vector3(side*(edge+1.3),5.4,0),8,1.35)
 	_solid(Vector3(0,4.07,rear),Vector3(edge*2,.94,.13))
 	if manor:
 		_shelf(Vector3(3.6,3.6,-z+.5))
 		_table(Vector3(14,3.6,2),3.2,true)
 		_shelf(Vector3(14,3.6,-z+.5))
-		_bed(Vector3(-12,3.6,-3))
 		_solid(Vector3(-13,1.75,front+1.8),Vector3(3,3.5,.24))
 	_light(Vector3(0,5.75,-z+2),12,1.5)
 	# Low risers are visual. One matching ramp avoids snagging the capsule.
 	_solid(Vector3(stair_x,1.71,front-3.64),Vector3(2.65,.17,sqrt(76.96)),atan2(3.6,8))
+
+
+## Lloyd's room, upstairs in the west wing: walls and furniture of asset-src/realism/bedroom.py.
+func _chamber(z: float) -> void:
+	var y := 5.35
+	_solid(Vector3(-8.5,4.1,(-z+3.6-4.35)*.5),Vector3(.15,1,-4.35+z-3.6))            # what is left of the gallery's rail
+	_solid(Vector3(-8.5,y,(z-4.35)*.5),Vector3(.34,3.5,z+4.35))                      # to the hall
+	for part in [[-16.85,-16.25],[-14.75,-8.5]]: _solid(Vector3((part[0]+part[1])*.5,y,-4.21),Vector3(part[1]-part[0],3.5,.34))
+	_solid(Vector3(-15.5,6.5,-4.21),Vector3(1.5,1.2,.34))                            # over the door
+	_solid(Vector3(-16.85,y,-2.1),Vector3(.34,3.5,4.5))                              # round the stairs
+	_solid(Vector3(-18.4,y,0),Vector3(3.2,3.5,.34))
+	_solid(Vector3(-18.22,4.5,.5),Vector3(2.4,1.8,.72))                              # hearth
+	_solid(Vector3(-9.86,4.1,7.6),Vector3(2.4,1.0,2.12))                             # bed
+	_solid(Vector3(-19.33,4.75,6.4),Vector3(.76,2.3,2.0))                            # wardrobe
+	_solid(Vector3(-8.92,4.95,-1.3),Vector3(.48,2.7,2.7))                            # books
+	_solid(Vector3(-9.1,4.0,1.6),Vector3(.8,.8,1.5))                                 # writing desk
+	_solid(Vector3(-16.4,4.5,-1.2),Vector3(.3,1.8,.95))                              # mirror
+	_solid(Vector3(-11.95,3.97,4.45),Vector3(.7,.74,.7))
+	_solid(Vector3(-13,3.88,10.32),Vector3(1.1,.56,.5))
+	_solid(Vector3(-17,4.0,10.36),Vector3(.8,.8,.5))
 
 
 # --- walls and gates ------------------------------------------------------------

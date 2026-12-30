@@ -43,6 +43,10 @@ func _ready() -> void:
 	world.add_child(grass)
 	world.add_child(preload("res://scripts/world/frontera.gd").new())
 	grass.setup(world, Grass.count_for(700.0))
+	for k in views:
+		if str(k).begins_with("bed"):
+			world.add_child(load("res://scripts/story/novel_bedroom.gd").new())
+			break
 	var nav := Nav.new()
 	add_child(nav)
 	Game.state.time = hour
@@ -71,6 +75,12 @@ func _ready() -> void:
 		var r := float(v.get("rain", rain))
 		Game.state.time = h
 		if dn.has_method("debug_set"): dn.debug_set(h, r)
+		if dn.has_method("_look_up"):
+			await get_tree().physics_frame
+			await get_tree().process_frame
+			dn._look = 0.0
+			dn._look_up(3.0)
+			dn._look_up(3.0)
 		else: dn._ready()
 		t0 = Time.get_ticks_msec()
 		for i in 5:

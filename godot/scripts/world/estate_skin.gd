@@ -159,7 +159,7 @@ static func roof(root: Node3D, r: Dictionary, at: Transform3D, far: float, wash:
 
 
 ## The shared casements of one house, in its own shutter colour.
-static func windows(root: Node3D, list: Dictionary, at: Transform3D, far: float, paint: Color) -> void:
+static func windows(root: Node3D, list: Dictionary, at: Transform3D, far: float, paint: Color, from := 0.0) -> void:
 	var key := "paint"+paint.to_html()
 	if not _materials.has(key):
 		var m := _make()
@@ -169,4 +169,6 @@ static func windows(root: Node3D, list: Dictionary, at: Transform3D, far: float,
 		var places := []
 		for w in list[id]: places.append(at*Transform3D(Basis(Vector3.UP,w[3]),Vector3(w[0],w[1],w[2])))
 		var node := scatter(root,id,places,far)
-		if node: node.material_override = _materials[key]
+		if node:
+			node.material_override = _materials[key]
+			node.visibility_range_begin = from

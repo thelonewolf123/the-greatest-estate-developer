@@ -10,6 +10,7 @@ const SUNSET := 20.0
 const SMOOTH_SPEED := 2.5          ## how fast the light catches up with a skipped clock
 const NOON := 62.0                 ## the sun's height at midday, degrees
 const FILL := 2.9                 ## sky light on surfaces, over the measured value: the eye opens up in shade
+const INDOORS := .7               ## how much brighter the picture gets under a roof by day
 const MOON_SKY := .042             ## a moonlit sky is a daylit one, this much of it (for show, not for science)
 
 ## Sun height -> what the eye makes up for as light goes. x: height, y: strength of all light, z: exposure.
@@ -32,6 +33,9 @@ var _sky_mat: ShaderMaterial = null
 var _last_hour := -1
 var _shown := 9.0                  ## the hour the light stands at
 var _forced_rain := -1.0
+var _inside := 0.0                 ## 1 under a roof: eyes open up indoors
+var _roofed := false
+var _look := 0.0
 static var _pictures := {}
 
 
@@ -61,7 +65,20 @@ func _process(delta: float) -> void:
 	var rain := _raining()
 	overcast = move_toward(overcast, 1.0 if rain else 0.0, delta / 14.0)
 	wetness = move_toward(wetness, 1.0 if rain else 0.0, delta / (22.0 if rain else 80.0))
+	_look_up(delta)
 	_apply()
+
+
+## Is there a roof over the camera? Then the picture grows brighter within a second or so, as eyes do.
+func _look_up(delta: float) -> void:
+	_look -= delta
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera != null and _look <= 0.0 and not Engine.is_in_physics_frame():
+		_look = .25
+		var ray := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_position + Vector3.UP * 11.0, 1)
+		var space := camera.get_world_3d().direct_space_state
+		_roofed = space != null and not space.intersect_ray(ray).is_empty()
+	_inside = move_toward(_inside, 1.0 if _roofed else 0.0, delta / 1.4)
 
 
 # --- public ------------------------------------------------------------------
@@ -269,6 +286,7 @@ func _apply() -> void:
 	thick = lerpf(thick, .0034, rain)
 	var exposure := lerpf(eye.y, .64, rain * daylight)
 
+	exposure *= 1.0 + INDOORS * smoothstep(0.0, 1.0, _inside) * daylight
 	_global("sky_zenith", up)
 	_global("sky_horizon", side)
 	_global("sky_ground", down)

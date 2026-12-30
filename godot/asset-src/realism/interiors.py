@@ -471,9 +471,9 @@ def gallery(m, R, kind, x, z, h, v=.58):
             m.beam((s * edge, 0, q), (s * edge, 3.36, q), .27, .27, tint=vary(m, v), rough=.014, step=.9, bevel=.04, grime=.12); m.beam((s * edge, 3.62, q), (s * edge, c - .45, q), .22, .22, tint=vary(m, v), rough=.012, step=1.0, bevel=.035); P.KitMesh.box(m, (s * edge, .10, q), (.40, .20, .40), "cut", vary(m, .85), None, .03, "y", .006, 1, .3)
             for e in (-1, 1): brace(m, (s * edge, 2.45, q + e * .10), (s * edge, 3.32, q + e * .95), .12, .15, v)
             brace(m, (s * edge, c - 1.7, q), (s * (edge - 1.3), c - .52, q), .14, .17, v)
-        rail(m, (s * edge, 3.6, rear), (s * edge, 3.6, Z), v, manor)
+        rail(m, (s * edge, 3.6, rear), (s * edge, 3.6, -4.3 if manor and s < 0 else Z), v, manor)      # the west wing upstairs is walled off: bedroom.py
     m.beam((-edge, 3.49, rear), (edge, 3.49, rear), .26, .30, tint=vary(m, v), rough=.012, step=1.5, bevel=.035); rail(m, (-edge, 3.6, rear), (edge, 3.6, rear), v, manor)
-    rail(m, (-x + 3.16, 3.6, rear), (-x + 3.16, 3.6, front - .6), v, manor)
+    rail(m, (-x + 3.16, 3.6, rear), (-x + 3.16, 3.6, -4.3 if manor else front - .6), v, manor)
     # stairs: twenty treads, a string either side, a polished rail
     for i in range(20): t = (i + 1) * .18; zc = front - (i + .5) * .4; m.box((sx, t - .025, zc + .015), (2.62, .05, .44), "oak", vary(m, 1.05), None, .014, "x", .003, 2, .10 if i % 3 else .2); m.slab((sx, t - .11, zc + .19), (2.56, .14, .025), "oak", vary(m, .7), None, "x", open=("-z", "+y", "-y", "+x", "-x"))
     for s in (-1, 1): m.beam((sx + s * 1.33, -.02, front + .06), (sx + s * 1.33, 3.52, front - 7.95), .07, .32, tint=vary(m, v), rough=.006, step=1.6)
@@ -597,7 +597,7 @@ def manor(m, kind, x, z, h, seed, floors):
     R("rug", (0, .014, 1.6), w=2.1, L=2 * z - 6.2, kind="runner", colour="#7c2f2c", worn=.8); [R("chandelier", (0, c - .5, q), r=1.25, n=12, drop=c - .5 - 4.5, kind=["wheel", "crown"][i], power=1.2) for i, q in enumerate((-2.6, 2.6))]; R.light(0, 4, 0, 13, 2.9); R.light(0, 3, z - 2, 8, 1.6)
     R("armour_stand", (-7.7, 0, z - 1.4), 2.4); R("armour_stand", (7.7, 0, z - 1.4), -2.4); dust(m, [(0, 5, 30, 4), (-4.5, -8, 14, 1.4)])
     # upstairs, on the collision that is there
-    [R("bed", (s * (edge + 1.52), 3.6, z - 2.2), state=["made", "bare"][s > 0], colour=[RED, BLUE][s > 0], fine=s < 0, low=.8) for s in (-1, 1)]; R("shelf", (3.6, 3.6, -z + .5), fill="books", v=.6, low=.7); R("table", (14, 3.6, 2), L=3.2); [R("bench", (14 + e * 1.06, 3.6, 2), L=2.9) for e in (-1, 1)]; R("shelf", (14, 3.6, -z + .5), fill="ledgers", v=.6, low=.7); R("bed", (-12, 3.6, -3), colour=RED, fine=True, low=.8); R("candlestick", (14, 4.465, 2.4), power=.8); R("map_table", (14, 4.465, 1.4), 1.57); wall_block(m, (-13, 1.75, front + 1.8), (3, 3.5, .24)); [R("lantern", (s * (X - .35), 5.7, 0), power=1.0) for s in (-1, 1)]; [m.add(P.sconce(seed + 9 + i), (q, 5.3, -Z + .02)) for i, q in enumerate((-9, 0.4, 9))]; R("rug", (0, 3.61, -z + 1.9), pi / 2, w=1.5, L=12, kind="runner", colour="#6a3a30"); [R("portrait", (q, 5.25, -Z + .02), seed=seed + i, w=.95, h=1.2) for i, q in enumerate((-1.2, 1.35, 5.8))]
+    R("bed", (edge + 1.52, 3.6, z - 2.2), state="bare", colour=BLUE, low=.8); R("shelf", (3.6, 3.6, -z + .5), fill="books", v=.6, low=.7); R("table", (14, 3.6, 2), L=3.2); [R("bench", (14 + e * 1.06, 3.6, 2), L=2.9) for e in (-1, 1)]; R("shelf", (14, 3.6, -z + .5), fill="ledgers", v=.6, low=.7); R("candlestick", (14, 4.465, 2.4), power=.8); R("map_table", (14, 4.465, 1.4), 1.57); wall_block(m, (-13, 1.75, front + 1.8), (3, 3.5, .24)); R("lantern", (X - .35, 5.7, 0), power=1.0); [m.add(P.sconce(seed + 9 + i), (q, 5.3, -Z + .02)) for i, q in enumerate((-9, 0.4, 9))]; R("rug", (0, 3.61, -z + 1.9), pi / 2, w=1.5, L=12, kind="runner", colour="#6a3a30"); [R("portrait", (q, 5.25, -Z + .02), seed=seed + i, w=.95, h=1.2) for i, q in enumerate((-1.2, 1.35, 5.8))]
     return op, c, R
 
 def wall_block(m, at, size, tint=None):

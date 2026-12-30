@@ -1243,10 +1243,10 @@ def candle(seed=0, h=.12, lit=True, power=.03):
 def candlestick(seed=0, h=.16, lit=True, metal=BRASS, power=.03):
     m = Mesh(seed + 643); m.lathe([(.0002, 0), (.055, 0), (.056, .008), (.02, .02), (.012, .04), (.018, h * .4), (.010, h * .5), (.012, h * .85), (.028, h * .92), (.028, h * .95), (.014, h), (.0002, h - .005)], 12, "brass", dye(metal, "brass")); m.add(candle(seed, .10 + .04 * (seed % 2), lit, power), (0, h - .005, 0)); return m
 
-def candles_melted(seed=0, n=3):
+def candles_melted(seed=0, n=3, lit=True):
     """A saucer of candle ends run together."""
     m = Mesh(seed + 645); m.add(plate(seed, "clay", .08)); blob(m, (0, .012, 0), (.11, .016, .10), "smooth", dye("#e8dcba"), 4, 10, lump=.15)
-    for i in range(n): m.add(candle(seed + i, .04 + .03 * i, True, .025), (math.cos(i * 2.2) * .024, .012, math.sin(i * 2.2) * .024))
+    for i in range(n): m.add(candle(seed + i, .04 + .03 * i, lit, .025), (math.cos(i * 2.2) * .024, .012, math.sin(i * 2.2) * .024))
     return m
 
 def chandelier(seed=0, r=.85, n=8, drop=1.4, kind="wheel", power=.10):
