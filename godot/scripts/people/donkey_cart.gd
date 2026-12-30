@@ -1,11 +1,11 @@
 class_name DonkeyCart
 extends Node3D
 ## The carter's round: a donkey, the cart it pulls and the man at its head. They come in by the south gate,
-## go up the market, round the square and back by the lane behind it, with two stops on the way. The donkey
+## go up Market Street, turn below the square and come down again, with two stops on the way. The donkey
 ## steers and the axle follows, as on a real cart. They wait for whoever is in the way.
 
-const ROUND := [[-47.4, 104.0], [-47.6, 92.0], [-48.0, 80.0], [-48.2, 62.0], [-48.2, 46.0], [-48.2, 34.0], [-47.6, 26.6], [-44.0, 21.6], [-38.0, 20.6], [-30.0, 21.0], [-24.6, 25.0], [-22.8, 32.0], [-22.8, 48.0], [-23.0, 64.0], [-24.4, 74.6], [-29.0, 78.8], [-36.0, 79.6], [-43.0, 82.0], [-47.0, 88.0], [-47.4, 104.0]]
-const STOPS := [[-48.2, 36.6, 26.0], [-31.5, 20.9, 14.0], [-22.8, 47.0, 18.0]]       ## x, z, seconds
+const ROUND := [[-47.2, 104.0], [-47.3, 92.0], [-47.4, 80.0], [-47.4, 62.0], [-47.2, 50.0], [-46.2, 42.0], [-44.78, 37.0], [-44.61, 35.04], [-45.44, 33.26], [-47.05, 32.13], [-49.01, 31.96], [-50.79, 32.79], [-51.92, 34.4], [-52.09, 36.36], [-50.5, 42.0], [-49.4, 50.0], [-49.0, 64.0], [-48.8, 80.0], [-47.9, 92.0], [-47.4, 104.0]]
+const STOPS := [[-47.35, 57.0, 22.0], [-48.95, 67.0, 26.0]]       ## x, z, seconds
 const SHAFTS := 2.34                      ## from the axle to the donkey's middle
 const PACE := 1.02
 const WHEEL := .615

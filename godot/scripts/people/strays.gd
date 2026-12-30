@@ -3,7 +3,7 @@ extends Node3D
 ## The animals that belong to the street: hens that scratch about by the gate and scatter from Lloyd's boots,
 ## and a dog that knows everybody. In the first chapters the dog keeps its distance from him as well.
 
-const FLOCKS := [[Vector3(-54.2, 6, 77.6), 6, 2.6], [Vector3(-13.5, 6, 21.5), 5, 3.0]]
+const FLOCKS := [[Vector3(-59.6, 6, 78.4), 6, 2.6], [Vector3(-13.5, 6, 21.5), 5, 3.0]]
 const HAUNTS := [[-50.6, 31.4], [-44.2, 33.0], [-53.2, 25.4], [-46.0, 14.6], [-51.6, 58.6], [-44.6, 62.8], [-52.4, 72.0], [-43.0, 40.6], [-36.4, 22.8], [-46.4, 76.4]]
 const SEEN := 32.0
 

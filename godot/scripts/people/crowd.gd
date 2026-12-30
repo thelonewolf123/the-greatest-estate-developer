@@ -28,7 +28,7 @@ const QUARTERS := {
 ## Everyone who sells something, from data/world/market.json: {"at", "seller": [[x, z, yaw]], "buyers": [[x, z, yaw]], ...}
 static var STALLS: Array = TownDressing.market().filter(func(q: Dictionary) -> bool: return q.has("sells"))
 ## Places where people stop to talk: [quarter, x, z, how many fit]
-const RINGS := [["market", -51.8, 13.4, 4], ["market", -44.4, 13.2, 3], ["market", -46.2, 25.4, 4], ["market", -52.8, 22.0, 3], ["market", -53.0, 34.4, 3], ["market", -44.6, 38.6, 4], ["market", -51.2, 42.6, 3], ["market", -45.2, 49.0, 3], ["market", -51.4, 54.4, 4], ["market", -44.8, 59.8, 3], ["market", -51.8, 62.0, 3], ["market", -45.2, 69.0, 4], ["market", -51.0, 72.8, 3], ["market", -45.4, 78.6, 3], ["market", -34.0, 22.6, 3],
+const RINGS := [["market", -51.8, 13.4, 4], ["market", -44.4, 13.2, 3], ["market", -46.2, 25.4, 4], ["market", -52.8, 22.0, 3], ["market", -54.0, 34.2, 3], ["market", -43.5, 36.4, 3], ["market", -51.2, 42.6, 3], ["market", -45.2, 49.0, 3], ["market", -51.4, 54.4, 4], ["market", -44.8, 59.8, 3], ["market", -51.8, 62.0, 3], ["market", -45.2, 69.0, 4], ["market", -51.0, 72.8, 3], ["market", -45.4, 78.6, 3], ["market", -34.0, 22.6, 3],
 	["high", 19.6, -61.0, 4], ["high", 25.0, -40.0, 3], ["high", 19.0, -14.0, 3], ["high", 30.4, -70.8, 3], ["row", -23.6, -50.0, 3], ["row", -20.4, -24.0, 3], ["west", -288.0, -127.6, 4], ["west", -272.0, -132.4, 3]]
 ## Where a walk leads: [quarter, x, z]
 const SIGHTS := [["market", -48.6, 84.0], ["market", -47.0, 60.0], ["market", -50.0, 40.0], ["market", -56.0, 27.0], ["market", -40.0, 21.0], ["market", -26.0, 24.6], ["market", -48.4, 12.6], ["market", -4.0, 23.4], ["market", -46.0, 72.0],
