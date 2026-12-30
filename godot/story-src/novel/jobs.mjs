@@ -41,7 +41,7 @@ export default [
   ],
   steps: [
    ['stake', 'Pick up five bundles at the woodpile', ['cross', [-6, -5]], 1, 'Split and bound, by the guild yard. Five, not four.'],
-   ['stake', 'Stack them by Marta’s door', ['lane', [8.5, 8]], 1, 'Dry side up, off the wet ground.'],
+   ['stake', 'Stack them by Marta’s door', ['lane', [8, 7.5]], 1, 'Dry side up, off the wet ground.'],
   ],
   work: [[T('Five bundles. The cheapest advertising I will ever buy.', { mood: 'grin' })], [J('A lord’s son carrying firewood. The street is staring, my lord.'), L('Let it stare. Then let it talk.')]],
   done: [
@@ -108,8 +108,8 @@ export default [
    L('Dig out the wheel, then put something under it. Stand back.'),
   ],
   steps: [
-   ['attack', 'Dig out the sunken wheel', ['arch', [8, -3]], 3, 'Clear the mud from in front of the wheel, not behind it.'],
-   ['stake', 'Lay planks under the wheel', ['arch', [7, -1.5]], 1, 'Planks spread the load, like a road does.'],
+   ['attack', 'Dig out the sunken wheel', ['arch', [7.4, -4.6]], 3, 'Clear the mud from in front of the wheel, not behind it.'],
+   ['stake', 'Lay planks under the wheel', ['arch', [5.8, -5]], 1, 'Planks spread the load, like a road does.'],
   ],
   work: [[J('You dig faster than the soldiers do.'), L('Practice.')], [P('Carter Hob', 'She’s rolling! She’s rolling!', { mood: 'grin' })]],
   done: [

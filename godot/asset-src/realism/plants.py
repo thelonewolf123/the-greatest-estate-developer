@@ -152,7 +152,7 @@ def spruce_tree(name, seed, height, girth, radius, tint, whorls=19, bare=.07, dr
         def ao(p):
             rr = np.linalg.norm(p[:, [0, 2]], axis=1); R = np.maximum(shape(np.clip(p[:, 1], height * bare, height * .98)), .12); q = np.clip(rr / R, 0, 1.1); return np.clip(.13 + .72 * q ** 1.7 + .30 * np.clip(p[:, 1] / height - .62, 0, 1), .1, 1)
         pl.solid(M, ao=lambda p, n: ao(p) * .8 + .08, sway=lambda p: np.clip(p[:, 1] / height - .3, 0, 1) * .2, moss=lambda p, n: np.clip(1 - p[:, 1] / 1.2, 0, 1) * .8)
-        W = whorls if lod == 0 else 10
+        W = whorls if lod == 0 else (18 if height > 9 else 14)
         for i in range(W):
             t0 = (i + r.random() * .5) / W; m = (6 if t0 < .8 else 4) if lod == 0 else 5; a0 = i * 1.1
             for j in range(m):
@@ -163,7 +163,8 @@ def spruce_tree(name, seed, height, girth, radius, tint, whorls=19, bare=.07, dr
                 if lod == 0:
                     roll = r.normal(0, .15)
                     for q in (roll, 1.0 + roll): pl.card(b, up, side * math.cos(q) + np.cross(up, side) * math.sin(q), L, w * (1 if q < .7 else .72), "spruce", tt, nrm, ao, (.02, .5), .30, 2 if L > .7 else 1, droop)
-                else: pl.card(b, up, side + UP * r.normal(.1, .3), L, w, "spruce", tt, nrm, ao, (.02, .5), .30, 1, 0)
+                else:                                       # one card a branch: turned well out of the level, or nobody at eye height sees it
+                    q = (1 if (i + j) % 2 else -1) * r.uniform(.72, 1.12); pl.card(b, up, side * math.cos(q) + np.cross(up, side) * math.sin(q), L, w, "spruce", tt * .93, nrm, lambda p: ao(p) * .84, (.02, .5), .30, 1, 0)
         for q in range(2 if lod == 0 else 1): a = q * 1.57; pl.card(np.array([height * lean[0], height * .84, height * lean[1]]), UP, np.array([math.cos(a), 0, math.sin(a)]), height * .17, .55, "spruce", tint, lambda p: p * [1, 0, 1] + UP * .6, 1.0, (.3, .6), .3)
         pl.save(name + ("" if lod == 0 else "_b"))
 

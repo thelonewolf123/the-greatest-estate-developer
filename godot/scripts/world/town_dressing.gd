@@ -155,7 +155,7 @@ func _square() -> void:
 	# Round the market stalls.
 	for q in [["crate_cabbages",-58.2,18.4,.3],["sack_grain",-58.3,17.5,1.0],["basket_onions",-54.0,16.1,.4],["barrel_apples",-58.0,24.0,0.0],["crate",-58.3,22.9,.2],["basket_eggs",-54.0,24.1,.0],["crate_carrots",-38.0,18.0,-.2],["sack",-38.0,17.2,.4],["barrel",-42.0,16.2,.0],
 			["handcart_sacks",-60.4,20.6,1.2],["wagon",-38.2,24.6,1.45],["hay_bale",-36.4,26.6,.3],["notice_board",-55.6,14.2,.35],["stone_bench",-52.4,29.6,PI],["stone_bench",-43.6,29.6,PI],["water_pump",-57.6,28.6,.8],["trough",-59.0,30.4,.1],["hitching_post",-40.6,13.6,.0],["hay_heap",-60.6,16.0,.0],
-			["milestone",-51.2,91.6,0.0],["cart_hay",-58.6,84.2,.5],["barrel",-54.6,86.0,0.0],["crate",-54.7,85.1,.2],["timber_pile",-41.4,84.8,1.5],
+			["milestone",-51.2,91.6,0.0],["cart_hay",-58.6,84.2,.5],["barrel",-54.6,86.0,0.0],["crate",-54.7,85.1,.2],
 			["cart",-34.0,-62.2,1.5],["trough",5.0,-61.6,0.0],["hitching_post",7.6,-61.5,0.0],["stone_bench",10.4,-83.0,0.0],["stone_bench",33.6,-83.0,0.0],["archery_target",-66.0,-90.2,.0],["archery_target",-63.6,-90.2,.0],["weapon_rack",-47.0,-90.0,.0],
 			["stone_bench",16.6,31.2,0.0],["stone_bench",31.4,31.2,0.0],["scaffold",-39.9,72.0,PI/2]]:
 		g.call(q[0],q[1],q[2],q[3])

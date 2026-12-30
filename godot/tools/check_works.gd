@@ -53,6 +53,13 @@ func _ready() -> void:
 	main.story.set_physics_process(false)
 	var e: Dictionary = Sim.world.flags.estate
 	var same := 0
+	var shut := 0
+	var body := CapsuleShape3D.new()
+	body.radius = .32
+	body.height = 1.3
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = body
+	ask.collision_mask = 1
 	var far := 0
 	for i in Data.quests.size():
 		var q: Dictionary = Data.quests[i]
@@ -69,6 +76,13 @@ func _ready() -> void:
 				for count in strokes:
 					var off: Vector2 = Game.Estate.step_offset(q.id, plan[stage], count)
 					var spot: Vector3 = Game.world.place_position(q.at) + Vector3(off.x, 0, off.y)
+					await get_tree().physics_frame
+					await get_tree().physics_frame
+					ask.transform.origin = Vector3(spot.x, Game.height_at(spot.x, spot.z) + 1.15, spot.z)
+					var hit: Array = sites.get_world_3d().direct_space_state.intersect_shape(ask, 4)
+					if hit.any(func(h: Dictionary) -> bool: return h.collider is StaticBody3D):
+						shut += 1
+						print("W   NO ROOM to stand for %s step %d stroke %d at %s (%s)" % [q.id, stage + 1, count, q.at, hit.map(func(h: Dictionary) -> String: return str(h.collider.get_parent().name))])
 					var last: bool = stage == plan.size() - 1 and count == strokes - 1
 					if last:                       # the job is finished, the next not begun
 						e.done[q.id] = true
@@ -90,5 +104,5 @@ func _ready() -> void:
 					print("W %-12s step %d/%d stroke %d  %s  %d things  %s" % [q.id, stage + 1, plan.size(), count, "SAME        " if gap == INF else "new %5.1f m " % gap, now.size(), str(plan[stage][1]).left(50)])
 					was = now
 		else: e.done[q.id] = true
-	print("W done, strokes that change nothing: ", same, ", that change something only further than ", NEAR, " m off: ", far)
+	print("W done, strokes that change nothing: ", same, ", that change something only further than ", NEAR, " m off: ", far, ", marks with no room to stand: ", shut)
 	get_tree().quit(0)
