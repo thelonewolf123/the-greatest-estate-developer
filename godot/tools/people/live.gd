@@ -22,7 +22,7 @@ func _ready() -> void:
 			get_parent().add_child.call_deferred(main)
 			for i in 20: await get_tree().physics_frame
 			Game.mode = mode
-			main._start(true)
+			main.menus._start(true)
 			for i in 40: await get_tree().physics_frame
 		if v.has("quest") and mode == "novel": Game.story.debug_jump(str(v.quest))
 		if v.has("quest") and mode == "open": Game.story.go(str(v.quest))
@@ -46,9 +46,42 @@ func _ready() -> void:
 			var t := Transform3D(Basis(Vector3.UP, it.global_rotation.y), it.global_position)
 			cam.look_at_from_position(t * Vector3(e[0], e[1], e[2]), t * Vector3(a[0], a[1], a[2]))
 			print("TRACK ", v.track, " ", it.global_position, " out ", c.cart.out, " seats ", c.seats.size())
+		if v.has("play"):                          # through the game's own camera: [yaw, pitch] in degrees
+			main.rig.first_person = bool(v.get("eyes", true))
+			main.rig.camera.current = true
+			main.player.camera_rig.yaw = deg_to_rad(v.play[0])
+			main.player.camera_rig.pitch = deg_to_rad(v.play[1])
 		cam.reset_physics_interpolation()
-		for layer in main.find_children("*", "CanvasLayer", true, false): layer.visible = bool(v.get("hud", false))
+		if v.get("hud", false): await _as_player(main, v.has("talk"))
+		else:
+			for layer in main.find_children("*", "CanvasLayer", true, false): layer.visible = false
 		main.player.visible = v.has("lloyd")
+		if v.get("open", "") == "journal": main.menus.open_journal()
+		if v.get("open", "") == "pause": main.menus.open_pause()
+		if v.get("open", "") == "settings":
+			main.menus.open_pause()
+			main.menus._on_settings_from_pause()
+		if v.get("open", "") == "board":
+			var site: Dictionary = Sim.world.flags.estate
+			site.stage = EstateLife.START.get(str(v.board), 2)
+			print("BOARD ", (get_tree().get_first_node_in_group("site_board") as SiteBoard).offer(str(v.board), site))
+		for act: String in v.get("press", []):     # keys the player would press, by action name
+			for down in [true, false]:
+				var ev := InputEventAction.new()
+				ev.action = act
+				ev.pressed = down
+				Input.parse_input_event(ev)
+				for i in 6: await get_tree().process_frame
+		for size: Array in v.get("windows", []):   # the same moment in windows of other shapes
+			get_window().size = Vector2i(size[0], size[1])
+			for i in 30: await get_tree().physics_frame
+			get_tree().root.disable_3d = false
+			RenderingServer.render_loop_enabled = true
+			for i in 4: await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%dx%d.png" % [args[0], v.name, size[0], size[1]])
+			print("SHOT ", v.name, " ", size, " fov ", main.rig.camera.fov, "")
+			RenderingServer.render_loop_enabled = false
+		if v.has("windows"): continue
 		for n in int(v.get("shots", 1)):
 			for i in (int(v.get("every", 60)) if n else int(v.get("settle", 30))): await get_tree().physics_frame
 			get_tree().root.disable_3d = false
@@ -64,3 +97,20 @@ func _ready() -> void:
 				if m.out and m.quarter in ["market", ""]: by[m.role] = by.get(m.role, []) + [m.clip]
 			print("CROWD ", v.name, " level ", Crowd.here.level, " ", by)
 	get_tree().quit()
+
+
+## As the player has the screen: talk through what is being said, then leave everything as it is.
+func _as_player(main: Node, talking: bool) -> void:
+	for i in 500:
+		if talking: break
+		if not main.dialogue.is_open():
+			for k in 6: await get_tree().process_frame
+			if not main.dialogue.is_open(): break
+		Input.action_press("advance")
+		for k in 2: await get_tree().process_frame
+		Input.action_release("advance")
+		for k in 3: await get_tree().process_frame
+	for c in main.get_children():
+		if c is PrologueSet: c._show(false)
+	get_tree().paused = false
+	print("PLAYER locked ", main.player.input_locked, " quest ", Game.story.current().get("id", ""))
