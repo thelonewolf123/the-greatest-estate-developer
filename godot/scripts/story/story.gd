@@ -188,7 +188,7 @@ func _stage(lines: Array, quest: Dictionary, part: String, on_done: Callable) ->
 				var waiting := quest.duplicate()
 				waiting["type"] = "talk"
 				waiting["target"] = npc.npc_id
-				waiting["objective"] = "Talk to %s" % npc.display_name
+				waiting["objective"] = "Talk to %s at %s" % [npc.display_name, _place_near(npc.home)]
 				Events.objective_changed.emit(waiting)
 			_tick_staged()  # already beside them and calm: play now
 
@@ -336,6 +336,20 @@ func _subtitles_busy() -> bool:
 ## chapter's place; the two of them arrive together.
 func _walks_along(npc: NPC, part: String) -> bool:
 	return npc.escort and part == "intro"
+
+
+## The name of the place nearest a point ("Manor Court"), for goals like "Talk to the Baron at …".
+func _place_near(p: Vector3) -> String:
+	var best := ""
+	var best_d := INF
+	for key in Data.places:
+		var at: Array = (Data.places[key] as Dictionary).get("at", [])
+		if at.size() < 2: continue
+		var d := Vector2(float(at[0]) - p.x, float(at[1]) - p.z).length()
+		if d < best_d:
+			best_d = d
+			best = str((Data.places[key] as Dictionary).get("name", key))
+	return best
 
 
 func _place_label(key: String) -> String:
