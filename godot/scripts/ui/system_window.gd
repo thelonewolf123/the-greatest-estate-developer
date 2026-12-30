@@ -899,6 +899,12 @@ func _sound(name: String) -> void:
 # --- per frame ----------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	# Presses that arrive without an input event (a pad poll, the playtest
+	# driver) still close the window, once per frame.
+	if _phase != 0 and _auto <= 0.0 and Input.is_action_just_pressed("advance") \
+			and _consumed_frame != Engine.get_process_frames():
+		_consumed_frame = Engine.get_process_frames()
+		advance()
 	var want_dim := 0.0
 	if _phase == 1 and _auto <= 0.0:
 		want_dim = 0.55 if _dialogue_open() else 1.0
