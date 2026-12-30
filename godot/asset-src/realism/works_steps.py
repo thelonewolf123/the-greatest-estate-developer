@@ -535,6 +535,254 @@ def steel_lid():
     for x in (-.45, 0, .45): v = np.linspace(.0, 1, 9); y = .16 * np.sin(v * pi) ** .6 + .035; G = np.stack([np.stack([0 * v + x + e * .045, y, v * d], 1) for e in (-1, 1)]); m.grid(G, G[..., [0, 2]], "iron", STEEL(m, 2.0), True, .05, flip=True); rivets(m, [(x, float(np.interp(t, v, y)) + .002, t * d) for t in (.15, .4, .65, .88)], "y", .012)
     return m
 
+# --- Marez: the shoreline, the drains, the levee and its engines ---------------------------------------------------
+GREENBAMBOO = [dye("#847c55"), dye("#6e7044"), dye("#8f865c")]
+def shore_peg():
+    """One stake of the line Lloyd marks along the water's edge, its red rag, and two metres of string to the next. Its meta holds where they go."""
+    m = Mesh(411); m.beam((0, -.35, 0), (.015, .82, 0), .055, .055, tint=pine(m), rough=.004, bevel=.01); m.box((.012, .70, 0), (.062, .07, .062), "paint", dye("#b5382c", "paint")); m.tube(sag((.01, .60, 0), (2.0, .60, 0), .07, 6), .005, 4, "linen", dye("#efe6d0", "linen"), caps=False); m.cloth(np.array([[[.02, .80, .03], [.02, .66, .03]], [[.13, .78, .06], [.11, .66, .05]], [[.22, .72, .03], [.20, .62, .04]]]), .003, "linen", dye("#c23b2e", "linen")); return m
+def shore_ring():
+    t = np.linspace(0, tau, 721); r = np.linspace(3, 22, 400); P_ = []
+    for a in t: x, z = np.cos(a) * r, np.sin(a) * r; f = _shore("swamp", x[None], z[None])[0]; i = int(np.argmax(f > 1.02)); P_.append((x[i], z[i]))
+    P_ = np.array(P_); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P_, axis=0), axis=1))]); n = int(d[-1] / 2.0); s_ = np.linspace(0, d[-1], n + 1)[:-1]; q = np.stack([np.interp(s_, d, P_[:, i]) for i in (0, 1)], 1); nx = np.roll(q, -1, 0) - q; return [round(float(v), 3) for a, b in zip(q, nx) for v in (a[0], a[1], math.atan2(-b[1], b[0]), np.linalg.norm(b) / 2.0)]
+
+def depth_staff():
+    """A gauge driven into the bed: two metres, every hand's breadth black or white, a brass collar slid to today's water."""
+    m = Mesh(412); [m.box((0, .10 * i + .05, 0), (.10, .10, .035), "paint", dye("#efe9dc" if i % 2 else "#26282a", "paint"), None, .004, "y") for i in range(20)]; [m.slab((.056, .5 * i, 0), (.012, .02, .05), "paint", dye("#c23b2e", "paint")) for i in range(1, 4)]; m.box((0, .78, 0), (.125, .05, .055), "brass", dye(P.BRASS, "brass"), None, .008); m.beam((-.02, -.4, -.06), (-.02, 1.2, -.05), .07, .06, tint=vary(m, 1.0)); return m
+
+def bamboo_drain():
+    """A hollow bamboo planted in the peat: a metre and a half of its eleven stand out of a cone of sand, cut square and open at the top."""
+    m = Mesh(413); r = .095; H = 1.52; c = GREENBAMBOO[0]; y = [0, .02, .32, .335, .35, .68, .695, .71, 1.05, 1.065, 1.08, H]; k = [1, 1, .97, 1.10, .97, .95, 1.08, .95, .93, 1.05, .93, .92]
+    m.lathe([(r * a, b) for a, b in zip(k, y)], 9, "smooth", c, hard=60, grime=.12); m.lathe([(r * .92, H), (r * .70, H + .001)], 9, "smooth", dye("#d9cc94")); m.lathe([(r * .70, H), (r * .66, H - .30), (.0002, H - .30)][::-1], 9, "smooth", dye("#2a2412"), hard=60); m.grid(*(lambda g: (g, g[..., :2]))(np.stack([np.stack([np.cos(t_ := np.linspace(0, tau, 10)) * r * q, 0 * t_ + yy, np.sin(t_) * r * q], 1) for q, yy in ((.70, H), (.62, H - .35))])), "smooth", dye("#6b5a30"), True, 0, flip=True)
+    heap(m, (0, 0, 0), .46, .27, "sand", (.62, .56, .47), 13, 4); return m
+
+def drain_hole():
+    """Ten metres straight down, as wide as a hand: a black hole, its rim whitened with lime, a numbered peg."""
+    m = Mesh(414); m.lathe([(.0002, .052), (.105, .052), (.13, .066), (.17, .062), (.21, .040), (.30, .01)][::1], 13, "soil", BLACK * 1.1, wobble=.08); m.lathe([(.0002, .058), (.10, .058)], 13, "smooth", dye("#040404")); A = np.linspace(0, tau, 19); G = np.stack([np.stack([np.cos(A) * r_ * (1 + .05 * np.sin(A * 5)), 0 * A + .070, np.sin(A) * r_ * (1 + .05 * np.sin(A * 5))], 1) for r_ in (.205, .255)]); m.grid(G, G[..., [0, 2]], "smooth", dye("#efeadd"), flip=False); m.grid(G, G[..., [0, 2]], "smooth", dye("#efeadd"), flip=True); m.beam((.36, -.1, .05), (.36, .42, .05), .04, .04, tint=pine(m)); m.cloth(np.array([[[.37, .40, .05], [.37, .31, .05]], [[.46, .39, .07], [.45, .31, .06]], [[.53, .36, .05], [.52, .29, .05]]]), .003, "linen", dye("#d9b24a", "linen")); return m
+
+def peat(flat=False):
+    """5.5 by 4.25 of drained marsh: heaved black peat with water standing in its hollows; or the same after Ppodong has rolled over it."""
+    m = Mesh(415 + flat); X, Z = (np.linspace(-2.75, 2.75, 17), np.linspace(-2.125, 2.125, 14)) if not flat else (np.linspace(-2.75, 2.75, 13), np.linspace(-2.125, 2.125, 7)); near = lambda U, V: np.clip(np.minimum(2.75 - np.abs(U), 2.125 - np.abs(V)) / .5, 0, 1)
+    if flat: ground_grid(m, X, Z, lambda U, V: .045 + .012 * np.cos(U * tau / .92) * near(U, V), "soil", lambda U, V, n: BLACK * (1.05 + .10 * n[..., None] + .08 * np.cos(U * tau / .92)[..., None]), .004, 7, .05); return m
+    U, V = np.meshgrid(X, Z, indexing="ij"); n = 0; wu, wv = (U + 2.75) / 5.5, (V + 2.125) / 4.25                      # runs on into the next tile without a seam
+    for a, b, k in ((0, 0, (1 - wu) * (1 - wv)), (5.5, 0, wu * (1 - wv)), (0, 4.25, (1 - wu) * wv), (5.5, 4.25, wu * wv)): q = np.stack([(U - a).ravel(), 0 * U.ravel(), (V - b).ravel()], 1); n = n + k * (noise3(q, 1.0, 8).reshape(U.shape) + .5 * noise3(q, 3.4, 9).reshape(U.shape))
+    n = n / np.sqrt((1 - wu) ** 2 + wu ** 2) / np.sqrt((1 - wv) ** 2 + wv ** 2) * .9; Y = .115 + .15 * n; m.grid(np.stack([U, Y, V], 2), np.stack([U, V], 2), "soil", BLACK * (1.0 + .25 * n[..., None]) * np.clip(.6 + Y[..., None] * 4, .5, 1), True, np.clip(.5 - Y * 3, 0, .5), flip=True)
+    for i in range(16): r = m.rng.uniform(.06, .20); m.stone((m.rng.uniform(-2.5, 2.5), .13 + r * .2, m.rng.uniform(-1.9, 1.9)), (r * 1.5, r, r * 1.2), "soil", BLACK * m.rng.uniform(.9, 1.4), rot_y(m.rng.uniform(0, 6)), 2, .3, .35)
+    for i in range(10): x, z, a = m.rng.uniform(-2.5, 2.5), m.rng.uniform(-1.9, 1.9), m.rng.uniform(0, tau); m.tube([(x, .08, z), (x + math.cos(a) * .2, .20, z + math.sin(a) * .2), (x + math.cos(a) * .45, .10, z + math.sin(a) * .45)], [.012, .010, .004], 4, "bark", (.40, .33, .25), caps=False)
+    return m
+
+WA, WB = np.array([0, -.62, -3.25]), np.array([0, 1.98, -7.25])          # foot and head of a screw's shaft, in the site's frame
+WL = float(np.linalg.norm(WB - WA)); WY = (WB - WA) / WL
+SHAFT = np.array([0, 2.72, -7.52])                                        # the line shaft that drives all six
+def ww_screw():
+    """An Archimedes screw, 4.8 long up +y: an oak shaft, one long blade of steamed ash wound round it, iron hoops, and the peg wheel that turns it."""
+    m = Mesh(421); m.tube([(0, -.10, 0), (0, WL + .25, 0)], .075, 8, "oak", vary(m, 1.2)); R = .40; n = int(7.5 * 14); t = np.linspace(0, 1, n + 1); a = t * 7.5 * tau; y = .12 + t * (WL - .45)
+    G = np.stack([np.stack([np.cos(a) * r, y, np.sin(a) * r], 1) for r in (.07, R)]); m.grid(G, np.stack([np.stack([a * .25, 0 * a], 1), np.stack([a * .25, 0 * a + R], 1)]), "oak", vary(m, 1.7), True, .2, flip=True); m.grid(G - [0, .022, 0], np.stack([np.stack([a * .25, 0 * a], 1), np.stack([a * .25, 0 * a + R], 1)]), "oak", vary(m, 1.3), True, .25, flip=False); E = np.stack([G[1] - [0, .022, 0], G[1]]); m.grid(E, E[..., [0, 1]], "iron", vary(m, 1.3), True, .1, flip=True)
+    m.lathe([(.0002, -.035), (.40, -.035), (.40, .035), (.0002, .035)], 14, "oak", vary(m, 1.3), (0, WL + .06, 0), grime=.1); m.lathe([(.405, -.03), (.415, -.03), (.415, .03), (.405, .03)], 14, "iron", vary(m, 1.0), (0, WL + .06, 0)); [m.tube([(math.cos(b) * .33, WL + .09, math.sin(b) * .33), (math.cos(b) * .33, WL + .23, math.sin(b) * .33)], .020, 5, "oak", vary(m, 1.9)) for b in np.linspace(0, tau, 15)[:-1]]; return m
+
+def ww_trough():
+    """What that screw lies in: a half-round of staves from the ditch up the bank, hooped, on trestles, with a lip at its head over the launder."""
+    m = Mesh(422); Rm = np.column_stack([[1, 0, 0], WY, np.cross([1.0, 0, 0], WY)]); A = np.linspace(-.20, pi + .20, 12)                        # local: x across, y along, z = up out of the trough... towards the sky
+    up = np.cross([1.0, 0, 0], WY); up = up if up[1] > 0 else -up
+    with m.push(WA, np.column_stack([[1, 0, 0], WY, np.cross([1.0, 0, 0], WY)])):
+        s_ = 1 if (np.cross([1.0, 0, 0], WY) @ up) > 0 else -1
+        for a, b in zip(A[:-1], A[1:]):
+            c = (a + b) / 2; x, z = math.cos(c) * .455, -s_ * math.sin(c) * .455; m.bar((x, WL * .5 - .06, z), (.122, WL - .12, .034), "oak", vary(m, 1.15), rot_y(math.atan2(-z, x) + pi / 2), .006, "y", .004, 3, .3)
+        for y in (.35, 1.6, 2.9, 4.2): t = np.linspace(-.24, pi + .24, 13); m.tube(np.stack([np.cos(t) * .482, 0 * t + y, -s_ * np.sin(t) * .482], 1), .016, 4, "iron", vary(m, 1.0)); m.bar((0, y, s_ * .13), (1.06, .09, .09), "oak", vary(m, 1.1), None, .012, "x") if y in (.35, 4.2) else None
+    for t in (.42, .80):
+        p = WA + (WB - WA) * t
+        for e in (-1, 1): m.beam((e * .60, max(-.1, p[1] - 1.7), p[2] + .05), (e * .50, p[1] + .10, p[2]), .10, .10, tint=vary(m, .95), rough=.01, grime=.3)
+        m.beam((-.66, p[1] - .52, p[2]), (.66, p[1] - .52, p[2]), .11, .12, tint=vary(m, 1.0), rough=.01, grime=.2)
+    m.box((0, WB[1] - .50, WB[2] - .30), (.80, .035, .62), "oak", vary(m, 1.2), rot_x(-.12), .008, "z", .004, 1, .3); return m
+
+def ww_frame():
+    """The timber along the crest of the levee: a launder that catches what six screws lift and runs it west, and seven trestles that carry the line shaft."""
+    m = Mesh(423); x0, x1 = -9.15, 7.4
+    for a, b in zip(np.linspace(x0, x1, 5)[:-1], np.linspace(x0, x1, 5)[1:]):
+        L = b - a - .02; c = (a + b) / 2; m.bar((c, 1.30, -7.95), (L, .05, .74), "oak", vary(m, 1.0), None, .008, "x", .008, 4, .4); [m.bar((c, 1.50, -7.95 + e * .39), (L, .44, .05), "oak", vary(m, 1.2), None, .008, "x", .008, 4, .25) for e in (-1, 1)]
+    for x in np.arange(-8.6, 7.4, 1.3): m.bar((x, 1.24, -7.95), (.10, .09, 1.0), "oak", vary(m, 1.0), None, .01, "z"); [m.bar((x, 1.48, -7.95 + e * .44), (.08, .50, .06), "oak", vary(m, 1.05), None, .01, "y") for e in (-1, 1)]
+    for x in (-8.7, -7.3, -4.9, -2.45, 0, 2.45, 4.9, 7.2):
+        for z in (-8.62, -7.10): m.beam((x, 1.2, z), (x, 2.60, SHAFT[2] + (z + 7.86) * .28), .13, .13, tint=vary(m, 1.05), rough=.010, grime=.15)
+        m.beam((x, 2.58, SHAFT[2] - .42), (x, 2.58, SHAFT[2] + .42), .15, .14, tint=vary(m, 1.1), rough=.008); m.box((x, SHAFT[1], SHAFT[2]), (.14, .20, .26), "iron", vary(m, .9), None, .015)
+    return m
+
+def ww_shaft():
+    """The line shaft, along x, round its own middle: iron-hooped oak with a lantern pinion over each screw."""
+    m = Mesh(424); m.tube([(-9.6, 0, 0), (-1, 0, 0), (7.4, 0, 0)], .085, 9, "oak", vary(m, 1.25))
+    for i in range(6):
+        x = -6.0 + 2.4 * i
+        for e in (-1, 1): m.lathe([(.0002, -.022), (.24, -.022), (.24, .022), (.0002, .022)], 12, "oak", vary(m, 1.4), (x + .32 + e * .13, 0, 0), rot_z(pi / 2))
+        for b in np.linspace(0, tau, 10)[:-1]: m.tube([(x + .20, math.cos(b) * .19, math.sin(b) * .19), (x + .44, math.cos(b) * .19, math.sin(b) * .19)], .018, 5, "oak", vary(m, 1.8), caps=False)
+    for x in np.arange(-8, 7.4, 1.2): m.lathe([(.086, -.03), (.097, -.03), (.097, .03), (.086, .03)], 9, "iron", vary(m, 1.0), (x, 0, 0), rot_z(pi / 2))
+    return m
+
+def ww_wheel():
+    """The waterwheel, 4.7 across and 1.1 wide, round its own middle, axle along x: twin rims, eight pairs of arms, twenty-four floats, all of new timber."""
+    m = Mesh(425); R, w = 2.35, .52; new = lambda v=1.0: pine(m, .82 * v)
+    m.tube([(-1.05, 0, 0), (1.1, 0, 0)], .16, 10, "oak", vary(m, 1.2)); [m.lathe([(.162, -.05), (.18, -.05), (.18, .05), (.162, .05)], 10, "iron", vary(m, 1.0), (x, 0, 0), rot_z(pi / 2)) for x in (-.8, -.25, .25, .8)]
+    A = np.linspace(0, tau, 25)
+    for e in (-1, 1):
+        for a, b in zip(A[:-1], A[1:]): c = (a + b) / 2; m.bar((e * w, math.sin(c) * (R - .30), math.cos(c) * (R - .30)), (.07, .20, (R - .20) * tau / 24 * 1.02), "oak", new(), rot_x(-c + pi / 2) @ np.eye(3), .012, "z", .004, 1, .15) if False else m.beam((e * w, math.sin(a) * (R - .32), math.cos(a) * (R - .32)), (e * w, math.sin(b) * (R - .32), math.cos(b) * (R - .32)), .075, .22, tint=new(), rough=.004, up=(0, math.sin(c), math.cos(c)), bevel=.01, step=2)
+        for i in range(8): a = i * tau / 8 + .1; m.beam((e * (w - .16), 0, 0), (e * (w - .02), math.sin(a) * (R - .34), math.cos(a) * (R - .34)), .085, .12, tint=new(.9), rough=.006, up=(1, 0, 0), step=2)
+    for a in A[:-1]: m.box((0, math.sin(a) * (R - .16), math.cos(a) * (R - .16)), (1.12, .035, .50), "oak", new(1.05), rot_x(-a), .006, "x", .006, 2, .25); m.bar((0, math.sin(a) * (R - .34) , math.cos(a) * (R - .34)), (1.10, .07, .06), "oak", new(.9), rot_x(-a), .008, "x")
+    return m
+
+def ww_race():
+    """The tributary's race that turns the wheel: a stone flume 1.35 wide inside, its water higher than the sunken fields; a pier each side for the axle, a culvert at either end."""
+    m = Mesh(426); g = weather(0, (), .7, .9); xi, xo = .68, 1.06; z0, z1 = -5.2, 5.0
+    for e in (-1, 1): block(m, *sorted((e * xi, e * xo)), -.05, .92, z0, z1, .33, .85, "xX", tint=GREY, grime=g); L = split(m.rng, z0, z1, 1.0); [m.bar((e * (xi + xo) / 2, .98, (a + b) / 2), (.50, .13, b - a - .012), "cut", np.clip(GREY * 1.1 * m.rng.uniform(.9, 1.08), 0, 1), None, .025, "z", .008, 1, .3) for a, b in zip(L[:-1], L[1:])]; block(m, *sorted((e * (xi + .02), e * (xo + .16))), .9, 2.30, -.42, .42, .36, .5, "xXzZ", top=True, tint=GREY * 1.02, grime=.25); m.box((e * (xi + .30), 2.40, 0), (.34, .22, .44), "oak", vary(m, 1.0), None, .02)
+    for q, zz in ((1, z1), (-1, z0)):
+        with m.push((0, 0, zz)): block(m, -1.5, 1.5, -.05, 1.36, -.28 if q > 0 else 0, 0 if q > 0 else .28, .36, .6, "xXzZ", top=True, tint=GREY, grime=g); m.flat([(-xi, .15, -q * .29), (xi, .15, -q * .29), (xi, .95, -q * .29), (-xi, .95, -q * .29)], (0, 0, -q), "smooth", dye("#060808")); arch(m, 0, .72, xi - .06, xi + .20, *sorted((-q * .30, -q * .28)), 9, faces=(-q,), soffit=0, tint=GREY * 1.06, grime=.3, squash=.6)
+    m.flat([(-xi, .05, z0), (xi, .05, z0), (xi, .05, z1), (-xi, .05, z1)], (0, 1, 0), "gravel", tn(.6), grime=.6); return m
+
+def ww_ditch():
+    """The basin all the drains run to: 19 metres of stone-faced ditch a metre deep, 1.7 wide, coped, bank side towards -z. Its water is put in by the game."""
+    m = Mesh(427); x0, x1, z0, z1, d = -9.4, 9.4, -4.02, -2.30, 1.02; wet = lambda p: np.clip(.55 - (p[:, 1] + .3) * .9, .1, .8)
+    for z, q in ((z0, 1), (z1, -1)): coursed(m, Frame((0, 0, z), (q, 0, 0)), [(a, b, x0, x0, x1, x1) for a, b in ((-d, -.66), (-.66, -.33), (-.33, .03))], .95, tint=GREY * .92, grime=wet)
+    for x, q in ((x0, 1), (x1, -1)): coursed(m, Frame((x, 0, 0), (0, 0, -q)), [(a, b, *([-z1, -z1, -z0, -z0] if q > 0 else [z0, z0, z1, z1])) for a, b in ((-d, -.5), (-.5, .03))], .8, tint=GREY * .92, grime=wet)
+    for z, q in ((z0 - .16, -1), (z1 + .16, 1)): L = split(m.rng, x0 - .2, x1 + .2, 1.05); [m.bar(((a + b) / 2, .055, z), (b - a - .012, .13, .38), "cut", np.clip(GREY * 1.08 * m.rng.uniform(.88, 1.08), 0, 1), rot_y(m.rng.uniform(-.008, .008)), .025, "x", .008, 1, .3) for a, b in zip(L[:-1], L[1:])]
+    for x, q in ((x0 - .16, -1), (x1 + .16, 1)): m.bar((x, .055, (z0 + z1) / 2), (.34, .13, z1 - z0), "cut", GREY * 1.05, None, .025, "z", .008, 1, .3)
+    m.flat([(x0, -d, z0), (x1, -d, z0), (x1, -d, z1), (x0, -d, z1)], (0, 1, 0), "gravel", tn(.55), grime=.6)
+    for x in (-7.2, -2.4, 2.4, 7.2): m.lathe([(.13, 0), (.16, 0), (.16, .22), (.13, .22)], 10, "smooth", GREENBAMBOO[1], (x, -.20, z1 + .06), rot_x(-pi / 2)); m.lathe([(.0002, .16), (.13, .16)], 10, "smooth", dye("#0a0a08"), (x, -.20, z1 + .02), rot_x(-pi / 2))       # the field drains come in here
+    return m
+
+def ww_levee():
+    """The levee: 19 metres of rolled earth under sod, a path along its crest."""
+    m = Mesh(428); X = np.linspace(-8.95, 10.6, 33); Z = np.array([-12.6, -12.2, -11.4, -10.5, -9.7, -9.2, -8.5, -7.6, -7.0, -6.4, -5.7, -5.0, -4.6, -4.36]); H = np.array([-.08, .0, .42, .95, 1.34, 1.42, 1.40, 1.36, 1.24, .98, .58, .22, .08, .02]); U, V = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), V.ravel()], 1); n = noise3(q, .8, 5).reshape(U.shape); end = np.clip((10.6 - U) / 2.4, 0, 1); end = end * end * (3 - 2 * end); Y = H * end + .05 * n * np.clip(H * 2, 0, 1) * end - .06 * (1 - end); path = np.exp(-((V + 8.9) / .55) ** 2)[..., None]; m.grid(np.stack([U, Y, V], 2), np.stack([U, V - Y * .6], 2), "grass", np.clip(np.array([.45, .465, .375]) * (1 + .20 * noise3(q, .45, 8).reshape(U.shape)[..., None]) * (1 - .18 * path), 0, 1), True, np.clip(.12 + .30 * noise3(q, .7, 9).reshape(U.shape) + .4 * path[..., 0], 0, .7), flip=True)
+    Yy = H * 1.0; G = np.stack([np.stack([0 * Z - 8.95, np.minimum(Yy, y), Z], 1) for y in (-.1, 9)]); m.grid(G, G[..., [2, 1]], "soil", BLACK * 1.4, True, .2, flip=False); return m
+
+
+# --- the tenants' plots -------------------------------------------------------------------------------------------
+def level_staff():
+    """How far the peat has sunk: an old pile that used to stand level with the ground, its painted ring now knee-high in the air, and a graduated board beside it."""
+    m = Mesh(431); m.tube([(0, -.3, 0), (.01, .30, 0), (0, .72, .01)], [.13, .125, .12], 10, "bark", tn(.8), grime=.3); m.lathe([(.122, .70), (.10, .722), (.0002, .725)], 10, "oak", vary(m, 1.4)); m.lathe([(.127, .50), (.132, .51), (.132, .565), (.127, .575)], 12, "paint", dye("#c23b2e", "paint")); heap(m, (0, .0, 0), .42, .10, "soil", BLACK * 1.2, 12, 3, 8)
+    with m.push((.36, 0, 0)): [m.box((0, .10 * i + .05, 0), (.10, .10, .025), "paint", dye("#efe9dc" if i % 2 else "#26282a", "paint"), None, .003, "y") for i in range(14)]; m.beam((0, -.2, -.04), (0, 1.45, -.04), .05, .04, tint=pine(m)); m.tube([(-.36, .545, .12), (0, .545, .02)], .006, 4, "linen", dye("#efe8d6", "linen"), caps=False)
+    return m
+
+def border_stone():
+    """The old march between Frontera and Lacona: a leaning stone nobody had looked at for a hundred years, a line cut across its head."""
+    m = Mesh(432)
+    with m.push((0, 0, 0), rot_z(.09) @ rot_x(-.05)): m.stone((0, .34, 0), (.50, 1.10, .34), "rock", GRANITE, rot_y(.1), 7, .10, .82, .55); m.slab((0, .895, 0), (.40, .012, .035), "smooth", dye("#2a2723")); m.slab((0, .62, .178), (.20, .025, .012), "smooth", dye("#3a352e"), rot_z(.05)); m.slab((0, .62, .178), (.025, .20, .012), "smooth", dye("#3a352e"), rot_z(.05))
+    heap(m, (0, 0, 0), .45, .07, "grass", np.array([.44, .46, .37]), 12, 3); return m
+
+def border_pole():
+    """A claim in wine red and gold: the viscount's pennant on a lance stuck in the soil."""
+    m = Mesh(433); m.tube([(0, -.2, 0), (.01, 1.3, 0), (0, 2.75, 0)], [.022, .020, .016], 7, "oak", vary(m, 1.5)); m.lathe([(.018, 2.72), (.034, 2.80), (.012, 2.95), (.0002, 3.0)], 6, "iron", vary(m, 1.8)); U, V = np.meshgrid(np.linspace(0, 1, 12), np.linspace(0, 1, 5), indexing="ij"); w = .46 * (1 - .82 * U); G = np.stack([.02 + U * 1.15, 2.66 - V * w - .16 * U ** 1.5 - .06 * np.sin(U * 7), .10 * np.sin(U * 6.5) * U], 2); m.cloth(G, .004, "linen", np.where(((V < .14) | (V > .86))[..., None], dye(P.GOLD, "linen"), dye("#6d1f33", "linen"))); return m
+
+def onions():
+    """A bed of ripe onions, 4.25 along z: red-brown bulbs half out of the black soil, their necks gone over."""
+    m = Mesh(434); K = []; leafc = [np.array([.42, .47, .24]), np.array([.50, .48, .24]), np.array([.36, .43, .24])]
+    for x in (-.47, 0, .47):
+        for i in range(12):
+            z = -2.0 + 4.0 / 11 * i + m.rng.uniform(-.05, .05); xx = x + m.rng.uniform(-.04, .04); r = m.rng.uniform(.048, .066); y = .115; c = np.clip(dye("#a8653a") * m.rng.uniform(.85, 1.12), 0, 1); m.lathe([(r * .75, -.02), (r, r * .55), (r * .72, r * 1.25), (r * .22, r * 1.75), (r * .16, r * 2.3)], 7, "smooth", c, (xx, y, z)); a0 = m.rng.uniform(0, tau); top = np.array([xx, y + r * 2.1, z])
+            for k in range(5): a = a0 + m.rng.uniform(-.9, .9) + (pi if k == 4 else 0); d = np.array([math.cos(a), m.rng.uniform(.25, 1.3) if k < 3 else .1, math.sin(a)]); K.append((top - UP * .02, d, m.rng.uniform(.20, .34), .020, .55, leafc[k % 3] * m.rng.uniform(.85, 1.1)))
+    kites(m, K); return m
+
+def reg_desk():
+    """The register: a trestle with a green cloth, the great book open, a red pad for thumbs, a list already half full of prints, pulled onions in a trug, a bench for the queue."""
+    m = Mesh(435); put(m, P.trestle(5, 1.7, .72, .78), (0, 0, 0), pi / 2); U, V = np.meshgrid(np.linspace(-.86, .86, 12), np.linspace(0, 1, 9), indexing="ij"); L = V * 1.06 - .30; Y = np.where(L < .37, .790, .790 - (L - .37)); Z = np.where(L < .37, L, .372 + .015 * np.sin(U * 9) * np.clip((L - .37) * 4, 0, 1)); m.cloth(np.stack([U, Y, Z], 2), .006, "linen", dye("#3f5c40", "linen"))
+    put(m, P.ledger(3, True, .30, .40), (-.18, .797, .02), .04); put(m, P.inkwell(4), (.26, .797, -.12)); m.box((.42, .803, .12), (.13, .018, .10), "brass", dye(P.BRASS, "brass"), None, .004); m.slab((.42, .814, .12), (.11, .004, .08), "linen", dye("#a8241c", "linen")); P.sheet(m, (.62, .796, -.02), .24, .34, .12, .008, dye("#e9e1cb"), 9)
+    for i in range(11): m.lathe([(.011, .0), (.0002, .001)], 7, "smooth", dye("#a8241c"), (.54 + .055 * (i % 3) + .02 * (i // 6), .8015, -.14 + .062 * (i // 3)), wobble=.2)
+    for i in range(14): P.sheet(m, (-.64 + m.rng.uniform(-.006, .006), .796 + i * .0045, .04), .22, .30, m.rng.uniform(-.07, .07), .008, dye("#e8dcbc", v=m.rng.uniform(.88, 1.05)), 4 if i == 13 else 0)
+    with P.coarse(.7): put(m, P.basket(4, .26, .16, None, True, 1.35), (1.25, 0, .25)); [put(m, P.onion(i), (1.25 + .13 * math.cos(i * 2.4) * (i % 3) * .9, .14 + .04 * (i % 2), .25 + .11 * math.sin(i * 2.4) * (i % 3) * .9), i, 1.35) for i in range(9)]
+    put(m, P.bench(4, 1.5), (0, 0, 1.15), pi / 2); put(m, P.stool(5), (-.1, 0, -.70)); return m
+
+
+# --- the Prona: sheep that will not drink, and what comes down from the dye works -------------------------------------------
+def sheep(down=False):
+    """A ewe in full wool, .85 at the shoulder, front +z, head up and turned away; or with her nose down in the trough."""
+    m = Mesh(441 + down); wool, face = dye("#ddd2ba"), dye("#3a302a")
+    def fluff(D, P_): k = 1 + .075 * noise3(D.reshape(-1, 3), 5.0, 3).reshape(D.shape[:2]) + .060 * noise3(D.reshape(-1, 3), 10, 4).reshape(D.shape[:2]); return P_ * k[..., None] * np.array([1, 1.0, 1])
+    blob(m, (0, .60, 0), (.50, .50, .94), "linen", lambda D: wool * np.clip(.72 + .35 * D[..., 1:2] + .16 * noise3(D.reshape(-1, 3), 9, 5).reshape(D.shape[:2])[..., None], .45, 1.05), 17, 24, fluff, .03, 2.0)
+    nk = [(0, .72, .34), (.05, .86, .50), (.08, .94, .56)] if not down else [(0, .64, .36), (0, .50, .58), (0, .38, .70)]; m.tube(nk, [.17, .13, .10], 10, "linen", wool * .92, caps=False); hd = np.array(nk[-1]); yaw, pit = (.55, .35) if not down else (0, 1.05)
+    with m.push(hd, rot_y(yaw) @ rot_x(pit)):
+        blob(m, (0, .0, .08), (.155, .17, .27), "smooth", lambda D: face * (1 + .10 * D[..., 1:2]), 9, 11, lambda D, P_: P_ * np.stack([1 - .35 * np.clip(D[..., 2], 0, 1), 1 - .30 * np.clip(D[..., 2], 0, 1), 0 * D[..., 0] + 1], 2), .02); blob(m, (0, .085, -.01), (.15, .10, .15), "linen", wool, 6, 9, fluff, .05, 3.0)
+        for s_ in (-1, 1): leaf(m, (s_ * .065, .03, .0), (s_, -.12, -.1), .13, .055, .3, face * 1.1, .3, 3); m.lathe([(.013, 0), (.009, .006), (.0002, .008)], 6, "smooth", dye("#c79a3a"), (s_ * .066, .035, .10), rot_y(s_ * 1.3) @ rot_x(pi / 2))
+    for x in (-.12, .12):
+        for z in (-.30, .27): m.tube([(x * .9, .42, z), (x, .24, z + .01), (x, .05, z)], [.062, .032, .028], 7, "smooth", face, caps=False); m.lathe([(.034, 0), (.032, .05), (.0002, .055)], 7, "smooth", dye("#1c1714"), (x, 0, z))
+    blob(m, (0, .58, -.47), (.10, .22, .09), "linen", wool * .9, 5, 7, fluff, .05); return m
+
+def pulp():
+    """What the dye works throws away: skins and stones of Radona fruit in a raft of violet froth."""
+    m = Mesh(443); n = 30; A = np.linspace(0, tau, n + 1); R = np.array([0, .5, .85, 1.0]); U, B = np.meshgrid(R, A, indexing="ij"); w = 1 + .35 * noise3(np.stack([np.cos(B).ravel() * 1.6, np.sin(B).ravel() * 1.6, 0 * B.ravel()], 1), 1.0, 17).reshape(B.shape) + .22 * noise3(np.stack([np.cos(B).ravel() * 6, np.sin(B).ravel() * 6, 0 * B.ravel()], 1), 1.0, 18).reshape(B.shape) * U; w[:, -1] = w[:, 0]; X, Z = U * w * np.cos(B) * .8, U * w * np.sin(B) * .42; q = np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1); f = noise3(q, 6, 3).reshape(X.shape); m.grid(np.stack([X, .012 * (1 - U ** 6) + .008 * f, Z], 2), np.stack([X, Z], 2) * 3, "plaster", np.clip(dye("#9a6a96", "plaster") * (1 + .15 * f[..., None] - .25 * U[..., None]), 0, 1), True, 0, flip=True)
+    for i in range(24): a, d = m.rng.uniform(0, tau), math.sqrt(m.rng.random()) * 1.15; r = m.rng.uniform(.030, .052); c = np.clip(dye(["#5a1a4a", "#7a2a58", "#3f1238"][i % 3]) * m.rng.uniform(.9, 1.2), 0, 1); m.lathe([(r * .5, -.01), (r, .006), (r * .8, r * .55), (.0002, r * .75)], 7, "smooth", c, (math.cos(a) * d * .8, .008, math.sin(a) * d * .42), wobble=.12)
+    return m
+
+def cask_leak():
+    """A burst cask on the bank with the viscount's mark burnt in its head, and a purple tongue running out of it to the water at +z."""
+    m = Mesh(444); b = P.barrel(7, .86, .29, lying=True); put(m, b, (0, 0, 0), .35); t = np.linspace(0, 1, 13); w = .16 + .20 * np.sin(t * 3.0) + .05 * np.sin(t * 13); cx = .25 + .12 * np.sin(t * 5); z = .22 + 1.45 * t; G = np.stack([np.stack([cx + e * w * .5, 0 * t + .014, z], 1) for e in (-1, 1)]); m.grid(G, G[..., [0, 2]], "smooth", dye("#5a1a4a"), flip=False); m.grid(G, G[..., [0, 2]], "smooth", dye("#5a1a4a"), flip=True)
+    for i in range(26): r = m.rng.uniform(.026, .045); a = m.rng.random(); m.lathe([(r * .6, 0), (r, r * .6), (r * .7, r * 1.4), (.0002, r * 1.7)], 7, "smooth", np.clip(dye(["#5a1a4a", "#7a2a58", "#4a1540"][i % 3]) * m.rng.uniform(.9, 1.25), 0, 1), (.25 + m.rng.normal(0, .22), .012, .25 + a * 1.2), wobble=.1)
+    return m
+
+
+# --- reservoir and purification works ------------------------------------------------------------------------------
+def cist_dig():
+    """The basin being dug, at its full depth of 1.15: beaten banks of clay thrown up all round, a gap and a ramp at the left front where the barrows go. Shallower, it is this squashed."""
+    m = Mesh(451); X = np.unique(np.concatenate([np.linspace(-9.0, 9.0, 37), [-6.6, 6.6]])); Z = np.unique(np.concatenate([np.linspace(-4.4, 4.6, 25), [-2.2, 2.2]])); U, V = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), V.ravel()], 1); n = noise3(q, .9, 5).reshape(U.shape); f = noise3(q, 2.6, 6).reshape(U.shape); d = np.minimum(6.6 - np.abs(U), 2.2 - np.abs(V)); gap = np.clip((1.9 - np.abs(U + 4.5)) / .7, 0, 1) * (V < 0); H = np.interp(d, [-2.0, -1.7, -1.1, -.65, -.25, .0, .22, .55, 1.1, 2.2], [-.12, .02, .42, .62, .40, .04, -.50, -.98, -1.12, -1.15]); H = np.where(d < 0, H * (1 - gap) + .02 * gap, H); ramp = np.clip((V + 2.3) / 2.6, 0, 1) * -1.1; H = np.where((gap > 0) & (d >= 0), H * (1 - gap) + np.maximum(H, ramp) * gap, H); H = H + (.10 * n + .04 * f) * np.clip(np.abs(d) * 2, .15, 1) * np.where(d > 0, .35, .9) * (1 - .8 * gap * (d < 0)); wet = np.clip(-H / 1.1, 0, 1)[..., None]
+    with m.push((0, 0, 4)):
+        ends = (6.6 - np.abs(U)) < (2.2 - np.abs(V)); m.grid(np.stack([U, H, V], 2), np.stack([U + np.where(ends & (d > -.1), H * np.sign(U), 0), V + np.where(~ends & (d > -.1), H * np.sign(V), 0)], 2), "mud", np.clip((np.array([.74, .60, .48]) * (1 - wet) + np.array([.52, .43, .36]) * wet) * (1 + .12 * f[..., None]), 0, 1), True, .10, flip=True)
+        for i in range(44): x, z = m.rng.uniform(-8, 8), m.rng.choice([-1, 1]) * m.rng.uniform(2.6, 3.7); r = m.rng.uniform(.06, .24); m.stone((x, .30 * (abs(z) < 3.5) + r * .2, z), (r * 1.4, r, r), "mud" if i % 3 else "rock", np.array([.78, .62, .48]) if i % 3 else tn(.9), rot_y(m.rng.uniform(0, 6)), 2, .3, .6) if not (-6.6 < x < -2.4 and z < 0) else None
+        for x, a in ((-5.0, .05), (-4.0, -.06)): m.box((x, -.16, -1.55), (.36, .05, 3.0), "oak", pine(m, .8), rot_y(a) @ rot_x(.24), .01, "z", .012, 5, .3)
+    return m
+
+def valve_gate():
+    """Where the main comes in: a great bamboo pipe bound in steel along the tank's near wall, and between two stone cheeks the frame of a steel gate with its hand wheel. Set at the wall, x=0 its middle, front towards -z."""
+    m = Mesh(452); z = .02
+    for e in (-1, 1): block(m, *sorted((e * .44, e * .80)), .70, 1.62, z - .10, z + .46, .31, .5, "xXzZ", top=True, tint=GREY * 1.04, grime=.2); m.box((e * .40, 1.55, z + .10), (.07, 1.70, .10), "iron", STEEL(m, 1.5), None, .01, "y")
+    m.box((0, 2.42, z + .10), (.94, .12, .16), "iron", STEEL(m, 1.4), None, .012, "x"); rivets(m, [(x, 2.42, z + .018) for x in (-.40, -.25, .25, .40)], "-z", .02)
+    with m.push((0, 2.42, z - .02)): A = np.linspace(0, tau, 19); m.tube(np.stack([np.cos(A) * .34, np.sin(A) * .34, 0 * A - .16], 1), .022, 7, "iron", dye("#8a2f2b", "paint") if False else STEEL(m, 1.8), caps=False); [m.tube([(math.cos(a) * .34, math.sin(a) * .34, -.16), (-math.cos(a) * .34, -math.sin(a) * .34, -.16)], .014, 5, "iron", STEEL(m, 1.7)) for a in (.3, .3 + pi / 3, .3 + 2 * pi / 3)]; m.tube([(0, 0, .08), (0, 0, -.18)], .035, 8, "iron", STEEL(m, 1.4)); m.tube([(math.cos(.3) * .34, math.sin(.3) * .34, -.16), (math.cos(.3) * .34, math.sin(.3) * .34, -.28)], .020, 6, "oak", vary(m, 1.6))
+    path = np.array([(-6.9, .42, -.75), (-6.0, .95, -.42), (-4.6, 1.02, -.30), (-2.6, 1.02, -.28), (-1.4, 1.02, -.20), (-.86, 1.02, .08), (-.62, 1.02, .18)]); mainpipe(m, path, .21)
+    for x in (-5.5, -3.6, -1.9): m.beam((x - .32, 0, -.30), (x - .04, .84, -.29), .09, .09, tint=vary(m, 1.0)); m.beam((x + .32, 0, -.30), (x + .04, .84, -.29), .09, .09, tint=vary(m, 1.0)); m.beam((x, .82, -.62), (x, .82, .02), .10, .09, tint=vary(m, 1.0))
+    return m
+
+def mainpipe(m, path, r, segs=11, gap=1.0):
+    """Giant bamboo for water under pressure: pale green-gold, a swollen ring at every joint, a steel ring shrunk on between."""
+    path = np.asarray(path, float); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]); n = max(3, int(round(d[-1] / gap)) * 2 + 1); t = np.linspace(0, d[-1], n); c = np.stack([np.interp(t, d, path[:, i]) for i in range(3)], 1)
+    for _ in range(2): c[1:-1] = (c[:-2] + 2 * c[1:-1] + c[2:]) / 4
+    m.tube(c, r, segs, "smooth", GREENBAMBOO[0], caps=True, grime=.15)
+    for i in range(1, n - 1):
+        w = unit(c[i + 1] - c[i - 1]); X = unit(np.cross(w, [.3, .9, .2])); R = np.column_stack([X, w, np.cross(X, w)])
+        if i % 2: m.lathe([(r * 1.0, -.05), (r * 1.07, 0), (r * 1.0, .05)], segs, "smooth", GREENBAMBOO[1] * .85, c[i], R, grime=.2)
+        else: m.lathe([(r * 1.0, -.045), (r * 1.10, -.04), (r * 1.10, .04), (r * 1.0, .045)], segs, "iron", STEEL(m, 1.7), c[i], R); m.box(c[i] + R @ np.array([0, 0, r * 1.12]), (.05, .08, .05), "iron", STEEL(m, 1.5), R, .008)
+
+def valve_paddle():
+    """The gate's steel leaf with its toothed rack; let down it stands in the frame, turned up it hangs above."""
+    m = Mesh(453); m.box((0, .40, .12), (.72, .80, .035), "iron", STEEL(m, 1.7), None, .006, "y"); [m.box((0, y, .098), (.72, .06, .02), "iron", STEEL(m, 1.9), None, .004, "x") for y in (.08, .40, .72)]; rivets(m, [(x, y, .086) for x in (-.30, -.1, .1, .30) for y in (.08, .40, .72)], "-z", .014); m.box((0, 1.32, .12), (.06, 1.10, .035), "iron", STEEL(m, 1.5), None, .004, "y"); [m.slab((.036, .84 + .05 * i, .12), (.02, .024, .034), "iron", STEEL(m, 1.9)) for i in range(20)]; return m
+
+def drink_spout():
+    """The first public tap in the barony: a dressed post against the tank wall, a bronze spout, a shell-shaped bowl, a tin cup on a chain. Front towards -z."""
+    m = Mesh(454); g = weather(0, (), .5, .6); block(m, -.30, .30, 0, 1.36, -.20, .22, .34, .6, "xXzZ", tint=GREY * 1.08, grime=g); moulding(m, [(-.30, .22), (.30, .22), (.30, -.20), (-.30, -.20)], [(0, 1.36), (.05, 1.40), (.05, 1.47), (-.06, 1.55), (-.22, 1.58)], .6, True, tint=GREY * 1.12, grime=.2)
+    A = np.linspace(pi, tau, 13); prof = [(.12, .40), (.30, .52), (.40, .66), (.42, .70), (.36, .70), (.32, .64), (.0002, .60)]; G = np.stack([np.stack([np.cos(A) * r, 0 * A + y, np.sin(A) * r * .95 - .18], 1) for r, y in prof]); m.grid(G, np.stack([np.repeat((A * .4)[None], 7, 0), np.repeat(np.arange(7)[:, None] * .1, 13, 1)], 2), "cut", GREY * 1.1, True, .2, flip=True)
+    if (m.n[-1] * (m.p[-1] - [0, .5, -.1])).sum(1).mean() < 0: m.n[-1] = -m.n[-1]; [arr.__setitem__(-1, arr[-1].reshape((-1, 3) + arr[-1].shape[1:])[:, ::-1].reshape(arr[-1].shape)) for arr in (m.p, m.n, m.uv, m.c, m.k)]
+    m.lathe([(.0002, 0), (.10, .0), (.10, .015), (.07, .03), (.03, .035)], 14, "brass", dye("#a8762f", "brass"), (0, 1.08, -.215), rot_x(-pi / 2)); m.tube([(0, 1.08, -.22), (0, 1.11, -.32), (0, 1.09, -.40), (0, 1.03, -.43)], [.030, .028, .026, .030], 9, "brass", dye("#a8762f", "brass")); m.lathe([(.022, .006), (.0002, .006)], 9, "smooth", dye("#151210"), (0, 1.022, -.431), rot_x(pi))
+    chain(m, (.20, 1.22, -.215), (.27, .93, -.24), .006); return m
+
+def tin_cup():
+    m = Mesh(455); m.lathe([(.0002, 0), (.036, .0), (.040, .09), (.043, .092), (.040, .092), (.035, .010), (.0002, .010)], 12, "iron", STEEL(m, 2.6)); m.tube([(.04, .078, 0), (.072, .07, 0), (.072, .03, 0), (.038, .02, 0)], .005, 5, "iron", STEEL(m, 2.4)); return m
+
+def aq_pipe():
+    """The line itself, six metres of it on top of the aqueduct: giant bamboo .8 across, bound with steel rings, strapped down on stone cradles that ride the channel's walls."""
+    m = Mesh(456); Y = 17.10; mainpipe(m, [(-3.0, Y, 0), (-1, Y, 0), (1, Y, 0), (3.0, Y, 0)], .40, 13, 1.0)
+    for x in (-2.0, 0, 2.0): t = np.clip(LIME * m.rng.uniform(.9, 1.02), 0, 1); m.box((x, 16.66, 0), (.42, .24, 1.62), "cut", t, None, .03, "z", .008, 2, .2); [m.box((x, 16.88, e * .52), (.36, .24, .34), "cut", t, rot_x(-e * .35), .03, "x", .008, 1, .15) for e in (-1, 1)]; m.tube([(x, 16.80, -.66), (x, 17.20, -.43), (x, 17.53, 0), (x, 17.20, .43), (x, 16.80, .66)], .020, 5, "iron", STEEL(m, 1.4), caps=False)
+    return m
+
+def bamboo_stack():
+    """Poles cut to length, waiting to be planted: eleven, tied, on two bearers, five metres of each to be seen."""
+    m = Mesh(461); [m.beam((x, .05, -.62), (x, .05, .62), .12, .10, tint=vary(m, .9), rough=.01) for x in (-1.6, 1.6)]
+    for i, (z, y) in enumerate([(-.42 + .21 * k, .20) for k in range(5)] + [(-.315 + .21 * k, .38) for k in range(4)] + [(-.105, .56), (.105, .56)]): r = .092; e = m.rng.uniform(-.12, .12); m.tube([(-2.5 + e, y, z), (0, y, z), (2.5 + e, y, z)], [r, r * .97, r * .92], 8, "smooth", GREENBAMBOO[i % 3], caps=False, grime=.12); [m.lathe([(r * .99, -.02), (r * 1.09, 0), (r * .99, .02)], 8, "smooth", GREENBAMBOO[(i + 1) % 3] * .85, (x + e, y, z), rot_z(pi / 2)) for x in (-1.9, -.7, .5, 1.7)]; [m.lathe([(r * .93, 0), (r * .64, .001)], 8, "smooth", dye("#d9cc94"), (s_ * 2.5 + e, y, z), rot_z(-s_ * pi / 2)) for s_ in (-1, 1)]; [m.lathe([(r * .66, .0005), (.0002, .001)], 8, "smooth", dye("#171308"), (s_ * 2.5 + e, y, z), rot_z(-s_ * pi / 2)) for s_ in (-1, 1)]
+    for x in (-1.3, 1.3): A = np.linspace(0, tau, 13); m.tube(np.stack([0 * A + x, .38 + np.sin(A) * np.where(np.abs(np.cos(A)) > .6, .27, .30), np.cos(A) * .52], 1), .011, 4, "straw", dye(BURLAP, "straw"), caps=False)
+    return m
+
+def peat_core():
+    """A sample out of the swamp, a metre long in its split pipe: black peat, a grey band, wood, and clay at the bottom. Lies along z on two pegs."""
+    m = Mesh(462); A = np.linspace(pi, tau, 8); G = np.stack([np.stack([np.cos(A) * .075, np.sin(A) * .075, 0 * A + z], 1) for z in (-.55, .55)]); m.grid(G, G[..., [2, 0]], "iron", STEEL(m, 1.4), True, .1, flip=False); m.grid(G, G[..., [2, 0]], "iron", STEEL(m, 1.2), True, .1, flip=True)
+    for a, b, c in ((-.52, -.12, BLACK), (-.12, .02, np.array([.44, .43, .42])), (.02, .24, BLACK * 1.25), (.24, .52, np.array([.56, .47, .38]))): t = np.linspace(a, b, 4); m.tube(np.stack([0 * t, .010 + 0 * t, t], 1), .060, 8, "soil", c * 1.2, grime=.1)
+    for z in (-.42, .42): [m.beam((e * .10, -.40, z), (-e * .06, -.02, z), .025, .025, tint=pine(m)) for e in (-1, 1)]
+    return m
+
+def ghost_water():
+    """A water level to come: a sheet 13.4 by 5.2 with ripples in it, for the light."""
+    m = Mesh(463); ground_grid(m, np.linspace(-6.7, 6.7, 15), np.linspace(-2.6, 2.6, 7), lambda U, V: 0 * U, "smooth", (.5, .5, .5), .02, 4); return m
+
 def loose_heap(kind):
     """What the carts tipped beside the job, a shovel in it."""
     m = Mesh(325); h = {"sand": ("sand", (.62, .56, .46), 1.35, .72, 0, None), "gravel": ("gravel", (.60, .58, .55), 1.25, .62, 40, "rock"), "peat": ("soil", BLACK * 1.1, 1.3, .60, 20, None)}[kind]; heap(m, (0, 0, 0), h[2], h[3], h[0], h[1], 20, 7, h[4], .06, h[5]); put(m, P.shovel(5), (.55, .28, .3), rot_x(.25) @ rot_z(.3)); return m
@@ -550,6 +798,12 @@ STEPS = {
     "ice_daub": (ice_daub, dict(around=lambda: ice_lit(4.25, 0, 1.19), fill=.035)), "ice_skin": (ice_skin, dict(ground=0)), "ice_tray": (ice_tray, dict(around=lambda: ice_lit(3.38, .81, 0), fill=.035)), "ice_tray_top": (ice_tray_top, dict(light=False)), "sod_stack": (sod_stack, dict(around=lambda: ice_lit(0, 0, 0), fill=.06)), "ice_bale": (ice_bale, dict(around=lambda: ice_lit(-1.5, 0, 2.2), fill=.045)), "ice_tools": (ice_tools, dict(around=lambda: ice_lit(0, 0, 0), fill=.045)),
     "slot_wall": (slot_wall, dict(rays=60, around=lambda: lab_lit(.05), fill=.022)), "slot_broken": (slot_broken, dict(rays=60, around=lambda: lab_lit(.05), fill=.022)), "steel_wall": (steel_wall, dict(rays=60, around=lambda: lab_lit(.05), fill=.05)), "gas_vent": (gas_vent, dict(light=False)), "dig_hole": (dig_hole, dict(rays=60, around=lambda: lab_lit(.05), fill=.022)),
     "prison_front": (prison_front, dict(ground=0)), "prison_bars": (prison_bars, dict(ground=0)), "prison_panel": (prison_panel, dict(ground=0)), "lever_base": (lever_base, dict(ground=0)), "lever_arm": (lever_arm, {}), "steel_chest": (steel_chest, dict(ground=0)), "steel_lid": (steel_lid, {}),
+    "shore_peg": (shore_peg, dict(ground=0, meta_=shore_ring)), "depth_staff": (depth_staff, dict(ground=0)), "bamboo_drain": (bamboo_drain, dict(ground=0)), "drain_hole": (drain_hole, dict(ground=0)), "peat_rough": (peat, {}), "peat_flat": (lambda: peat(True), {}),
+    "ww_screw": (ww_screw, {}), "ww_trough": (ww_trough, {}), "ww_frame": (ww_frame, dict(ground=1.3)), "ww_shaft": (ww_shaft, {}), "ww_wheel": (ww_wheel, {}), "ww_race": (ww_race, dict(ground=0)), "ww_ditch": (ww_ditch, {}), "ww_levee": (ww_levee, dict(ground=0)),
+    "level_staff": (level_staff, dict(ground=0)), "border_stone": (border_stone, dict(ground=0)), "border_pole": (border_pole, dict(ground=0)), "onions": (onions, dict(ground=.1)), "reg_desk": (reg_desk, dict(ground=0)),
+    "sheep": (sheep, dict(ground=0)), "sheep_down": (lambda: sheep(True), dict(ground=0)), "pulp": (pulp, dict(light=False)), "cask_leak": (cask_leak, dict(ground=0)),
+    "cist_dig": (cist_dig, {}), "cist_basin": (lambda: W.basin(1.1), {}), "valve_gate": (valve_gate, dict(ground=0)), "valve_paddle": (valve_paddle, {}), "drink_spout": (drink_spout, dict(ground=0)), "tin_cup": (tin_cup, {}), "aq_pipe": (aq_pipe, dict(ground=16.4)),
+    "bamboo_stack": (bamboo_stack, dict(ground=0)), "peat_core": (peat_core, dict(ground=-.4)), "ghost_water": (ghost_water, dict(light=False)), "heap_peat": (lambda: loose_heap("peat"), dict(ground=0)),
 #STEPS
 }
 

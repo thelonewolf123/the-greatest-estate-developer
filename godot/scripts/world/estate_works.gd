@@ -21,7 +21,7 @@ const FELLED := {
 ## Where the grass gives way, from the site's own middle: [x0, z0, x1, z1].
 const BARE := {
 	"ice": [[-8.6, -9.5, 8.6, 7.6]], "marez": [[-16.5, -15, 16.5, 15]], "ditch": [[-11.2, -8.8, 11.2, 8.8]],
-	"farm": [[-11.2, -8.8, 11.2, 8.8]], "cistern": [[-8.6, -1, 8.6, 8.6]], "filter": [[-14, 0, 8, 8]],
+	"farm": [[-11.2, -8.8, 11.2, 8.8]], "cistern": [[-9, -1, 9, 9]], "filter": [[-14, -.4, 8, 8]],
 	"radona": [[-7.4, -.2, 7.4, 8.2]], "dye": [[-7.4, -3.6, 7.4, 8.2]], "capua": [[-13, .6, 13, 14]],
 	"arches": [[35, -7, 41, 2.2]], "cave": [[-7.2, -5, 8.6, 5]], "lacona": [[-7, -10, 7, 10]],
 }
@@ -163,6 +163,9 @@ const WATER := {
 	"channel": [Vector3(2.6, 1.1, .9), Vector3(.012, .045, .048), 1.0, Vector2(1.5, .1)],
 	"swamp": [Vector3(20, 17, 24), Vector3(.034, .036, .013), .22, Vector2(.01, .02)],
 	"silt": [Vector3(11, 14, 20), Vector3(.120, .085, .048), .45, Vector2(.03, .04)],
+	"race": [Vector3(2.6, 1.1, .9), Vector3(.012, .045, .048), 1.0, Vector2(.1, 1.5)],
+	"hint": [Vector3(4.2, 5.0, 2.6), Vector3(.034, .030, .044), .7, Vector2(.05, .11)],
+	"tainted": [Vector3(5.8, 10.5, 4.4), Vector3(.070, .020, .054), .65, Vector2(.08, .08)],
 	"dyed": [Vector3(7, 16, 6), Vector3(.105, .012, .062), .6, Vector2(.10, .04)],
 }
 
@@ -431,16 +434,15 @@ static func _underground(node: GeometryInstance3D) -> void:
 # --- the sites ---------------------------------------------------------------------------
 
 static func site(id: String, state: int, root: Node3D, estate: Dictionary, job := "") -> void:
-	_fell(id, state > 0 or id in ["radona", "cave", "farm"])
+	_fell(id, state > 0 or id in ["radona", "cave", "farm", "ditch"])
 	match id:
-		"arches": _arches(root, state)
+		"arches": _arches(root, strokes(estate, job, "span"), strokes(estate, job, "flow"))
 		"ice": _icehouse(root, estate, job)
-		"marez", "ditch", "farm": _marsh(id, root, state, estate.done.has("drain"), estate.done.has("migration"))
-		"cistern": _reservoir(root, state)
-		"filter": _purification(root, state)
-		"radona": _prona(root, state, estate.get("polluted", false))
-		"dye": _wharf(root, estate.get("polluted", false))
-		"capua": _tarn(root)
+		"cistern": _reservoir(root, strokes(estate, job, "reservoir"))
+		"filter": _purification(root, strokes(estate, job, "flow"), estate.done.has("span"))
+		"radona": _prona(root, strokes(estate, job, "river"), estate.get("polluted", false))
+		"dye": _wharf(root, estate.get("polluted", false) or strokes(estate, job, "river") >= 0)
+		"capua": _tarn(root, strokes(estate, job, "reservoir"))
 		"lacona": _court(root)
 
 
@@ -452,61 +454,68 @@ static func bare(id: String, _state: int, _estate: Dictionary, at: Vector3) -> A
 
 
 ## Three tiers of arches on the line of the plan, 17 metres high: a pier every six metres from
-## -30 to 30, a water tower at each end. 0 pegs, 2 footings, 3 the piers, 4 the first arches on
-## their centring, 5 the second tier begun, 10 all of it up, 12 the water let in, 20 cleared up.
-static func _arches(root: Node3D, state: int) -> void:
+## -30 to 30, a water tower at each end. span: 0 pegs, 1 footings, 2 to 4 the piers rising a third at a
+## stroke, 5 the first arches on their centring, 6 the first tier closed and the second begun, done: all
+## of it up and the bamboo main going on. flow: the main laid from tower to tower; 1 and on, running.
+static func _arches(root: Node3D, span: int, flow: int) -> void:
 	const Z := -4.0
-	if state < 2:
+	if span < 1:
 		var pegs := []
 		for i in range(-5, 6): pegs.append(_at(i * 6.0, _ground(root, i * 6.0, Z), Z, .06 * (i % 3)))
 		_many(root, "survey_stakes", pegs, 90)
 		_strew(root, [["survey_arrow", 3, Z + 1.3, .4], ["survey_arrow", 3, Z - 1.3, 1], ["survey_arrow", -3, Z + 1.3, 2], ["survey_arrow", -3, Z - 1.3, 0], ["ashlar_pile", 11, .4, .3], ["ashlar_pile", 14.5, 1.0, -.2], ["timber_pile", -10, .5, .1], ["wheelbarrow", -7, .8, .8]], 110)
 		return
-	var full := state >= 10
+	var full := span >= DONE
 	var ends := [_at(-38.05, 0, Z), _at(38.05, 0, Z)]
-	if state >= 3:
-		var piers := []
-		for i in range(-4, 5): piers.append(_at(i * 6.0, 0, Z, PI if i % 2 else 0.0))
-		_runs(root, "aq_pier", piers, 3, FAR_ARCHES)
-		_many(root, "aq_pier_deep", [_at(-30, 0, Z), _at(30, 0, Z, PI)], FAR_ARCHES)
-		_many(root, "aq_tower_low", ends, FAR_ARCHES)
-	else:
+	if span < 4:
 		var stubs := []
 		for i in range(-5, 6): stubs.append(_at(i * 6.0, _ground(root, i * 6.0, Z), Z, PI if i % 2 else 0.0))
 		_many(root, "aq_stub", stubs, 220)
-		_ghost(root, "aq_pier", _at(0, 0, Z))
+	if span >= 2:
+		var sunk: float = [0.0, 0.0, -2.30, -1.10][span] if span < 4 else 0.0          # what isn't built yet is still in the ground
+		var piers := []
+		for i in range(-4, 5): piers.append(_at(i * 6.0, sunk, Z, PI if i % 2 else 0.0))
+		_runs(root, "aq_pier", piers, 3, FAR_ARCHES)
+		_many(root, "aq_pier_deep", [_at(-30, sunk, Z), _at(30, sunk, Z, PI)], FAR_ARCHES)
+	if span >= 4: _many(root, "aq_tower_low", ends, FAR_ARCHES)
+	else: _ghost(root, "aq_pier", _at(0, 0, Z), 90, .5 if span == 1 else 1.1 if span == 2 else 2.3)
 	# which of the twelve bays are closed, tier by tier
-	var one: Array = range(-6, 6) if state >= 5 else ([-6, -5, -4, 3, 4, 5] if state == 4 else [])
-	var two: Array = range(-6, 6) if full else ([-6, -5, -4, 3, 4, 5] if state == 5 else [])
-	_runs(root, "aq_arch", one.map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, PI if i % 2 else 0.0)), 4, FAR_ARCHES)
-	_runs(root, "aq_arch2", two.map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, 0.0 if i % 2 else PI)), 6, FAR_ARCHES)
-	if state >= 5: _runs(root, "aq_pier2", range(-5, 6).map(func(i: int) -> Transform3D: return _at(i * 6.0, 0, Z, PI if i % 2 else 0.0)), 6, FAR_ARCHES)
+	const SIDES := [-6, -5, -4, 3, 4, 5]
+	var one: Array = range(-6, 6) if span >= 6 else (SIDES if span == 5 else [])
+	var two: Array = range(-6, 6) if full else (SIDES if span == 6 else [])
+	_runs(root, "aq_arch", one.map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, PI if i % 2 else 0.0)), 3, FAR_ARCHES)
+	_runs(root, "aq_arch2", two.map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, 0.0 if i % 2 else PI)), 4, FAR_ARCHES)
+	if span >= 6: _runs(root, "aq_pier2", range(-5, 6).map(func(i: int) -> Transform3D: return _at(i * 6.0, 0, Z, PI if i % 2 else 0.0)), 4, FAR_ARCHES)
 	if full:
-		_runs(root, "aq_top", range(-6, 6).map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, PI if i % 3 else 0.0)), 4, FAR_ARCHES)
+		_runs(root, "aq_top", range(-6, 6).map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, PI if i % 3 else 0.0)), 3, FAR_ARCHES)
+		_runs(root, "aq_pipe", range(-6, 6 if flow >= 0 else -1).map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, PI if i % 2 else 0.0)), 4, FAR_ARCHES)
 		_many(root, "aq_tower_up", ends, FAR_ARCHES)
 		_put(root, "aq_foot", ends[0], FAR_ARCHES)
 		_put(root, "aq_outlet", ends[1], 300)
-	if state >= 12:
-		_pool(root, "channel", Vector3(0, 16.2, Z), Vector2(74, .84), FAR_ARCHES)
+		if flow < 0: _ghost(root, "aq_pipe", _at(-3, 0, Z), 120)
+	if flow >= 1:
 		_fall(root, Vector3(38.05, -3.72, Z + 2.95), Vector3(0, 0, 1), 1.1, .78)
 		_surface(root, _half_round(2.42, .9), "good", Vector3(38.05, -4.5, Z + 2.35), 130)
-		_pool(root, "channel", Vector3(38.05, -4.82, Z + 9.2), Vector2(.8, 9.0))
-	if state >= 20: return
+		_pool(root, "race", Vector3(38.05, -4.82, Z + 9.2), Vector2(.8, 9.0))
+	if flow >= DONE: return
 	# --- the building yard
 	var lifts := []
 	var centres := []
 	var shores := []
-	if state == 3:
+	if span in [2, 3, 4]:
 		for i in [-2, 1]: lifts.append(_at(i * 6.0, _ground(root, i * 6.0, Z + 2.2), Z + 2.2))
-	if state == 4:
-		for i in [-3, -2, -1, 0, 1, 2]:
+	if span == 4:
+		for i in [-1, 0]: shores.append(_at(i * 6.0 + 3, 0, Z))
+		_ghost(root, "aq_centre", _at(3, 3.4, Z))
+	if span == 5:
+		for i in range(-3, 3):
 			centres.append(_at(i * 6.0 + 3, 3.4, Z))
 			shores.append(_at(i * 6.0 + 3, 0, Z))
 		for i in [-3, 2]:
 			for j in 2: lifts.append(_at(i * 6.0 + 3, j * 3.1, Z + 2.25))
 		_ghost(root, "aq_arch", _at(3, 0, Z))
-	if state == 5:
-		for i in [-3, -2, -1, 0, 1, 2]: centres.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.02, 1.02, .8)), Vector3(i * 6.0 + 3, 9.7, Z)))
+	if span == 6:
+		for i in range(-3, 3): centres.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.02, 1.02, .8)), Vector3(i * 6.0 + 3, 9.7, Z)))
 		for i in [-3, 2]:
 			for j in 4: lifts.append(_at(i * 6.0 + 3, j * 3.1, Z + 2.25))
 		_ghost(root, "aq_arch2", _at(3, 0, Z))
@@ -515,8 +524,8 @@ static func _arches(root: Node3D, state: int) -> void:
 	_many(root, "aq_centre", centres, 260)
 	_many(root, "aq_shores", shores, 160)
 	_many(root, "aq_stage", lifts, 260)
-	if state >= 3 and not full: _put(root, "crane", _at(-9, 0, .75), 260)
-	if state >= 3 and not full: _put(root, "crane", _at(15, 0, .75, .12), 260)
+	if span >= 2 and not full: _put(root, "crane", _at(-9, 0, .75), 260)
+	if span >= 2 and not full: _put(root, "crane", _at(15, 0, .75, .12), 260)
 	_strew(root, [["ashlar_pile", 10, 1.2, .3], ["ashlar_pile", -14.2, 2.6, -.2], ["stone_pile", -5.6, 1.2, .5], ["timber_pile", 19, 2.2, .1], ["plank_pile", 21.5, 1.4, 1.2], ["wheelbarrow", 6.4, .8, .8], ["carry_stone", 7.6, 0, 1.0], ["carry_stone", -4.8, -.4, .2], ["barrel_water", -12, -.6, 0], ["bucket", -11.3, -.4, 0]], 110)
 
 
@@ -645,154 +654,80 @@ static func _mound(x: float, z: float) -> float:
 	return y * pow(1.0 - b, 1.2) - .06 * b
 
 
-## Marsh, drains and tenant plots share one ground: eleven beds two metres apart, 17 long.
-## The swamp stands under water until Hamang drinks it (10), is mud until the drains work,
-## then black ploughland, and green once the tenants have come.
-static func _marsh(id: String, root: Node3D, state: int, drained: bool, sown: bool) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(id)
-	if id == "marez" and not drained:
-		_swamp(root, state < 10, rng)
+## The holding basin, about (0, 4), 14 by 6: 0 pegged out, 1 to 3 dug a third deeper at each stroke,
+## 4 lined with stone, 5 the water on its way in a hippopotamus, done: full to the brim.
+static func _reservoir(root: Node3D, n: int) -> void:
+	if n < 0: return
+	if n < 4:
+		if n == 0:
+			_many(root, "survey_stakes", [_at(-5.2, 0, 1.4), _at(5.2, 0, 1.4), _at(-5.2, 0, 7.0), _at(5.2, 0, 7.0)], 80)
+			_ghost(root, "cist_dig", Transform3D(Basis.IDENTITY.scaled(Vector3(1, .30, 1)), Vector3(0, .03, 0)), 70)
+		else: _put(root, "cist_dig", Transform3D(Basis.IDENTITY.scaled(Vector3(1, [0.0, .36, .68, 1.0][n], 1)), Vector3.ZERO), 130)
+		if n in [1, 2]: _ghost(root, "cist_dig", Transform3D(Basis.IDENTITY.scaled(Vector3(1, [0.0, .68, 1.0][n], 1)), Vector3(0, .01, 0)), 60)
+		if n == 3:
+			_pool(root, "silt", Vector3(1.6, -1.10, 4.2), Vector2(9.0, 2.6))
+			_ghost(root, "cist_basin", Transform3D.IDENTITY)
+		_strew(root, [["wheelbarrow_earth", -2.4, .4, 2.6], ["shovel", -5.6, .9, .4], ["shovel", -3.3, 1.1, 1.4], ["pick", -5.9, -.4, .9], ["stone_pile", 9.6, -.6, .4], ["ashlar_pile", 3.4, -1.9, .1], ["ashlar_pile", -9.9, 0.6, 1.4]], 80)
 		return
-	if id == "ditch" and not drained:
-		_drains(root, state)
-		return
-	var beds := []
-	var ends := []
-	var green := []
-	for i in range(-5, 6):
-		for j in 4:
-			var outer := j == 0 or j == 3
-			var at := _at(i * 2.0, .02, -6.375 + j * 4.25, (PI if j == 0 else 0.0) if outer else (PI if (i + j) % 2 else 0.0))
-			(ends if outer else beds).append(at)
-			green.append(at * Transform3D(Basis(Vector3.UP, PI if (i * 3 + j) % 4 < 2 else 0.0), Vector3.ZERO))
-	_many(root, "field_tile", beds)
-	_many(root, "field_end", ends)
-	if sown: Plants.scatter(root, "crop_row", green, 110, true)
-	var fence := []
-	for i in 7: fence.append(_at(-9.9 + i * 3.3, 0, -9.6))
-	_many(root, "rail_fence", fence, 90)
-	match id:
-		"marez":
-			_put(root, "sluice_gate", _at(0, 0, -9.0))
-			_strew(root, [["shovel", -2.6, 9.3, .5], ["bucket", -1.5, 9.4, 0], ["wheelbarrow_earth", 4.4, 9.8, 1.1], ["handcart_sacks", -8, 10.2, .3]], 80)
-		"farm":
-			if state < 10 or not sown:
-				_strew(root, [["survey_stakes", -8, 9.2, 0], ["survey_stakes", -3, 9.2, 0], ["survey_stakes", 2, 9.2, 0], ["survey_stakes", 7, 9.2, 0], ["survey_arrow", 1.5, .2, 0, .15], ["survey_arrow", -1.5, .2, 0, .15]], 80)
-			_strew(root, [["notice_board", -4.4, 9.7, 0], ["cart_hay", 6.4, 10.6, 1.4], ["rake", 9.2, 9.4, .4], ["barrel_water", -9.6, 9.6, 0], ["sack_grain", -8.8, 9.7, .6]], 80)
-		"ditch":
-			_strew(root, [["shovel", 2.6, 9.3, .5], ["brick_pile", -7.4, 9.7, .2], ["wheelbarrow", 5.4, 9.8, 1.1]], 80)
-	if sown and id != "ditch": _strew(root, [["crop_cabbages", 10.9, -4, PI / 2, .02], ["crop_cabbages", 10.9, -1, PI / 2, .02], ["crop_leeks", 10.9, 2, PI / 2, .02], ["crop_pumpkins", 10.9, 5, PI / 2, .02]], 80)
-
-
-static func _swamp(root: Node3D, wet: bool, rng: RandomNumberGenerator) -> void:
-	_put(root, "swamp_bed", Transform3D.IDENTITY, 170, false)
-	_surface(root, EstateSkin.mesh("swamp_water"), "swamp" if wet else "silt", Vector3(0, .135 if wet else .045, 0), 170)
-	var sedge := []
-	var reeds := []
-	var pads := []
-	for i in 64:
-		var a := rng.randf() * TAU
-		var edge := i % 3 != 0
-		var d := rng.randf_range(.78, .97) if edge else sqrt(rng.randf()) * .85
-		var at := Vector3(cos(a) * d * 15.4, 0, sin(a) * d * 13.6)
-		if absf(at.x) < 3.4 and absf(at.z) < 2.6: continue          # where they stand to measure it
-		sedge.append(_at(at.x, .0, at.z, rng.randf() * TAU, rng.randf_range(.7, 1.45)))
-	for i in 26:
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(.72, .99)
-		var c := Vector2(cos(a) * d * 15.2, sin(a) * d * 13.4)
-		if absf(c.x) < 4.4 and absf(c.y) < 4: continue
-		for j in 5: reeds.append(_at(c.x + rng.randf_range(-.9, .9), .02, c.y + rng.randf_range(-.8, .8), rng.randf() * TAU, rng.randf_range(.8, 1.25)))
-	for i in 26: pads.append(_at(rng.randf_range(-12, 12), .143, rng.randf_range(-10.5, 10.5), rng.randf() * TAU, rng.randf_range(.7, 1.4)))
-	Plants.scatter(root, "tussock", sedge, 100)
-	Plants.scatter(root, "reedmace", reeds, 100, true)
-	if wet:
-		_many(root, "lilies", pads, 70, false)
-		var green := []
-		for i in 44:
-			var a := rng.randf() * TAU
-			var d := sqrt(rng.randf()) * .93
-			green.append(_at(cos(a) * d * 14.6, .139 + .001 * (i % 4), sin(a) * d * 12.8, rng.randf() * TAU, rng.randf_range(.5, 2.0)))
-		_many(root, "scum", green, 100, false)
-	for q in [[-11.0, -8.6, .55], [9.8, 8.4, .48], [12.4, -3.4, .40]]: Plants.put(root, "DeadTree_1" if q[2] < .5 else "DeadTree_2", _at(q[0], 0, q[1], q[0], q[2]), 130, true)
-	_strew(root, [["survey_stakes", -1.5, 1.6, .1, .05], ["survey_arrow", 1.5, .4, 1, .05], ["survey_arrow", -1.5, -.4, 2, .05]], 70)
-	if wet:
-		var fog := _smoke(Vector3(0, .5, 0), 26, 3.4, 16.0, .13)
-		fog.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		fog.emission_box_extents = Vector3(14, .15, 12)
-		fog.gravity = Vector3(.004, .002, 0)
-		fog.initial_velocity_min = .02
-		fog.initial_velocity_max = .08
-		fog.visibility_range_end = 90
-		root.add_child(fog)
-
-
-## The drains going in: 0 pegged lines, 2 pipe trenches and the sand columns, 4 the last one down
-## and the ground weighted.
-static func _drains(root: Node3D, state: int) -> void:
-	if state < 1:
-		var lines := []
-		for i in range(-5, 6):
-			for j in 5: lines.append(_at(i * 2.0, 0, -6.4 + j * 3.2, PI / 2))
-		_many(root, "survey_stakes", lines, 80, false)
-		_strew(root, [["shovel", 3, 9.2, .5], ["pick", 3.6, 9.1, .9], ["wheelbarrow", 5, 9.6, .3], ["brick_pile", -5, 9.6, .3]], 80)
-		return
-	var trenches := []
-	var heads := []
-	for i in range(-5, 6):
-		for j in 4: trenches.append(_at(i * 2.0, .03, -6.375 + j * 4.25, 0.0 if (i + j) % 2 else PI))
-		heads.append(_at(i * 2.0 + .55, .05, 2, i * .7))
-	_many(root, "drain_tile", trenches)
-	_many(root, "sand_drain", heads, 80)
-	_put(root, "pile_driver", _at(.9, .05, -1.6 if state < 4 else 5.0, .4), 130)
-	if state < 4: _ghost(root, "sand_drain", _at(0, .06, 0, 0, 1.25), 60)
-	_strew(root, [["wheelbarrow_earth", 4.6, 9.5, .3], ["sack_slumped", -2, 9.4, .3], ["sack", -2.8, 9.6, .9], ["shovel", 3, 9.2, .5], ["brick_pile", -5, 9.6, .3]], 80)
-	if state >= 4: _many(root, "shield_spoil", [_at(6, .1, -4.2), _at(6, .1, -1.2, PI), _at(-6, .1, -5.0)], 90)
-
-
-## Tank walls and floor stand about (0, 4), 14 by 6; everything wet is a sheet between them.
-## The holding basin: 1 and 2 dug and banked with clay, 4 walled, 10 full.
-static func _reservoir(root: Node3D, state: int) -> void:
-	if state < 1: return
-	if state < 4:
-		_put(root, "pit_banks", _at(0, -.28 if state < 2 else 0.0, 0))
-		_ghost(root, "basin" if state >= 2 else "pit_banks", Transform3D.IDENTITY)
-		_strew(root, [["wheelbarrow_earth", 3.2, -.2, 2.2], ["shovel", -4.4, .4, .4], ["shovel", -5.0, .1, 1.4], ["pick", -3.6, .3, .9], ["stone_pile", 9.4, 2.5, .4], ["ashlar_pile", -9.6, 5, 1.4]], 80)
-		if state == 2: _pool(root, "silt", Vector3(0, .09, 4), Vector2(12.4, 4.6))
-		return
-	_put(root, "basin", Transform3D.IDENTITY)
+	_put(root, "cist_basin", Transform3D.IDENTITY, 130)
 	_put(root, "sluice_gate", _at(7.0, .02, 4, PI / 2))
 	_strew(root, [["barrel_water", -8.3, 1.4, 0], ["bucket", 2.2, .2, 0], ["bucket", 2.6, .35, 1], ["wheelbarrow", -9, 4, .4]], 80)
-	if state >= 10:
+	if n >= DONE:
 		_pool(root, "good", Vector3(0, .50, 4), Vector2(13.5, 5.3))
 		_fall(root, Vector3(7.42, .40, 4), Vector3.RIGHT, 1.0, .34)
-	else: _pool(root, "silt", Vector3(0, .10, 4), Vector2(13.5, 5.3))
+		_strew(root, [["bucket", 3.4, .3, .4], ["trough", 5.4, -.2, .1]], 60)
+	else:
+		_pool(root, "silt", Vector3(0, -1.03, 4), Vector2(13.5, 5.3))
+		if n == 5: _ghost(root, "ghost_water", _at(0, .50, 4), 60)
 
 
-## Settling tanks: stone, gravel, sand. 1 built and dry, 2 the sluice opened on dirty water,
-## 4 flushed, 10 running clear.
-static func _purification(root: Node3D, state: int) -> void:
-	if state < 1: return
+## Settling tanks: stone, gravel, sand, by the main that comes down from the lake. 0 built and dry, the
+## gate shut; 1 it is wound up and brown water pours through; 2 flushed clear; done: the spout runs.
+static func _purification(root: Node3D, n: int, built: bool) -> void:
+	if n < 0 and not built: return
 	_put(root, "basin", Transform3D.IDENTITY)
 	_put(root, "filter_beds", Transform3D.IDENTITY)
-	_strew(root, [["water_pump", 8.6, 1.6, -.6], ["bench", 5.2, .1, 0], ["bucket", 8.0, .8, 0], ["mug", 5.0, .1, 0, .54], ["shovel", -5.6, .2, .4]], 80)
-	if state < 2: return
-	for i in 3:
-		var clear: bool = state >= 10 or (state >= 4 and i == 2)
-		_pool(root, "good" if clear else "silt", Vector3([-4.63, 0.0, 4.63][i], [.53, .46, .39][i], 4), Vector2([4.3, 4.2, 4.3][i], 5.3))
+	var gate := _at(-3.0, 0, .84)
+	_put(root, "valve_gate", gate, 110)
+	_put(root, "valve_paddle", gate.translated(Vector3(0, 1.40 if n >= 1 else .72, 0)), 80)
+	var spout := _at(3.0, 0, 1.0)
+	_put(root, "drink_spout", spout, 90)
+	_put(root, "tin_cup", _at(3.17, 1.58, .98, .6) if n >= DONE else _at(3.28, .84, .74, 1.2), 25, false)
+	_strew(root, [["water_pump", 8.6, 1.6, -.6], ["bench", 6.2, .1, 0], ["bucket", 5.0, .3, 0], ["shovel", -5.6, -.6, .4]], 80)
+	if n == 0: _ghost(root, "valve_paddle", gate.translated(Vector3(0, 1.40, 0)), 40)
+	if n < 1: return
+	for i in 3: _pool(root, "good" if n >= 2 else "silt", Vector3([-4.63, 0.0, 4.63][i], [.53, .46, .39][i], 4), Vector2([4.3, 4.2, 4.3][i], 5.3))
+	_fall(root, Vector3(-3.0, 1.02, 1.32), Vector3.BACK, .74, .46)
 	for step in [[-8.07, 1.60, .34], [-7.57, 1.24, .34], [-7.07, .90, .38]]: _fall(root, Vector3(step[0], step[1] + .02, 4), Vector3.RIGHT, 1.5, step[2])
 	for step in [[-8.35, 1.645], [-7.85, 1.285], [-7.35, .945]]: _pool(root, "channel", Vector3(step[0], step[1], 4), Vector2(.55, 1.55), 60)
+	if n == 2: _ghost(root, "tin_cup", _at(3.0, .72, .54, .6), 20)
+	if n >= DONE:
+		_fall(root, Vector3(3.0, 1.03, .57), Vector3.FORWARD, .045, .36, 40)
+		_pool(root, "good", Vector3(3.0, .675, .70), Vector2(.62, .34), 40)
 
 
-## The Prona where it is drawn: foul and purple until the works run, then itself again.
-static func _prona(root: Node3D, state: int, foul: bool) -> void:
+## The Prona where it is drawn. The sheep know first: 0 they stand off it, 1 they are given clean water
+## in a trough and the river is plainly wrong, done: what comes down from Lacona lies on the bank.
+static func _prona(root: Node3D, n: int, foul: bool) -> void:
 	_put(root, "reach", Transform3D.IDENTITY)
 	_put(root, "river_intake", Transform3D.IDENTITY)
-	_pool(root, "dyed" if foul else "good", Vector3(0, .36, 4), Vector2(14.0, 6.2))
-	_banks(root, 4.0, 6.7, 2.75, 21, foul)
-	if state > 0 and state < 10: _strew(root, [["survey_arrow", -1.5, 0, 0], ["survey_arrow", 1.5, 0, 1]], 60)
-	if foul: _strew(root, [["barrel", 4.9, .2, 0], ["crate", -5.4, -.2, .4]], 70)
+	var bad := foul or n >= 0 and n < DONE
+	_pool(root, "dyed" if foul else "tainted" if n == 1 else "hint" if n == 0 else "good", Vector3(0, .36, 4), Vector2(14.0, 6.2))
+	_banks(root, 4.0, 6.7, 2.75, 21, bad)
+	if n == 0:
+		_many(root, "sheep", [_at(-2.9, 0, .9, 2.6), _at(-.5, 0, 1.25, 2.9), _at(-3.4, 0, -2.3, 1.2), _at(-3.9, 0, -.7, .6), _at(.5, 0, -1.2, 4.0)], 70, true)
+		_ghost(root, "trough", _at(-1.7, 0, -1.9, .1), 40)
+	if n >= 1 and bad:
+		_strew(root, [["trough", -1.7, -1.95, .1], ["bucket", -.6, -1.7, .4]], 60)
+		_many(root, "sheep_down", [_at(-2.2, 0, -1.18, PI - .1), _at(-1.4, 0, -1.12, PI + .15), _at(-1.9, 0, -2.78, .1)], 70, true)
+		_many(root, "sheep", [_at(-3.6, 0, -2.2, 1.9), _at(-.4, 0, -2.9, .3)], 70, true)
+	if bad and n != 0:
+		var rafts := []
+		for i in 9 if foul else 4: rafts.append(_at(-5.6 + i * 1.33, .372, 3.0 + 1.2 * sin(i * 2.3), i * .9, .55 + .35 * absf(sin(i * 1.7))))
+		_many(root, "pulp", rafts, 60, false)
+	if foul:
+		_put(root, "cask_leak", _at(3.1, .02, .1), 60)
+		_strew(root, [["barrel", 4.9, .2, 0], ["crate", -5.4, -.2, .4]], 70)
 
 
 ## Reeds and weeds along both banks of a reach about (0, z).
@@ -841,10 +776,10 @@ static func _wharf(root: Node3D, foul: bool) -> void:
 
 
 ## The shore of Lake Capua, and the intake the aqueduct drinks from.
-static func _tarn(root: Node3D) -> void:
+static func _tarn(root: Node3D, drawn: int) -> void:
 	_put(root, "tarn", Transform3D.IDENTITY)
 	_put(root, "headworks", _at(8.6, .02, 1.9, -.9))
-	_surface(root, EstateSkin.mesh("tarn_water"), "good", Vector3(0, .34, 0), 170)
+	_surface(root, EstateSkin.mesh("tarn_water"), "good", Vector3(0, .13 if drawn == 5 else .34, 0), 170)              # Hamang has just been
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var reeds := []

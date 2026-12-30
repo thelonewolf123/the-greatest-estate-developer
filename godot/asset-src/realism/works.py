@@ -660,7 +660,7 @@ def swamp_bed():
     """The Marez as it was: 32 by 29 of black mud with a ragged rim and hummocks that stand clear of the water at .13."""
     m = Mesh(161); X, Z = np.linspace(-18, 18, 46), np.linspace(-16.5, 16.5, 42); U, W = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); n = noise3(q, .16, 5).reshape(U.shape); f = noise3(q, .55, 6).reshape(U.shape)
     r = SHORE["swamp"](U, W); rim = np.exp(-((r - .985) / .055) ** 2) * .24; inside = np.clip((.98 - r) / .05, 0, 1); hum = np.clip(n * .9 + f * .55 - .50, 0, 1) * .62
-    Y = np.where(r > .985, rim - np.clip((r - .985) / .05, 0, 1) * .10, np.maximum(rim, .035 + .03 * f + hum) * inside + rim * (1 - inside)); wet = np.clip(1 - Y / .22, 0, 1); T = np.array([.56, .50, .42]) * (1 - .30 * wet[..., None]) * (1 + .12 * f[..., None]); m.grid(np.stack([U, Y, W], 2), np.stack([U, W], 2), "mud", T, True, .30 + .45 * np.clip(Y / .3, 0, 1), flip=True)
+    Y = np.where(r > .985, rim - np.clip((r - .985) / .05, 0, 1) * .10, np.maximum(rim, .035 + .03 * f + hum) * inside + rim * (1 - inside)); wet = np.clip((.30 - Y) / .16, 0, 1); T = np.array([.56, .50, .42]) * (1 - .62 * wet[..., None]) * (1 + .12 * f[..., None]); m.grid(np.stack([U, Y, W], 2), np.stack([U, W], 2), "mud", T, True, .30 + .45 * np.clip(Y / .3, 0, 1), flip=True)
     m.hums = [(float(a), float(b), float(c)) for a, b, c in zip(U.ravel(), Y.ravel(), W.ravel()) if b > .20 and abs(a) < 15 and abs(c) < 13.5]
     for i in range(18): a, b, c = m.hums[int(m.rng.integers(len(m.hums)))]; r_ = m.rng.uniform(.10, .30); m.stone((a + m.rng.uniform(-.4, .4), b * .8, c + m.rng.uniform(-.4, .4)), (r_ * 1.6, r_ * .8, r_), "rock", tn(m.rng.uniform(.5, .9)), rot_y(m.rng.uniform(0, 6)), 2, .2, .4, .6)
     for x, z, a, L in ((-7.5, 5.2, .5, 4.2), (6.4, -6.0, 2.3, 3.4)):                     # drowned trunks
@@ -681,8 +681,12 @@ def _shore(kind, U, W):
 SHORE = {k: (lambda U, W, k=k: _shore(k, U, W)) for k in ("swamp", "tarn")}
 
 def scum():
-    """A raft of duckweed, ragged at the edge."""
-    m = Mesh(159); A = np.linspace(0, tau, 25); R = np.array([0, .35, .7, 1.0]); U, B = np.meshgrid(R, A, indexing="ij"); w = 1 + .42 * noise3(np.stack([np.cos(B).ravel() * 1.4, np.sin(B).ravel() * 1.4, 0 * B.ravel()], 1), 1.0, 7).reshape(B.shape) + .18 * noise3(np.stack([np.cos(B).ravel() * 5, np.sin(B).ravel() * 5, 0 * B.ravel()], 1), 1.0, 8).reshape(B.shape); w[:, -1] = w[:, 0]; X, Z = U * w * np.cos(B), U * w * np.sin(B); m.grid(np.stack([X, .006 * (1 - U ** 4), Z], 2), np.stack([X, Z], 2) * 2.2, "grass", np.array([.50, .54, .30]) * (1 - .25 * U[..., None]), True, 0, flip=True); return m
+    """A raft of duckweed: a torn mat, and the little leaves that drift loose of it."""
+    m = Mesh(159); n = 44; A = np.linspace(0, tau, n + 1); R = np.array([0, .45, .80, 1.0]); U, B = np.meshgrid(R, A, indexing="ij"); on = lambda k, s_: noise3(np.stack([np.cos(B).ravel() * k, np.sin(B).ravel() * k, 0 * B.ravel() + s_], 1), 1.0, 7).reshape(B.shape); w = 1 + .46 * on(1.2, 0) + .16 * on(3.1, 3) * U ** 2 + .13 * on(11, 5) * U ** 6; w[:, -1] = w[:, 0]; X, Z = U * w * np.cos(B), U * w * np.sin(B); T = np.array([.46, .50, .28]) * (1 - .16 * U[..., None] + .20 * on(6, 9)[..., None]); m.grid(np.stack([X, .004 * (U < .9), Z], 2), np.stack([X, Z], 2) * 2.2, "grass", T, True, 0, flip=True); m.n[-1] = np.tile([0, 1.0, 0], (len(m.n[-1]), 1))
+    P_, C = [], []
+    for i in range(120):
+        a = m.rng.uniform(0, tau); e = float(np.interp(a, A, w[-1])); d = e * (1 + abs(m.rng.normal(0, .16))) + .01; r = m.rng.uniform(.018, .055); o = m.rng.uniform(0, tau); q = np.stack([math.cos(a) * d + np.cos(o + np.arange(5) * tau / 5) * r, np.full(5, .002), math.sin(a) * d + np.sin(o + np.arange(5) * tau / 5) * r], 1); P_ += [q[[0, 2, 1]], q[[0, 3, 2]], q[[0, 4, 3]]]; C += [np.array([.44, .49, .27]) * m.rng.uniform(.75, 1.15)] * 3
+    P_ = np.array(P_); m.tris(P_, np.broadcast_to([0, 1.0, 0], P_.shape), P_[..., [0, 2]] * 2.2, "grass", np.array(C)); return m
 
 def reedmace():
     """Bulrushes, 1.7 high: brown heads in a clump of blades from the leaf sheet. For assets/models/plants, like crop_row."""
@@ -708,13 +712,13 @@ def lilies():
 def tussock():
     """A hummock of sedge standing in the wet. For assets/models/plants."""
     import plants
-    m = Mesh(163); blob(m, (0, .05, 0), (.62, .42, .56), "mud", (.42, .40, .30), 5, 9, lump=.2, grime=.5); pl = plants.Plant(163); r = pl.r; pl.solid(m, .7)
+    m = Mesh(163); blob(m, (0, .05, 0), (.62, .42, .56), "mud", lambda D: np.array([.42, .40, .30]) * np.clip(.35 + .9 * D[..., 1:2], .30, 1), 5, 9, lump=.2, grime=.5); pl = plants.Plant(163); r = pl.r; pl.solid(m, .7)
     for i in range(9):
         a = i * 2.4; d = np.array([math.cos(a), 0, math.sin(a)]); h = r.uniform(.42, .74); f = a + pi / 2 + r.normal(0, .5); t = np.array([.35, .37, .28]) * r.uniform(.75, 1.15) * ([1.2, 1.02, .85] if i % 3 == 2 else [1, 1, 1])
         pl.card(d * .13 * math.sqrt(i / 9) + UP * .12, unit(UP + d * r.uniform(.05, .75)), np.array([math.cos(f), 0, math.sin(f)]), h, h * 1.05, "tuft", t, lambda p: p * [1, 0, 1] * 1.5 + UP * .7, lambda p: np.clip(.25 + 1.4 * (p[:, 1] - .12), .25, 1), (0, .6), .45, 2, .5)
     return pl
 
-BLACK = np.array([.300, .278, .255])                # drained marsh: the blackest soil of the barony
+BLACK = np.array([.350, .322, .292])                # drained marsh: the blackest soil of the barony
 def field_tile(end=False):
     """Two metres of ploughland by 4.25: a bed 1.5 wide in three ridges, and the furrow beside it."""
     m = Mesh(164); X = np.array([-1.0, -.86, -.74, -.62, -.47, -.32, -.17, 0, .17, .32, .47, .62, .74, .86, 1.0]); H = np.array([.015, .018, .05, .105, .150, .095, .10, .155, .10, .095, .150, .105, .05, .018, .015]); Z = np.linspace(-2.125, 2.125, 21); U, W = np.meshgrid(X, Z, indexing="ij"); near = np.clip((2.125 - np.abs(W)) / .3, 0, 1); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); lump = (noise3(q, 4.2, 5) * .6 + noise3(q, 9.0, 6) * .4).reshape(U.shape) * near; e = np.clip((1 - np.abs(U)) / .1, 0, 1); taper = np.clip((1.95 - W + .22 * noise3(q * [1.1, 0, .5], 1.0, 9).reshape(U.shape)) / .6, 0, 1) if end else 1.0; Y = (H[:, None] - .015) * taper + .015 + .040 * lump * e * taper - (.07 * np.clip(1 - taper / .22, 0, 1) if end else 0); m.grid(np.stack([U + .02 * lump * e, Y, W], 2), np.stack([U, W], 2), "soil", BLACK[None, None] * (1 + .25 * lump[..., None]) * (.72 + .28 * np.clip(H / .1, 0, 1))[:, None, None], True, np.clip(.45 - H * 4, 0, .5)[:, None].repeat(21, 1), flip=True)
@@ -787,8 +791,8 @@ def sluice():
 
 
 # --- basins, river, wharf and lake: 14 by 6 about (0, 4) ----------------------------------------------------------
-def basin():
-    """A masonry tank fourteen by six: coursed walls, a broad worn coping, two steps up on the near side, corners stepped."""
+def basin(deep=0.0):
+    """A masonry tank fourteen by six: coursed walls, a broad worn coping, two steps up on the near side, corners stepped. deep: how far its lining goes down into the ground."""
     m = Mesh(171); g = weather(0, (), .55, .6); x, z, t = 7.25, 3.18, .50
     with m.push((0, 0, 4)):
         block(m, -x, x, -.1, .60, -z, z, .24, .78, tint=GREY, grime=g)
@@ -798,7 +802,12 @@ def basin():
             L = split(m.rng, -x - .06, x + .06, .95); [m.bar(((a + b) / 2, .67, q * (z - t / 2)), (b - a - .010, .16, t + .16), "cut", np.clip(GREY * 1.10 * m.rng.uniform(.9, 1.08), 0, 1), None, .03, "x", .008, 1, .3) for a, b in zip(L[:-1], L[1:])]
             L = split(m.rng, -z + t + .08, z - t - .08, .85); [m.bar((q * (x - t / 2), .67, (a + b) / 2), (t + .16, .16, b - a - .010), "cut", np.clip(GREY * 1.10 * m.rng.uniform(.9, 1.08), 0, 1), None, .03, "z", .008, 1, .3) for a, b in zip(L[:-1], L[1:])]
         for i, (d, h) in enumerate(((.95, .19), (.62, .38), (.30, .56))): X = split(m.rng, -1.3, 1.3, .85); [m.box(((a + b) / 2, h / 2, -z - d / 2), (b - a - .008, h, d), "cut", np.clip(GREY * m.rng.uniform(.92, 1.08), 0, 1), None, .022, "x", .006, 1, .3, open=("-y", "+z")) for a, b in zip(X[:-1], X[1:])]
-        cap(m, -x + t, x - t, -z + t, z - t, .03, 1.2, tint=GREY * .7, grime=.65)
+        if deep:                                                                  # lined with stone down to a floor that falls towards its drain
+            rows = [(-deep + .02 + (deep - .02) * i / 3, -deep + .02 + (deep - .02) * (i + 1) / 3) for i in range(3)] + [(0, .05)]; damp = lambda p: np.clip(.25 - p[:, 1] * .45, .1, .8)
+            for q in (-1, 1): coursed(m, Frame((0, 0, q * (z - t)), (-q, 0, 0)), [(a, b, -x + t, -x + t, x - t, x - t) for a, b in rows], .9, tint=GREY * .85, grime=damp); coursed(m, Frame((q * (x - t), 0, 0), (0, 0, q)), [(a, b, -z + t, -z + t, z - t, z - t) for a, b in rows], .9, tint=GREY * .85, grime=damp)
+            m.box((x - t - .06, -deep + .22, 1.2), (.10, .44, .60), "iron", vary(m, .9), None, .01); [m.box((x - t - .12, -deep + .22, .96 + .12 * i), (.03, .40, .03), "iron", vary(m, 1.3), None, .005, "y") for i in range(5)]
+            for i in range(4): m.box((-x + t + .22, .30 - .36 * (i + .5) - .1, -z + t + .62), (.44, .10, .80), "cut", GREY * m.rng.uniform(.9, 1.05), None, .02, "z", .006, 1, .3)      # stones to climb down by
+        cap(m, -x + t, x - t, -z + t, z - t, .03 - deep, 1.2, tint=GREY * .7, grime=.65)
     return m
 
 def pit_banks():
@@ -1251,7 +1260,7 @@ def bake(table):
     for id_ in want:
         fn, o = table[id_]; m = fn()
         if hasattr(m, "card"): m.save(id_); continue            # a plant: pack it to res://assets/models/plants
-        o = {"rays": 72, **o}; a = o.pop("around", None); LAMPS.clear(); a = a() if a else None; m.lamps += LAMPS; p = m.arrays()[0]; lo, hi = p.min(0), p.max(0); n = m.save(id_, around=a, **o); thrift(id_, .5 if id_.startswith(("lab_c", "trap", "lilies", "scum")) else 2.0); total += n
+        o = {"rays": 72, **o}; a = o.pop("around", None); o["meta"] = {"places": o.pop("meta_")()} if "meta_" in o else None; LAMPS.clear(); a = a() if a else None; m.lamps += LAMPS; p = m.arrays()[0]; lo, hi = p.min(0), p.max(0); n = m.save(id_, around=a, **o); thrift(id_, .5 if id_.startswith(("lab_c", "trap", "lilies", "scum")) else 2.0); total += n
         print(f"{id_:16s} {n:6d} tris   {hi[0] - lo[0]:.2f} x {hi[1] - lo[1]:.2f} x {hi[2] - lo[2]:.2f}", flush=True)
     print(total, "triangles")
 
