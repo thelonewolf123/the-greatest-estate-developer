@@ -259,6 +259,8 @@ def build(id, out=OUT):
     for q in mane: p.add("Hair", q)
     col[:, 3] = p.lipmask() if hasattr(p, "lipmask") else 0
     keep = ~o["hide"][:N]; nk = p.J[INDEX["neck"]]; keep |= s.get("open", .02) is not None and (np.abs(p.v[:, 0]) < .088) & (p.v[:, 1] > nk[1] - (s.get("open", .02) or 0)) & (p.v[:, 2] > nk[2] - .02) & (np.arange(N) < 13380)      # no torn skin edge inside a loose collar
+    if s.get("arms"):                                                                  # in first person one looks down his cuffs, so there the wrists go on inside
+        W = p.W[:, [INDEX[n] for n in NAMES if n.startswith("forearm")]].max(1); far = np.min([np.linalg.norm(p.v - p.J[INDEX[f"hand_{x}"]], axis=1) for x in "LR"], 0); old, p.meshes = p.meshes, {}; p.skin(keep | ((W > .2) & (far < .13)), col); p.bare = p.meshes.get("Body", []); p.meshes = old
     p.skin(keep, col); p.eyes(); p.mouth()
     if s.get("beard"):
         for q in _list(beard(p, s["beard"])): p.add("Beard", q)
@@ -278,9 +280,10 @@ def arms(p, path, name):
     from rig import INDEX, NAMES
     keep = [INDEX[n] for n in NAMES if n.startswith(("upper_arm", "forearm", "hand", "thumb", "index", "middle", "ring", "pinky"))]; old = p.meshes; p.meshes = {}
     for m in ("Body", "Clothes"):
-        for q in old.get(m, []):
-            on = q["W"][:, keep].sum(1) > .97; t = q["tri"][on[q["tri"]].all(1)]
+        for q in (p.bare if m == "Body" else old.get(m, [])):
+            w = q["W"][:, keep].sum(1); on = w > (.97 if m == "Body" else .30); t = q["tri"][on[q["tri"]].all(1)]
             if not len(t): continue
+            W = np.zeros_like(q["W"]); W[:, keep] = q["W"][:, keep] / np.maximum(w, 1e-3)[:, None]; q = dict(q, W=W)       # the shoulder of the sleeve goes with the arm
             ids, inv = np.unique(t, return_inverse=True); r = {k: (v[ids] if isinstance(v, np.ndarray) and len(v) == len(q["pos"]) and k != "tri" else v) for k, v in q.items() if not k.startswith("morph")}; r["tri"] = inv.reshape(-1, 3); p.add(m, r)
     p.save(path, name + "_arms"); p.meshes = old
 

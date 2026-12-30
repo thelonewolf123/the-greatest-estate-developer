@@ -102,11 +102,11 @@ func _ready() -> void:
 		var clip := str(A.get("clip", "Idle"))
 		m.play(clip, 0.0)
 		m._player.seek(float(A.get("t", "1.0")), true)
-		if A.has("hold"): m._player.pause()
+		if A.has("hold"): m._player.speed_scale = 0.0
 		if A.has("mood"): m.figure.face.rest = str(A.mood); m.figure.face.feel(str(A.mood))
 		if A.has("shovel"):
 			var h := Holding.new()
-			h.tool_ = Hands.thing("Shovel"); h.player = m._player
+			h.tool_ = Hands.thing("Shovel" if A.shovel == "1" else A.shovel); h.player = m._player
 			m.figure.skeleton.add_child(h.tool_); m.figure.skeleton.add_child(h)
 		m.figure.gaze.target = cam if A.get("look", "1") == "1" else null
 		models.append(m)

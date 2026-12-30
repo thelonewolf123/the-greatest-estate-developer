@@ -37,6 +37,7 @@ var _from := Transform3D.IDENTITY
 var _to := Transform3D.IDENTITY
 var _fov_from := 60.0
 var _fov_to := 60.0
+var _shot_fov := 60.0         ## as written for a 16:9 window
 var _blend := 1.0
 var _time := 0.0
 var _shot := "room"
@@ -93,6 +94,8 @@ func _fit() -> void:
 		return
 	var scale := minf(1.0, 1600.0 / s.x)
 	_view.size = Vector2i(int(s.x * scale), int(s.y * scale))
+	_fov_to = Lens.fit(_shot_fov, s.x / s.y, .35)
+	if _blend >= 1.0: _fov_from = _fov_to
 
 
 func _on_quest(quest: Dictionary) -> void:
@@ -155,7 +158,8 @@ func _place_camera(shot: String, snap: bool) -> void:
 	_from = _cam.transform
 	_fov_from = _cam.fov
 	_to = Transform3D(Basis(), s[0]).looking_at(s[1], Vector3.UP)
-	_fov_to = float(s[2])
+	_shot_fov = float(s[2])
+	_fov_to = Lens.fit(_shot_fov, Lens.aspect_of(get_viewport()), .35)
 	_blend = 1.0 if snap else 0.0
 	if snap:
 		_cam.transform = _to

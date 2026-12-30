@@ -1,6 +1,5 @@
-"""Things people hold: Lloyd's all-steel shovel, a knight's sword and scabbard.
+"""Things people hold: a knight's sword and scabbard, a hammer, a broom, a bucket (shovels: shovels.py).
 Writes assets/people/tools.glb, dressed by cloth.gdshader (regions below).
-  Shovel  fist of the right hand at the origin, shaft and blade up +Y, hollow of the blade towards +Z
   Sword   fist at the origin, blade along +Z, edges up and down
   Scabbard  mouth at the origin, hanging down -Y"""
 import os, json
@@ -39,25 +38,6 @@ class Shape:
 def line(a, b, n): return np.linspace(a, b, n)
 
 
-def shovel():
-    s = Shape(); Y = lambda y: np.stack([0 * y, y, 0 * y], 1)
-    y = np.r_[-.115, -.113, -.105, -.09, -.078, -.072, -.05, line(.0, .84, 10), .87, .875, .885, .89, .95, 1.03, 1.035]
-    r = np.r_[.004, .014, .0195, .0195, .014, .0128, .0130, np.full(10, .0132), .0136, .0175, .0180, .0172, .0185, .0215, .0190]; s.tube(Y(y), r, STEEL, 14, wear=.35)
-    for a, b in ((-.068, .075), (.50, .69)):                                            # leather cord wound round the two grips
-        n = 60; t = np.linspace(a, b, n); s.tube(Y(t), .0142 + .0012 * np.abs(np.sin(t * np.pi / .0085)), HIDE, 12, wear=.5, dirt=.3)
-    # the blade: dished across, curling forward to a blunt point, with rolled treads on the shoulders
-    v = np.r_[0, .02, np.linspace(.06, 1, 15)]; u = np.linspace(-1, 1, 19); half = np.interp(v, [0, .02, .10, .35, .62, .82, .93, 1], [.030, .098, .112, .115, .107, .082, .050, .010]); L = .315; y0 = .985
-    yy = y0 + v * L; X = half[:, None] * u[None]; dish = .034 * (X / .115) ** 2 * np.interp(v, [0, .2, .8, 1], [1., 1., .75, .5])[:, None]; bow = .030 * v ** 2 - .012 * np.sin(np.pi * v); rib = -.008 * np.exp(-(X / .016) ** 2) * np.clip(1 - v / .55, 0, 1)[:, None]
-    P = np.stack([X, np.repeat(yy[:, None], 19, 1), dish + bow[:, None] + rib - .004], -1); n = norm(np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1)))
-    occ = np.clip(.75 + .25 * np.abs(u)[None] + 0 * P[..., 0], 0, 1); dirt = np.repeat((np.interp(v, [0, .35, .8, 1], [.05, .25, .75, .45]))[:, None], 19, 1); wear = np.clip(np.interp(v, [0, .7, 1], [.2, .3, 1.])[:, None] + .7 * np.abs(u[None]) ** 8, 0, 1)
-    s.grid(P - n * .0016, STEEL, occ=occ, dirt=dirt, wear=wear); s.grid(P + n * .0016, STEEL, occ=occ * .95, dirt=dirt * .7, wear=wear, flip=True)
-    for sg in (-1, 1):                                                                 # treads
-        t = np.linspace(.030, .100, 6); s.tube(np.stack([sg * t, y0 + .004 + .016 * ((t - .03) / .07), .028 * (t / .115) ** 2 - .004], 1), .0052, STEEL, 8, wear=.9)
-    for yy_ in (.915, .985):                                                            # rivets through the socket
-        a = np.linspace(0, np.pi / 2, 5); s.tube(np.stack([0 * a, 0 * a + yy_, .0165 + .0045 * np.sin(a)], 1), .0058 * np.cos(a) + 1e-4, DARK, 8, wear=.8)
-    return s
-
-
 def sword(length=.86):
     s = Shape(); z = np.r_[np.linspace(.075, .075 + length * .86, 12), .075 + length * .95, .075 + length]; w = np.interp(z, [.075, .075 + length * .86, .075 + length * .95, .075 + length], [.0250, .0170, .0110, .0008])
     prof = np.array([[1, 0], [.62, .55], [.34, .80], [.17, .42], [-.17, .42], [-.34, .80], [-.62, .55], [-1, 0], [-.62, -.55], [-.34, -.80], [-.17, -.42], [.17, -.42], [.34, -.80], [.62, -.55], [1, 0]])
@@ -82,7 +62,7 @@ def hammer():
 
 def broom():
     """Held a little above the middle, brush up +Y (the sweeping end)."""
-    s = Shape(); y = np.linspace(-.42, 1.02, 14); s.tube(np.stack([.004 * np.sin(y * 5), y, .003 * np.cos(y * 7)], 1), .0125, WOOD, 9, wear=.4, dirt=.3); r = np.random.default_rng(4)
+    s = Shape(); y = np.linspace(-.42, 1.02, 14); s.tube(np.stack([.004 * np.sin(y * 5), y, .003 * np.cos(y * 7)], 1), .0150, WOOD, 10, wear=.4, dirt=.3); r = np.random.default_rng(4)
     for i in range(46):
         a = r.uniform(0, 2 * np.pi); q = r.uniform(.2, 1) ** .5; t = np.linspace(0, 1, 5); o = np.array([np.cos(a), 0, np.sin(a)]) * q; L = r.uniform(.36, .46); P = np.stack([o[0] * (.018 + .085 * t ** 1.4), .97 + L * t, o[2] * (.018 + .055 * t ** 1.4)], 1) + r.normal(0, .003, (5, 3)); s.tube(P, .0055 * (1 - .5 * t), STRAW, 5, dirt=.2 + .4 * r.random(), wear=.3)
     for y0 in (.985, 1.02, 1.055): a = np.linspace(0, 2 * np.pi, 17); s.tube(np.stack([.028 * np.cos(a), 0 * a + y0, .026 * np.sin(a)], 1), .0035, HIDE, 6)
@@ -101,7 +81,7 @@ def bucket():
 
 def main():
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/people"); g = Glb("Tools")
-    for n, f in (("Shovel", shovel), ("Sword", sword), ("Scabbard", scabbard), ("Hammer", hammer), ("Broom", broom), ("Bucket", bucket)): p = f().prim(); g.mesh(n, [p]); print(n, len(p["tri"]), p["pos"].min(0).round(3), p["pos"].max(0).round(3))
+    for n, f in (("Sword", sword), ("Scabbard", scabbard), ("Hammer", hammer), ("Broom", broom), ("Bucket", bucket)): p = f().prim(); g.mesh(n, [p]); print(n, len(p["tri"]), p["pos"].min(0).round(3), p["pos"].max(0).round(3))
     g.save(f"{out}/tools.glb")
 
 

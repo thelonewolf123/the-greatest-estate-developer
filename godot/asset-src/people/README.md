@@ -32,6 +32,10 @@ Tools: Blender's module lives in /opt/bpyenv (python3.11, bpy 5.0.1, numpy, scip
 pillow). Run bpy scripts from /tmp with `/opt/bpyenv/bin/python -I`. Godot 4.8 is `godot`.
 The game runs in WebGL2 (gl_compatibility): no compute, no subsurface, no screen reads.
 
+- `shovels.py` Lloyd's two shovels, modelled and painted; `grip.py` fits his fingers round their shafts
+  (Hands.CLASP); `tools.py` everything else people hold; `mend.py` finds scraps of cloth caught between
+  an arm and the body.
+
 ## Building
 
     cd godot/asset-src/people
