@@ -15,11 +15,7 @@ const FAR := 430.0
 var frame := Transform3D.IDENTITY
 var solids := StaticBody3D.new()
 var lids := StaticBody3D.new()                ## ceilings that only the camera minds
-var walkers: Array = []
-var elapsed := 0.0
-## The open-world slice starts with mud streets, dark lanterns and its own
-## townspeople; OpenTown switches these.
-var crowd := true
+## The open-world slice starts with mud streets and dark lanterns; OpenTown switches these.
 var street_mats: Array[ShaderMaterial] = []   ## [Market Street and square, every other street]
 var street_lamps: Array[OmniLight3D] = []
 var lantern_views: Array = []                 ## per street lamp: [lit, dark]
@@ -367,47 +363,8 @@ func _streets() -> void:
 
 
 func _residents() -> void:
-	# Market extras never consume estate jobs, block entrances or affect saves.
-	for route in [[-51,73,-51,21],[-45,28,-45,79],[-50,19,-50,35],[-40,25,14,25],[-24,-61,-24,19],[20,17,20,-75],[25,-74,25,12],[-55,18,-55,18],[-41,46,-41,46],[-48,-3.9,-48,-3.9],[24,-102,24,-102],[-290,-129,-266,-129]]:
-		var actor := CreatureModel.new()
-		add_child(actor)
-		var n := walkers.size()
-		# Each resident gets their own face, hair and clothes (People).
-		actor.setup(People.passerby(n), 0.0)
-		var y := 9.0 if route[0]<-200 else 6.0
-		var a := Vector3(route[0],y,route[1])
-		var b := Vector3(route[2],y,route[3])
-		actor.position = a
-		actor.play("Idle" if a==b else "Walk")
-		walkers.append([actor,a,b,null,false])
-
-
-func _process(delta: float) -> void:
-	elapsed += delta
-	for i in walkers.size():
-		var row: Array = walkers[i]
-		var actor := row[0] as CreatureModel
-		var a: Vector3 = row[1]
-		var b: Vector3 = row[2]
-		if row[3]==null and Ways.here:
-			row[3] = Ways.join(actor,.3,true)
-			row[3].put(Ways.room(a,4.0,actor))
-		if row[3] and actor.visible:
-			var feet: Ways.Walker = row[3]
-			if a!=b:
-				if feet.there: row[4] = not row[4]
-				actor.position = feet.step(b if row[4] else a,1.38,delta)
-			else: actor.position = feet.make_way(delta)
-			if feet.vel.length()>.08: actor.rotation.y = lerp_angle(actor.rotation.y,atan2(feet.vel.x,feet.vel.z),minf(1.0,delta*7.0))
-			actor.play("Walk" if feet.vel.length()>(.12 if actor.current=="Walk" else .3) else "Idle")
-		var cam := get_viewport().get_camera_3d()
-		if cam:
-			var hour := Sim.world.clock.hour() if Sim.world else 12
-			var on_duty := (hour>=7 and hour<18) if i in [7,8] else (hour>=6 and hour<22)
-			if i==9: on_duty = hour>=6 or hour<2
-			if i==10: on_duty = true
-			actor.visible = crowd and on_duty and actor.position.distance_squared_to(cam.global_position)<3600
-			actor.set_paused(not actor.visible)
+	# The market's people never consume estate jobs or affect saves.
+	add_child(Crowd.new())
 
 
 # --- the mine -----------------------------------------------------------------------

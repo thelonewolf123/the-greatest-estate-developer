@@ -36,6 +36,7 @@ var _q := PhysicsShapeQueryParameters3D.new()
 var _lloyd: Walker
 var _push := Vector3.ZERO                    ## which way Lloyd wants to go, also when somebody stands there
 var _asked := 0                              ## ways looked for this frame: two at most, the others wait their turn
+var dread := 0.0                             ## how wide a berth people give Lloyd, metres
 var spent := [0, 0, 0]                       ## microseconds on reading, on finding ways, on walking (for tests)
 
 
@@ -422,6 +423,7 @@ func _process(_delta: float) -> void:
 			_lloyd = Walker.new()
 			_lloyd.node = Game.player
 			_lloyd.radius = .36
+		_lloyd.radius = .36 + dread
 		_lloyd.vel = Vector3(Game.player.velocity.x, 0, Game.player.velocity.z)
 		_put(_lloyd)
 	for w in walkers:
@@ -488,7 +490,7 @@ func _step(w: Walker, goal: Vector3, pace: float, delta: float) -> Vector3:
 		w._best = INF
 		w._stall = 0.0
 		w._tries = 0
-	if left < .12 or (w._tries >= 3 and left < 1.2):
+	if left < .12 or (w._tries >= 1 and left < 2.0) or (w._tries >= 3 and left < 4.0):
 		w.halt()
 		return at
 	if w.stands: _unsettle(w)
@@ -504,9 +506,12 @@ func _step(w: Walker, goal: Vector3, pace: float, delta: float) -> Vector3:
 	w._look -= delta
 	if w._look <= 0.0:
 		var from := Time.get_ticks_usec()
-		w._look = .11 + (w.get_instance_id() % 7) * .006
+		# Out of Lloyd's sight nobody minds whom they brush past.
+		var away := _lloyd != null and is_instance_valid(_lloyd.node) and at.distance_squared_to(_lloyd.node.global_position) > 1100.0
+		w._look = (.34 if away else .11) + (w.get_instance_id() % 7) * .006
 		_look_ahead(w, at)
-		_choose(w, at, pace)
+		if away: w.vel = Vector3(w._aim.x - at.x, 0, w._aim.z - at.z).normalized() * pace
+		else: _choose(w, at, pace)
 		spent[2] += Time.get_ticks_usec() - from
 		# Getting nowhere: look for another way, and in the end be content to stand here.
 		var togo := left + (w._path.size() - w._i) * .3
@@ -514,7 +519,10 @@ func _step(w: Walker, goal: Vector3, pace: float, delta: float) -> Vector3:
 			w._best = togo
 			w._stall = 0.0
 		else: w._stall += w._look
-		if w._stall > 2.2:
+		if w._stall > .8 and left < 2.4:              # somebody is standing there: this is near enough
+			w.halt()
+			return at
+		if w._stall > 1.6:
 			w._stall = 0.0
 			w._best = INF
 			w._tries += 1

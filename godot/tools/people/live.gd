@@ -52,4 +52,9 @@ func _ready() -> void:
 			print("SHOT ", v.name, " ", n, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " process ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000)
 			RenderingServer.render_loop_enabled = false
 		cam.current = false
+		if Crowd.here:
+			var by := {}
+			for m in Crowd.here.members:
+				if m.out and m.quarter in ["market", ""]: by[m.role] = by.get(m.role, []) + [m.clip]
+			print("CROWD ", v.name, " level ", Crowd.here.level, " ", by)
 	get_tree().quit()

@@ -339,7 +339,7 @@ func _walk(a: Actor, delta: float) -> void:
 		next.y = lerpf(was.y, to.y, minf(1.0, Vector2(next.x - was.x, next.z - was.z).length() / maxf(Vector2(to.x - was.x, to.z - was.z).length(), .05)))
 	a.global_position = next
 	var v := a.feet.vel
-	if v.length() < (.12 if a.body.model.current in ["Walk", "Run"] else .3):
+	if v.length() < (.22 if a.body.model.current in ["Walk", "Run"] else .3):
 		a.body.play([a.anim if a.feet.there else "Idle", "Idle"])
 		return
 	a.rotation.y = lerp_angle(a.rotation.y, atan2(v.x, v.z), minf(1.0, 8.0 * delta))
