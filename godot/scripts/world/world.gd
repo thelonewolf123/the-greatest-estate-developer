@@ -4,13 +4,7 @@ extends Node3D
 ## res://data/world/: chunked terrain, water, scattered props, lighting and
 ## border walls. Heights are exposed through height_at() for gameplay queries.
 
-const MODEL_DIR := "res://assets/models/nature/"
-
 const CHUNK := 60                ## terrain chunk edge in samples (edge rows shared)
-const PROP_CELL := 128.0          ## prop MultiMesh spatial bucket size in world units
-const RANGE_TREE := 230.0        ## base visibility_range_end for trees
-const RANGE_ROCK := 160.0        ## base visibility_range_end for rocks
-const RANGE_SMALL := 90.0        ## base visibility_range_end for small props
 const COLLISION_CELL := 100.0    ## prop collision bucket size in world units
 const WATER_SIZE := 1200.0
 const BORDER_INSET := 5.0
@@ -26,31 +20,26 @@ var water_level: float = -1.2
 var water_material: ShaderMaterial
 
 var _prop_count := 0
-var _draw_scale: float = 1.0
-var _props_root: Node3D = null
+var plants: Plants = null
 
 ## Parsed props.json payload, kept so individual props can be queried at runtime.
 var _prop_models: Array = []
 var _prop_items: Array = []
-## index (position in props.json "items") -> {
-##   "mm": Array of [MultiMesh, instance_index] (one per mesh part),
-##   "shape": CollisionShape3D or null,
-##   "transforms": Array of Transform3D (original instance transforms, same order as "mm")
-## }
-var _prop_refs: Dictionary = {}
+var _prop_shapes: Dictionary = {}      ## prop index -> CollisionShape3D
 var _hidden_props: Dictionary = {}
 
-## Biome albedo colours, indexed by the byte stored in biome.bin.
-var _biome_colors := PackedColorArray([
-	Color("#d8c58f"),  # 0 water (shore bed)
-	Color("#d8c58f"),  # 1 sand
-	Color("#6f8f45"),  # 2 grass
-	Color("#4f6e35"),  # 3 forest
-	Color("#8a8580"),  # 4 rock
-	Color("#eef2f5"),  # 5 snow
-	Color("#8c7254"),  # 6 soil: dry, bare earth (the valley, under buildings)
-	Color("#93765a"),  # 7 path: packed, trodden earth
-])
+## What each byte in biome.bin means to the ground shader: weights for
+## [forest floor, bare soil, trodden path, sand, rock, snow]; nothing set is meadow.
+const COVER := [
+	[0, 0, 0, 1, 0, 0],      # 0 river bed
+	[0, 0, 0, 1, 0, 0],      # 1 sand
+	[0, 0, 0, 0, 0, 0],      # 2 grass
+	[1, 0, 0, 0, 0, 0],      # 3 forest
+	[0, 0, 0, 0, 1, 0],      # 4 rock
+	[0, 0, 0, 0, 0, 1],      # 5 snow
+	[0, 1, 0, 0, 0, 0],      # 6 soil: dry, bare earth (the valley, under buildings)
+	[0, 0, 1, 0, 0, 0],      # 7 path: packed, trodden earth
+]
 const BIOME_SOIL := 6
 const BIOME_PATH := 7
 
@@ -127,23 +116,6 @@ func _biome(i: int, j: int) -> int:
 	return biome_data[idx]
 
 
-func _vertex_color(i: int, j: int, normal: Vector3) -> Color:
-	var b := clampi(_biome(i, j), 0, _biome_colors.size() - 1)
-	var col: Color = _biome_colors[b]
-	var slope := 1.0 - normal.y
-	if b == 2 or b == 3:
-		var t := clampf((slope - 0.18) / 0.35, 0.0, 0.85)
-		col = col.lerp(_biome_colors[4], t)
-	# Slight deterministic tint so large patches do not look flat.
-	var h := float(((i * 73856093) ^ (j * 19349663)) & 0xffff) / 65535.0
-	if b == 2 or b == 3:
-		var wash := sin(i*.19+j*.066)+cos(j*.23-i*.07)
-		col = col.lerp(Color("#b5b653") if wash>0 else Color("#387765"),.18*absf(wash))
-	var v := 0.96 + h * 0.08
-	col = Color(col.r * v, col.g * v, col.b * v)
-	return col
-
-
 # --- terrain -----------------------------------------------------------------
 
 var _chunks: Array[MeshInstance3D] = []
@@ -155,9 +127,15 @@ func _build_terrain() -> void:
 	add_child(root)
 
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://assets/shaders/painted.gdshader")
-	mat.set_shader_parameter("srgb_vertices",true)
-	mat.set_shader_parameter("dab",.76)
+	mat.shader = preload("res://assets/shaders/ground.gdshader")
+	EstateSkin.dress(mat)
+	mat.set_shader_parameter("clouds_", Plants.clouds())
+	mat.set_shader_parameter("height_map", height_map())
+	mat.set_shader_parameter("half_size", half)
+	mat.set_shader_parameter("grid_step", step)
+	mat.set_shader_parameter("grid_size", float(size))
+	mat.set_shader_parameter("tide", water_level)
+	ground_material = mat
 
 	var chunks := int(ceil(float(size - 1) / float(CHUNK)))
 	for cz in chunks:
@@ -173,7 +151,7 @@ func _build_terrain() -> void:
 			mi.set_meta("cells", Rect2i(i0, j0, i1 - i0, j1 - j0))
 			_chunks.append(mi)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # terrain only receives
-			mi.visibility_range_end = 700.0
+			mi.visibility_range_end = 1000.0
 			root.add_child(mi)
 
 	_build_terrain_collision()
@@ -181,28 +159,82 @@ func _build_terrain() -> void:
 
 func _build_chunk(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 	var cols := i1 - i0 + 1
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := j1 - j0 + 1
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cover := PackedColorArray()
+	var more := PackedByteArray()
+	verts.resize(cols * rows)
+	norms.resize(cols * rows)
+	cover.resize(cols * rows)
+	more.resize(cols * rows * 4)
+	var k := 0
 	for j in range(j0, j1 + 1):
 		for i in range(i0, i1 + 1):
-			var n := _normal(i, j)
-			st.set_normal(n)
-			st.set_color(_vertex_color(i, j, n))
-			st.set_uv(Vector2(float(i), float(j)) / 8.0)
-			st.add_vertex(Vector3(-half + i * step, _h(i, j), -half + j * step))
-	for j in range(j0, j1):
-		for i in range(i0, i1):
-			var a := (j - j0) * cols + (i - i0)
-			var b := a + 1
-			var c := a + cols
-			var d := c + 1
-			st.add_index(a)
-			st.add_index(b)
-			st.add_index(c)
-			st.add_index(b)
-			st.add_index(d)
-			st.add_index(c)
-	return st.commit()
+			verts[k] = Vector3(-half + i * step, _h(i, j), -half + j * step)
+			norms[k] = _normal(i, j)
+			var c: Array = COVER[clampi(_biome(i, j), 0, 7)]
+			cover[k] = Color(c[0], c[1], c[2], c[3])
+			more[k * 4] = 255 * c[4]
+			more[k * 4 + 1] = 255 * c[5]
+			k += 1
+	var index := PackedInt32Array()
+	index.resize((cols - 1) * (rows - 1) * 6)
+	k = 0
+	for j in rows - 1:
+		for i in cols - 1:
+			var a := j * cols + i
+			index[k] = a; index[k + 1] = a + 1; index[k + 2] = a + cols
+			index[k + 3] = a + 1; index[k + 4] = a + cols + 1; index[k + 5] = a + cols
+			k += 6
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cover
+	arrays[Mesh.ARRAY_CUSTOM0] = more
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return mesh
+
+
+## Ground height (red) and how thickly grass stands (green), one texel a grid corner.
+## The ground and the grass both read it, so they always agree.
+var ground_material: ShaderMaterial
+var _height_map: ImageTexture
+
+## Corners under floors and streets, where nothing sprouts.
+var _paved := PackedByteArray()
+
+func _pave() -> void:
+	_paved.resize(size * size)
+	for house in meta.get("buildings", []):
+		var turned: bool = house.size() > 5 and int(house[5]) % 2 != 0
+		_pave_rect(house[1], house[2], house[4 if turned else 3], house[3 if turned else 4], 1.6)
+	for street in meta.get("streets", []): _pave_rect(street[0], street[1], street[2], street[3], 1.0)
+
+
+func _pave_rect(x: float, z: float, w: float, d: float, grow: float) -> void:
+	for j in range(maxi(0, floori((z - d * .5 - grow + half) / step)), mini(size - 1, ceili((z + d * .5 + grow + half) / step)) + 1):
+		for i in range(maxi(0, floori((x - w * .5 - grow + half) / step)), mini(size - 1, ceili((x + w * .5 + grow + half) / step)) + 1):
+			_paved[j * size + i] = 1
+
+
+func height_map() -> ImageTexture:
+	var data := PackedByteArray()
+	data.resize(size * size * 4)
+	var cut := water_level + 1.2
+	if _paved.is_empty(): _pave()
+	for k in size * size:
+		var h := heights[k]
+		data.encode_half(k * 4, h)
+		var b := biome_data[k]
+		data.encode_half(k * 4 + 2, (1.0 if b == 2 else .62 if b == 3 else .10 if b == 6 else 0.0) if h >= cut and _paved[k] == 0 else 0.0)
+	var image := Image.create_from_data(size, size, false, Image.FORMAT_RGH, data)
+	if _height_map == null: _height_map = ImageTexture.create_from_image(image)
+	else: _height_map.update(image)
+	return _height_map
 
 
 func _build_terrain_collision() -> void:
@@ -247,244 +279,89 @@ func _build_water() -> void:
 
 # --- props -------------------------------------------------------------------
 
+## The space the solid props have always taken up, so nobody's way changes with the looks.
+const BOUNDS := {
+	"CommonTree_1": [-2.19, -.24, -2.22, 4.31, 7.26, 4.58], "CommonTree_2": [-2.22, -.24, -1.85, 4.46, 7.64, 4.28], "CommonTree_3": [-1.99, -.24, -2.06, 4.06, 9.43, 4.24],
+	"CommonTree_4": [-1.8, -.24, -2.08, 3.83, 9.44, 3.76], "CommonTree_5": [-1.91, -.24, -2.16, 3.67, 7.01, 4.22], "DeadTree_1": [-2.59, -.34, -2.9, 6.15, 9.5, 5.75], "DeadTree_2": [-2.33, -.34, -2.52, 6.73, 11.49, 6.38],
+	"Pine_1": [-2.45, -.24, -2.48, 4.94, 7.32, 4.54], "Pine_2": [-2.89, -.24, -2.69, 5.73, 7.38, 5.22], "Pine_3": [-2.11, -.24, -2.29, 3.61, 7.39, 4.0], "Pine_4": [-2.87, -.24, -2.95, 5.8, 10.24, 5.37], "Pine_5": [-2.99, -.24, -3.78, 6.42, 8.72, 6.22],
+	"TwistedTree_1": [-2.17, -.2, -6.73, 13.52, 16.73, 11.55], "TwistedTree_2": [-6.62, -.2, -5.54, 10.56, 18.95, 9.2], "TwistedTree_3": [-4.49, -.2, -6.52, 11.36, 16.07, 11.51],
+	"Rock_Medium_1": [-1.73, -.27, -1.15, 3.23, 2.26, 2.99], "Rock_Medium_2": [-1.71, -.05, -1.16, 3.05, 1.9, 2.48], "Rock_Medium_3": [-1.82, -.32, -.89, 3.42, 2.32, 3.48],
+}
+
 func _build_props() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_bytes(Data.world_dir() + "props.json").get_string_from_utf8())
 	if typeof(data) != TYPE_DICTIONARY:
 		return
-	var models: Array = data.get("models", [])
-	var solid: Array = data.get("solid", [])
-	var items: Array = data.get("items", [])
-	_prop_models = models
-	_prop_items = items
-	_prop_refs.clear()
+	_prop_models = data.get("models", [])
+	_prop_items = data.get("items", [])
 	_hidden_props.clear()
-
-	# Each group entry carries the original item index so props keep a stable
-	# runtime id (their position in props.json "items").
-	var groups := {}
-	for idx in items.size():
-		var item = items[idx]
-		if typeof(item) != TYPE_ARRAY or item.size() < 6:
-			continue
-		var m := int(item[0])
-		if m < 0 or m >= models.size():
-			continue
-		if _in_clearing(float(item[1]), float(item[3])):
-			continue
-		if not groups.has(m):
-			groups[m] = []
-		groups[m].append([item, idx])
-
-	var props_root := Node3D.new()
-	props_root.name = "Props"
-	add_child(props_root)
-	_props_root = props_root
+	_prop_shapes.clear()
+	plants = Plants.new()
+	plants.name = "Props"
+	add_child(plants)
+	plants.fill(_prop_models, _prop_items, _in_clearing)
 	var collision_root := Node3D.new()
 	collision_root.name = "PropCollision"
 	add_child(collision_root)
 	var cells := {}
-
-	for m in groups:
-		var model_name := String(models[m])
-		_build_model_props(model_name, groups[m], solid.has(model_name), props_root, collision_root, cells)
+	var solid: Array = data.get("solid", [])
+	for idx in _prop_items.size():
+		var item: Array = _prop_items[idx]
+		if item.size() < 6 or _in_clearing(float(item[1]), float(item[3])): continue
+		_prop_count += 1
+		var id := String(_prop_models[int(item[0])])
+		if solid.has(id) and BOUNDS.has(id): _add_prop_collision(id, idx, item, collision_root, cells)
 
 
 func set_draw_distance(distance: float) -> void:
-	_draw_scale = clampf(distance / 700.0, 0.3, 1.5)
-	if _props_root == null:
-		return
-	for child in _props_root.get_children():
-		var gi := child as GeometryInstance3D
-		if gi == null or not gi.has_meta("base_range"):
-			continue
-		gi.visibility_range_end = float(gi.get_meta("base_range")) * _draw_scale
-
-
-func _build_model_props(model_name: String, entries: Array, is_solid: bool, props_root: Node3D, collision_root: Node3D, cells: Dictionary) -> void:
-	var path := MODEL_DIR + model_name + ".gltf"
-	if not ResourceLoader.exists(path):
-		return
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return
-
-	var template := packed.instantiate()
-	var mesh_nodes := template.find_children("*", "MeshInstance3D", true, false)
-
-	var transforms: Array[Transform3D] = []
-	var prop_indices: Array[int] = []
-	for entry in entries:
-		var item: Array = entry[0]
-		var idx: int = entry[1]
-		var basis := Basis(Vector3.UP, float(item[4])).scaled(Vector3.ONE * float(item[5]))
-		transforms.append(Transform3D(basis, Vector3(float(item[1]), float(item[2]), float(item[3]))))
-		prop_indices.append(idx)
-		_prop_refs[idx] = {"mm": [], "shape": null, "transforms": []}
-
-	# Buckets store indices into `transforms`, so the original prop index stays
-	# attached to every multimesh instance.
-	var buckets: Dictionary = {}
-	for k in transforms.size():
-		var origin: Vector3 = transforms[k].origin
-		var key := Vector2i(floori(origin.x / PROP_CELL), floori(origin.z / PROP_CELL))
-		if not buckets.has(key):
-			var fresh: Array[int] = []
-			buckets[key] = fresh
-		var bucket: Array[int] = buckets[key]
-		bucket.append(k)
-
-	var base_range: float = RANGE_TREE if _is_tree(model_name) else (RANGE_ROCK if model_name.begins_with("Rock") else RANGE_SMALL)
-	var hides_shadows := base_range == RANGE_SMALL
-
-	for node in mesh_nodes:
-		var mi := node as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		var rel := _relative_transform(mi, template)
-		var mesh: Mesh = mi.mesh
-
-		for key in buckets:
-			var bucket: Array[int] = buckets[key]
-
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = mesh
-			mm.instance_count = bucket.size()
-			for k in bucket.size():
-				var prop_k: int = bucket[k]
-				var inst_xform: Transform3D = transforms[prop_k] * rel
-				mm.set_instance_transform(k, inst_xform)
-				var refs: Dictionary = _prop_refs[prop_indices[prop_k]]
-				refs["mm"].append([mm, k])
-				refs["transforms"].append(inst_xform)
-
-			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "%s_%s_%d_%d" % [model_name, mi.name, key.x, key.y]
-			mmi.multimesh = mm
-			mmi.set_meta("base_range", base_range)
-			mmi.visibility_range_end = base_range * _draw_scale
-			if hides_shadows:
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			props_root.add_child(mmi)
-
-	if is_solid:
-		var bounds := AABB()
-		var has_bounds := false
-		for node in mesh_nodes:
-			var mi := node as MeshInstance3D
-			if mi == null or mi.mesh == null:
-				continue
-			var box: AABB = _relative_transform(mi, template) * mi.mesh.get_aabb()
-			if has_bounds:
-				bounds = bounds.merge(box)
-			else:
-				bounds = box
-				has_bounds = true
-		if has_bounds:
-			_add_prop_collision(model_name, bounds, entries, collision_root, cells)
-
-	_prop_count += transforms.size()
-	template.free()
-
-
-## Transform of `node` relative to `root`, without relying on global_transform
-## (the template is instantiated off-tree).
-func _relative_transform(node: Node3D, root: Node3D) -> Transform3D:
-	var t := node.transform
-	var p := node.get_parent()
-	while p != null and p != root:
-		if p is Node3D:
-			t = (p as Node3D).transform * t
-		p = p.get_parent()
-	return t
+	if plants: plants.set_scale_of_view(distance / 700.0)
 
 
 func _is_tree(model_name: String) -> bool:
 	return model_name.contains("Tree") or model_name.contains("Pine")
 
 
-func _add_prop_collision(model_name: String, bounds: AABB, entries: Array, root: Node3D, cells: Dictionary) -> void:
-	var tree := _is_tree(model_name)
-	if not tree and not model_name.begins_with("Rock"):
-		return
-
-	var radius := clampf(0.12 * maxf(bounds.size.x, bounds.size.z), 0.25, 0.8)
-	var trunk_height := bounds.size.y * 0.6
-	var box_size := bounds.size * 0.85
-
-	for entry in entries:
-		var item: Array = entry[0]
-		var idx: int = entry[1]
-		var pos := Vector3(float(item[1]), float(item[2]), float(item[3]))
-		var rot := float(item[4])
-		var s := float(item[5])
-		var basis := Basis(Vector3.UP, rot)
-
-		var node := CollisionShape3D.new()
-		if tree:
-			var cyl := CylinderShape3D.new()
-			cyl.radius = radius * s
-			cyl.height = trunk_height * s
-			node.shape = cyl
-			node.transform = Transform3D(basis, pos + Vector3(0.0, cyl.height * 0.5, 0.0))
-		else:
-			var box := BoxShape3D.new()
-			box.size = box_size * s
-			node.shape = box
-			node.transform = Transform3D(basis, pos + basis * (bounds.get_center() * s))
-
-		var key := Vector2i(floori(pos.x / COLLISION_CELL), floori(pos.z / COLLISION_CELL))
-		var body: StaticBody3D = cells.get(key)
-		if body == null:
-			body = StaticBody3D.new()
-			body.name = "Props_%d_%d" % [key.x, key.y]
-			body.collision_layer = 1
-			body.collision_mask = 0
-			root.add_child(body)
-			cells[key] = body
-		body.add_child(node)
-
-		var refs = _prop_refs.get(idx)
-		if typeof(refs) == TYPE_DICTIONARY:
-			refs["shape"] = node
+func _add_prop_collision(model_name: String, idx: int, item: Array, root: Node3D, cells: Dictionary) -> void:
+	var box: Array = BOUNDS[model_name]
+	var bounds := AABB(Vector3(box[0], box[1], box[2]), Vector3(box[3], box[4], box[5]))
+	var pos := Vector3(float(item[1]), float(item[2]), float(item[3]))
+	var s := float(item[5])
+	var basis := Basis(Vector3.UP, float(item[4]))
+	var node := CollisionShape3D.new()
+	if _is_tree(model_name):
+		var cyl := CylinderShape3D.new()
+		cyl.radius = clampf(0.12 * maxf(bounds.size.x, bounds.size.z), 0.25, 0.8) * s
+		cyl.height = bounds.size.y * 0.6 * s
+		node.shape = cyl
+		node.transform = Transform3D(basis, pos + Vector3(0.0, cyl.height * 0.5, 0.0))
+	else:
+		var shape := BoxShape3D.new()
+		shape.size = bounds.size * 0.85 * s
+		node.shape = shape
+		node.transform = Transform3D(basis, pos + basis * (bounds.get_center() * s))
+	var key := Vector2i(floori(pos.x / COLLISION_CELL), floori(pos.z / COLLISION_CELL))
+	var body: StaticBody3D = cells.get(key)
+	if body == null:
+		body = StaticBody3D.new()
+		body.name = "Props_%d_%d" % [key.x, key.y]
+		body.collision_layer = 1
+		body.collision_mask = 0
+		root.add_child(body)
+		cells[key] = body
+	body.add_child(node)
+	_prop_shapes[idx] = node
 
 
 # --- prop visibility ---------------------------------------------------------
 
-## Hide or restore a single baked prop without rebuilding the world. Hidden props
-## keep their multimesh slots but collapse them to zero scale and disable their
-## collision shape, so batched draws stay intact.
+## Hide or restore a single baked prop without rebuilding the world: it is no longer
+## drawn at any distance, and its collision shape is switched off.
 func set_prop_hidden(index: int, hidden: bool) -> void:
-	var refs = _prop_refs.get(index)
-	if typeof(refs) != TYPE_DICTIONARY:
-		return
-	if hidden:
-		if _hidden_props.has(index):
-			return
-		var mms: Array = refs["mm"]
-		var xforms: Array = refs["transforms"]
-		for k in mms.size():
-			var mm: MultiMesh = mms[k][0]
-			var inst: int = mms[k][1]
-			var origin: Vector3 = (xforms[k] as Transform3D).origin
-			mm.set_instance_transform(inst, Transform3D(Basis().scaled(Vector3.ZERO), origin))
-		var shape = refs["shape"]
-		if shape is CollisionShape3D:
-			(shape as CollisionShape3D).disabled = true
-		_hidden_props[index] = true
-	else:
-		if not _hidden_props.has(index):
-			return
-		var mms: Array = refs["mm"]
-		var xforms: Array = refs["transforms"]
-		for k in mms.size():
-			var mm: MultiMesh = mms[k][0]
-			var inst: int = mms[k][1]
-			mm.set_instance_transform(inst, xforms[k])
-		var shape = refs["shape"]
-		if shape is CollisionShape3D:
-			(shape as CollisionShape3D).disabled = false
-		_hidden_props.erase(index)
+	if plants == null or index < 0 or index >= _prop_items.size() or _hidden_props.has(index) == hidden: return
+	plants.hide_plant(index, hidden)
+	if _prop_shapes.has(index): (_prop_shapes[index] as CollisionShape3D).disabled = hidden
+	if hidden: _hidden_props[index] = true
+	else: _hidden_props.erase(index)
 
 
 func is_prop_hidden(index: int) -> bool:
@@ -675,6 +552,7 @@ func paint_soil(center: Vector3, radius: float) -> void:
 		var cells: Rect2i = mi.get_meta("cells")
 		if cells.grow(1).intersects(touched):
 			mi.mesh = _build_chunk(cells.position.x, cells.position.y, cells.end.x, cells.end.y)
+	height_map()
 
 
 ## Why nothing can be planted at (x, z), or "" when the ground takes a tree:

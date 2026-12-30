@@ -221,6 +221,11 @@ def soil():
     lay(H, C, R, blades(r, 2200, .032, .0015, .004, ["#97845a", "#83703f", "#6d5a3c"], ["#a4925f", "#83703f"], 1., base=H), .8, -.0008)
     finish("soil", 17, H, C, R, 3.0, .014, .85, .7)
 
+def clouds(out="/tmp/plants_atlas"):
+    """Four soft tileable clouds in one small picture: every large difference in the land reads this."""
+    n = 256; a = np.stack([np.clip(.5 + .19 * spectral(190 + i, 2.3, 1, 128, n), 0, 1) for i in range(4)], 2); os.makedirs(out, exist_ok=True)
+    Image.fromarray((a * 255 + .5).astype(np.uint8), "RGBA").save(out + "/clouds.png"); print("clouds", a.mean((0, 1)))
+
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
     if "--out" in sys.argv: OUT = sys.argv[sys.argv.index("--out") + 1]; a = [x for x in a if x != OUT]
