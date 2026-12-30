@@ -36,26 +36,30 @@ void fragment() {
 	vec3 day_light = (sky_horizon + sky_zenith * 0.4 + sky_glow) * light0.b * light0.b * 2.6;
 	vec3 albedo; float rough = 0.9, metal = 0.0, ao = sky; vec3 glow = vec3(0.0);
 	if (layer > 59.5) {
-		if (layer < 60.5) {                       // window from the street: dark old glass, lit rooms at dusk
-			vec2 pane = UV * vec2(8.0, 8.0);
-			vec2 cell = floor(vec2(pane.x + pane.y, pane.x - pane.y));
-			float odd = speck(cell);
-			vec2 lead = abs(fract(vec2(pane.x + pane.y, pane.x - pane.y)) - 0.5);
-			float came = smoothstep(0.44, 0.47, max(lead.x, lead.y));
-			n = normalize(n + (vec3(odd, speck(cell + 7.0), speck(cell + 3.0)) - 0.5) * 0.10);
-			albedo = mix(vec3(0.018, 0.022, 0.02), vec3(0.05), came);
-			rough = mix(0.10 + 0.12 * odd, 0.55, came);
+		// Small leaded panes, no two set quite level.
+		vec2 q = vec2(UV.x * 9.0 + UV.y * 6.4, UV.x * 9.0 - UV.y * 6.4);
+		vec2 cell = floor(q), lead = abs(fract(q) - 0.5), soft = fwidth(q) * 0.75;
+		float odd = speck(cell), odd2 = speck(cell + 7.0);
+		float came = max(smoothstep(0.455 - soft.x, 0.455 + soft.x, lead.x), smoothstep(0.455 - soft.y, 0.455 + soft.y, lead.y));
+		came = mix(came, 0.17, smoothstep(0.3, 0.9, max(soft.x, soft.y)));
+		if (layer < 60.5) {                       // from the street: dark old glass, lit rooms at dusk
+			vec3 bent = normalize(n + (vec3(odd, odd2, speck(cell + 3.0)) - 0.5) * 0.09 + (cloud(UV * 31.0) - 0.5) * 0.05);
+			float sees = pow(1.0 - clamp(dot(bent, VIEW), 0.0, 1.0), 4.0) * 0.6 + 0.07;
+			vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, bent), 0.0)).xyz;
+			float dust = cloud(UV * 5.0 + cell * 0.31) * 0.5 + 0.3 * odd2;
+			albedo = mix(mix(vec3(0.012, 0.015, 0.013), vec3(0.075, 0.07, 0.055), dust * 0.45), vec3(0.045, 0.044, 0.042), came);
+			rough = mix(0.16 + 0.2 * dust, 0.6, came);
 			float who = speck(floor(at.xz * 0.21) + floor(at.y / 3.2));      // not every room is awake
-			float lit = lamps * step(0.35, who) * (0.55 + 0.6 * who);
-			glow = vec3(1.0, 0.52, 0.18) * (lit * 1.6 * (0.7 + 0.5 * odd) + 0.012) * (1.0 - came) * fire;
+			float lit = lamps * step(0.35, who) * (0.5 + 0.7 * who) * fire;
+			float hearth = 0.45 + 0.75 * cloud(UV * 2.3 + who * 17.0) - 0.25 * cloud(UV * 7.0 + 3.0);     // light pools behind the glass
+			glow = (sky_mirror(r, 0.12) * sees * mix(0.35, 1.0, sky) + vec3(1.0, 0.46, 0.13) * lit * hearth * (0.62 + 0.34 * odd)) * (1.0 - came);
+			glow += vec3(0.05, 0.022, 0.008) * lit * came;
+			n = bent;
 			ao = max(sky, 0.35);
 		} else if (layer < 61.5) {                // the same window from the room
-			vec2 pane = UV * vec2(8.0, 8.0);
-			vec2 lead = abs(fract(vec2(pane.x + pane.y, pane.x - pane.y)) - 0.5);
-			float came = smoothstep(0.44, 0.47, max(lead.x, lead.y));
-			float odd = speck(floor(vec2(pane.x + pane.y, pane.x - pane.y)));
 			albedo = vec3(0.02);
-			glow = (sky_horizon * 1.1 + sky_glow) * (0.75 + 0.35 * odd) * (1.0 - came) * 1.3;
+			vec3 out_ = mix(sky_ground * 1.6 + sky_horizon * 0.25, sky_horizon * 1.1 + sky_glow, smoothstep(-0.15, 0.25, cloud(UV * 3.0) * 0.3 - 0.1 + fract(-UV.y) * 0.3));
+			glow = out_ * (0.62 + 0.30 * odd + 0.25 * cloud(UV * 19.0)) * vec3(0.96, 1.0, 0.90) * (1.0 - came) * 1.25;
 			ao = 0.2;
 		} else {                                  // flame, embers
 			albedo = vec3(0.0);
