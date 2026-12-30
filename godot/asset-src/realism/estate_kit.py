@@ -130,6 +130,10 @@ class Mesh:
             dv[:, 1:-1] = P[:, 2:] - P[:, :-2]; dv[:, 0] = P[:, 1] - P[:, 0]; dv[:, -1] = P[:, -1] - P[:, -2]
         du[1:-1] = P[2:] - P[:-2]; du[0] = P[1] - P[0]; du[-1] = P[-1] - P[-2]
         N = np.cross(du, dv); l = np.linalg.norm(N, axis=2, keepdims=True); N = N / np.where(l < 1e-12, 1, l)
+        for i, j in ((0, 1), (-1, -2)):             # a row drawn together to a point (a pole) faces the way its neighbours do
+            if len(P) > 2 and np.ptp(P[i], axis=0).max() < 1e-7 or (len(P) == 2 and l[i].max() < 1e-12):
+                a = N[j].mean(0); f = np.linalg.norm(a)
+                if f > 1e-6: N[i] = a / f
         if flip: N = -N
         def q(A): return A[:-1, :-1], A[1:, :-1], A[1:, 1:], A[:-1, 1:]
         a, b, c, d = q(P); na, nb, nc, nd = q(N); ua, ub, uc, ud = q(UV)
@@ -178,6 +182,50 @@ class Mesh:
                     UV = np.stack([U + o[0] + f * .37, W + o[1] + f * .71 + s * .13], 2)
                     even = np.linalg.det(np.eye(3)[[f, u, v]]) * s > 0
                     self._sheet(P, N, UV, skin, tint, grime, not even)
+
+    def slab(self, at, size, skin="oak", tint=(.5, .5, .5), rot=None, grain=None, grime=0.0, open=()):
+        """A plain six-sided block, two triangles a side. For small things and hidden parts."""
+        size = np.asarray(size, float); h = size / 2
+        ax = int(np.argmax(size)) if grain is None else "xyz".index(grain); o = self.rng.random(2) * 7
+        with self.push(at, rot):
+            for f in range(3):
+                for s in (-1, 1):
+                    if ("+" if s > 0 else "-") + "xyz"[f] in open: continue
+                    u, v = [(1, 2), (2, 0), (0, 1)][f]
+                    if ax == v: u, v = v, u
+                    c = np.zeros((4, 3)); c[:, f] = s * h[f]; c[:, u] = np.array([-1, 1, 1, -1]) * h[u]; c[:, v] = np.array([-1, -1, 1, 1]) * h[v]
+                    if (np.linalg.det(np.eye(3)[[f, u, v]]) * s) < 0: c = c[::-1]
+                    n = np.zeros(3); n[f] = s; t = c[[0, 1, 2, 0, 2, 3]].reshape(2, 3, 3)
+                    self.tris(t, np.broadcast_to(n, (2, 3, 3)), t[..., [u, v]] + o + f * .37, skin, tint, grime)
+
+    def bar(self, at, size, skin="oak", tint=(.5, .5, .5), rot=None, bevel=None, grain=None, rough=0.0, cuts=1, grime=0.0, open=()):
+        """Like box(), but only the long edges are worn: 28 triangles instead of 108. For
+        planks, posts and rails."""
+        size = np.asarray(size, float); ax = int(np.argmax(size)) if grain is None else "xyz".index(grain); u, v = (ax + 1) % 3, (ax + 2) % 3
+        hu, hv, L = size[u] / 2, size[v] / 2, size[ax]; b = min(bevel if bevel is not None else .012, min(hu, hv) * .45); o = self.rng.random(2) * 7
+        ring = np.array([[hu, -hv + b], [hu, hv - b], [hu - b, hv], [-hu + b, hv], [-hu, hv - b], [-hu, -hv + b], [-hu + b, -hv], [hu - b, -hv]]); nr = np.array([[1, 0], [1, 0], [0, 1], [0, 1], [-1, 0], [-1, 0], [0, -1], [0, -1.0]])
+        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([ring, ring[:1]]), axis=0), axis=1))]); n = max(cuts, 1) + 1
+        ring = np.vstack([ring, ring[:1]]); nr = np.vstack([nr, nr[:1]]); X = np.linspace(-L / 2, L / 2, n)
+        P = np.zeros((n, 9, 3)); P[..., ax] = X[:, None]; P[..., u] = ring[:, 0]; P[..., v] = ring[:, 1]; N = np.zeros((n, 9, 3)); N[..., u] = nr[:, 0]; N[..., v] = nr[:, 1]
+        UV = np.stack([np.repeat(X[:, None], 9, 1) + o[0], np.repeat(run[None], n, 0) + o[1]], 2)
+        with self.push(at, rot):
+            if rough: P = self._crook(P, rough)
+            skip = {("+" if s_ > 0 else "-") + "xyz"[a]: k for a, s_, k in ((u, 1, 0), (v, 1, 2), (u, -1, 4), (v, -1, 6))}
+            out = [skip[f] for f in open if f in skip]
+            for j in range(8):
+                if j not in out: self._sheet(P[:, j:j + 2], N[:, j:j + 2], UV[:, j:j + 2], skin, tint, grime, True)
+            for i, s_ in ((0, -1), (n - 1, 1)):
+                if ("+" if s_ > 0 else "-") + "xyz"[ax] in open: continue
+                e = P[i, :8]; T = np.stack([np.repeat(e[:1], 6, 0), e[1:7], e[2:8]], 1); T = T[:, ::-1] if s_ < 0 else T
+                m = np.zeros(3); m[ax] = s_; self.tris(T, np.broadcast_to(m, T.shape), T[..., [u, v]] + o, skin, tint, grime)
+
+    def flat(self, poly, toward, skin="oak", tint=(.5, .5, .5), uv=None, grime=0.0):
+        """One flat convex shape (k,3) seen from the side `toward` points to."""
+        q = np.asarray(poly, float); k = len(q); T = np.stack([np.repeat(q[:1], k - 2, 0), q[1:-1], q[2:]], 1); n = np.cross(q[1] - q[0], q[2] - q[0])
+        for i in range(2, k - 1): n = n + np.cross(q[i] - q[0], q[i + 1] - q[0])
+        n = unit(n)
+        if n @ np.asarray(toward, float) < 0: n = -n; T = T[:, ::-1]
+        x = unit(np.cross(n, [.13, .9, .31])); y = np.cross(n, x); self.tris(T, np.broadcast_to(n, T.shape), np.stack([T @ x, T @ y], 2) if uv is None else uv, skin, tint, grime)
 
     def _crook(self, P, amount):
         R, t = self.stack[-1]; w = P.reshape(-1, 3) @ R.T + t
