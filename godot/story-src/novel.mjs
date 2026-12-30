@@ -5,109 +5,112 @@ import {SKILLS,ENEMIES,COLLECTIBLES,TITLE} from './story.mjs'
 const read = path => JSON.parse(readFileSync(new URL(path,import.meta.url)))
 const places = read('../data/world/meta.json').places
 const rows = `
-road manor|The red notices|Inspect the seizure notices in Lloyd’s room|Suho Kim wakes as the doomed heir in the novel he read. Javier is real. So is the debt.|I know how this story ends.|Javier:Then do try to arrive sober.
-contract pub|A debt in broken chairs|Settle the damage at the tavern|The publican’s wife suffers in the cold. Lloyd offers to build her a heated room against his tab.|Put down the price of every chair.|Javier:We may need another sheet.
-ondol pub|Three days underfoot|Build the ondol demonstration room|Heat from the firebox travels under the stone floor. Javier sees Lloyd keep a promise.|Would you get up and test the other end?|Javier:In a minute.
-orders lane|Five bundles free|Open the model room to customers|The neighbours queue for the warmth. The firewood promotion turns curiosity into orders.|You have to leave the floor to place an order.|Javier:That explains the queue.
-warrant manor|An investment in trust|Secure permission to run the work|Better relationships earn RP. Suho’s engineering education gives him skills worth buying.|I shall improve my relationship with you.|Javier:I preferred it when you threatened me.
-summon yard|A very small workforce|Try the first random draw after dark|Ppodong grows with a red sunflower seed and shrinks with a blue one. The corps needs training.|Who’s a good little excavator?|Javier:He’s eaten the wheelbarrow.
-safety drillField|Helmets first|Organise the safety drill|Ulrich mistreats a worker. Lloyd interrupts the briefing with the flat of his shovel.|What did I say about protecting your head?|Javier:Sir Ulrich appears to have protected his helmet.
-briefing yard|The price of discipline|Face the knights after Ulrich falls|Lloyd puts the men back to work. The officers object to a lord’s son striking a knight.|The next demonstration concerns heat distribution.|Javier:Someone fetch Sir Ulrich’s teeth first.
-challenge court|Equal footing|Answer Sir Neumann’s challenge|A duel removes the protection of rank. Lloyd needs sword training and knows Javier’s secret.|I need a teacher. You need a decent night’s sleep.|Javier:Those problems have nothing in common.
-sleep manor|A lecture before bed|Try a civil engineering lecture on Javier|The knight’s chronic insomnia loses to a remarkably dull lecture.|Chapter one. Soil mechanics.|Javier:Please… start again. I missed everything after soil.
-drill yard|One more lap|Finish Javier’s conditioning circuit|Javier expects a quitter. Lloyd remembers what it cost to work through exhaustion in Korea.|How many laps did you say?|Javier:One more. You’ve been asking since dawn.
-lesson court|The improbable pupil|Review the duel and the mana heart|The baron’s faith grows. Lloyd remembers the training method Javier has yet to invent.|I may know something about your future technique.|Javier:You regularly forget where you left your boots.
-circle yard|Outside the heart|Test a separate orbit for external mana|Javier tests Lloyd’s suggestion. An external circle works without overloading the heart.|Apparently you explained it in your sleep.|Javier:Then apparently I owe myself tuition.
-stance yard|The fourth weapon|Take the field against Neumann|The spectators expect a sword fight. Lloyd plants the blade of a shovel instead.|I brought something with a longer warranty.|Javier:And a considerably shorter pedigree.
-duel yard|Bayonet drill|Disarm Sir Neumann with the shovel|Old military drills and the new circle help Lloyd get inside a swordsman’s guard.|All those mornings in uniform…|Javier:Is this what your people call gardening?
-letters court|Inside the wall|Present the letters to the baron|Ppodong’s search exposes Neumann’s deal with Tordes, the swindler who ruined the family.|I would like to call my witness.|Javier:Your witness is chewing the evidence.
-mouse yard|A merciful sentence|Let the court weigh the punishment|Lloyd offers a test of repentance involving a mouse. Nobody asks how large it is.|You agree that a mouse would be harmless?|Javier:My lord, put the red seed down.
-route east|Where Rome began|Trace a route through the eastern gate|Ppodong’s verdict settles the duel. Lloyd turns the corps toward a road and a new source of fuel.|All roads lead to Rome.|Javier:Not this one. I checked.
-grade works|The surveyor’s bargain|Survey grades and compare land values|Intermediate surveying and land valuation reveal how cheaply the road can reach the mountain.|It’s nearly worthless.|Javier:I recognise that smile. You want all of it.
-avenue works|The road to black stone|Lay the road with the engineering corps|Ppodong clears the route. At the end stands a sign reserving the bitumen deposit.|This was excellent exercise for the men.|Javier:They’ve asked me to exercise you next.
-fuel mine|The second draw|Inspect the fuel concession|Hundreds of hot floors will need fuel. Lloyd draws a creature to tunnel through the mountain.|Our customers will keep coming back.|Javier:Winter. Your most loyal employee.
-bangul gate|An appetite for earth|Test Bangul at the mine gate|Bangul eats soil. A moving shield will protect the crew as the tunnel advances.|Do you think she’ll eat the entire mountain?|Javier:Ask her after breakfast.
-shield seam|Behind the shield|Advance the shield and line the tunnel|The crews change shifts inside the shield. Bangul bites through to an unexpected cavity.|The best tunnel is a boring tunnel.|Javier:In that case I recommend another lecture.
-scan seam|Something bites back|Sample the breached seam|Beast ants swarm the face. The crew retreats while Lloyd searches for a way to stop them.|I was expecting coal.|Javier:The coal appears to be expecting us.
-queen nest|The last torch|Cover the evacuation through the ant galleries|Javier holds the swarm back. The blast kills the ants and seals the escape route.|That was the exit.|Javier:I had grown rather fond of it.
-trapped seam|The air runs thin|Find a pocket of air in the rubble|Javier is hurt and Bangul is unconscious. With little air left, Lloyd opens the skill menu.|Wake her up. Be gentle.|Javier:You just suggested slapping her.
-double mine|Two circles|Excavate toward Ppodong’s signal|A second mana circle powers Lloyd’s desperate digging. A round head breaks through from outside.|What beautiful whiskers.|Javier:I shall tell your rescuer you said so.
-escape manor|The longest sleep|Return to the baroness after the rescue|The household keeps vigil over Lloyd. Surviving the collapse earns an unexpected reward.|How long was I out?|Javier:Long enough for me to consider reading the textbook myself.
-return mine|A miner shortage|Investigate a stranger at the reopened mine|Javier explains his own recovery. Blue nails on an unconscious orc give Lloyd an idea.|We need miners. Here’s a man who came looking for ants.|Javier:He is unconscious. Do let him negotiate.
-arash gate|The coming-of-age hunt|Help Arosh account for the dead ants|Arosh came to hunt beast ants for his rite of passage. The destroyed colony changes the reckoning.|How many ants make a good coming-of-age hunt?|Javier:He’s going to claim the entire colony, isn’t he?
-protein orcs|What spoils a workout|Ask Chief Akush about lost provisions|Meat rots before the tribe can eat it. Sickness means missed training. That is the real emergency.|You could lose muscle.|Javier:You’ve frightened an entire village.
-ice_contract orcs|Payment by weight|Sign the icehouse agreement|The tribe promises recognition and its old exercise equipment in exchange for cold storage.|We’ll take the old weights as payment.|Javier:Those weights are made of gold.
-quarry quarry|The knight and the quarry|Cut stone with Javier’s confined blast|Lloyd stakes unlimited bedtime lectures on Javier’s ability to blast rock precisely.|If it fails you can have a lullaby every night.|Javier:An unusually attractive failure.
-footing ice|Living cranes|Level the floor and seat the stone courses|The orcs refuse inefficient lifting technique. Construction becomes a competition in proper form.|Lift with your legs!|Javier:They’ve appointed a coach to correct your posture.
-missing flog|The missing party|Follow the injured party’s trail to Flogia Gorge|A curse wound and missing workers lead to the cave Lloyd remembers from the novel.|I know who lives in there.|Javier:And yet you’re walking toward it.
-traps cave|A very careful entrance|Detect the trap array and break its anchors|Javier detects the magic circles. Lloyd dismantles the defences that Ruperlan spent years building.|How long did that last trap take him to make?|Javier:Considerably longer than it took you to ruin it.
-asleep cave|A terrible choice of gas|Release the steel barrier|Asonia fills the chamber. The sorcerer has picked the worst possible target for a sleeping spell.|Should I start the lecture?|Javier:Absolutely not. This gas I can handle.
-reckoning flog|The limits of repentance|Recover the captives and confront the sorcerer|Ruperlan invokes his lost family to excuse the deaths he caused. Javier carries out Lloyd’s judgment.|He wanted his family back. So did all those people.|Javier:I’ll see the survivors home.
-seal ice|A roof of roots|Seal the chamber and freeze the first moulds|Lime and clay keep out moisture. A planted roof shades the store while the circles draw heat from water.|I’m making ice with my heart.|Javier:I suspected it could do that.
-friends orcs|Friend of the orcs|Pass Akush’s cold-storage inspection|The store works. Akush recognises Lloyd. A hundred and twenty volunteers line up for the mines.|You told them mining was a workout?|Javier:They want to know how much the membership costs.
-creditors manor|Two visitors, one mine|Refuse Shylo and Mitrosh’s offer|The lenders want the mine for a short reprieve. Arosh’s arrival changes the balance of the meeting.|Please take a seat.|Javier:They’ve both selected the one nearest the door.
-terms court|A shrinking principal|Negotiate partial payments and falling interest|The creditors concede. Feeding the new workers now threatens the estate’s food supply.|A hundred and twenty miners!|Javier:And a hundred and twenty breakfasts. So far.
-bog marez|The land beneath the water|Survey the sodden soil south of town|Floodwater collects in Marez. Removing surface water alone will leave saturated ground.|There’s a farm under here.|Javier:It just swallowed your boot.
-drawing yard|The third draw|Return to the training ground for a water specialist|Lloyd needs water control. His third summon is a tiny pink hippo named Hamang.|I ordered a pump.|Javier:It’s looking up at you. Apologise.
-hamang marez|An impressive drink|Measure Hamang’s capacity at Marez|Hamang can remove open water. For the water trapped below, Lloyd sketches vertical drains.|One more sip.|Javier:You said that about a pond ago.
-drain ditch|Where the swamp went|Install sand drains and settle the fill|Sand columns give trapped water a way out. The surface sinks as the wet soil consolidates.|The ground’s getting lower.|Javier:I gather that’s a success. You’re still smiling.
-boundary farm|A dispute over dry land|Mark the reclaimed boundary for Lacona’s envoy|The neighbouring viscount covets the new acreage. Lloyd explains the difference between water loss and stolen land.|Tell your master we kept the mud.|Javier:Shall I gift-wrap a sample?
-migration farm|An onion for the viscount|Post the tenant migration terms|Lloyd’s policy offers tenants a choice. Across the border a perfectly innocent onion pays the price.|Did he receive our announcement?|Javier:His wall received an onion.
-ceremony marez|A field fit for a ceremony|Demonstrate the drains to the baron and baroness|The soil holds enough water to grow crops while the surplus drains away. The family sees a future here.|Mother, please don’t cry.|Javier:It may still be the onion.
-plans manor|A plan in the air|Examine the floor-plan display|The system rewards the project. Suho remembers being an outsider. A maid brings disturbing news.|I think they actually like me.|Javier:Try to let them finish before you charge them.
-river radona|The animals knew first|Inspect the Radona water supply|People have headaches and animals refuse to drink. Upstream textile dyeing has contaminated the river.|Even the cattle noticed before we did.|Javier:They have a better nose for politics.
-ultimatum court|Land for clean water|Take the baron’s answer to the volunteers|Lacona wants the new land. The household refuses. Volunteers arrive to build an independent supply.|How many did you tell to come?|Javier:Half as many as came.
-reservoir cistern|Water for today|Build a temporary reservoir and send Hamang to Lake Capua|Hamang buys the estate time. A gorge interrupts the route from the permanent source.|A hippo is a fine emergency waterworks.|Javier:But a dreadful permanent employee. She needs naps.
-span arches|An arch over the gap|Test the aqueduct alignment and set its piers|Repeated design trials settle the span. A gravity-fed channel will cross the gorge on arches.|Javier:How many bridges have you collapsed today?|Eleven. Luckily, paper is cheaper than stone.
-flow filter|The first clear cup|Open the aqueduct and flush the settling tanks|Bangul and the corps finish the route. Clean water arrives without a leak. Lloyd asks who will pay.|Time to collect.|Javier:We have a client? I distinctly remember not having one.
-devil lacona|The devil’s contract|Enter Lacona’s audience chamber|Lloyd refuses to settle for construction costs alone. The viscount recognises his visitor. The chapter ends before the bargain.|Javier:You’re walking in without a signed order.|I know. It’s so much easier when they invite you in.
+road manor|The red notices|Read the seizure notices and face the mirror|Kim Suho falls asleep over a novel and wakes as Lloyd Frontera, the estate’s drunken heir. Javier Asrahan is at his bedside, and every piece of furniture wears a red seizure notice.|One year until they give up. Two until the debt falls due.|Javier:You remember my name at last. I’m grateful.
+contract pub|A debt in broken chairs|Settle last night’s damage at the tavern|The tavern owner nurses his elderly mother through the late winter cold. Nobody here knows ondol, so Lloyd offers to build her a heated room instead of paying for the broken furniture.|Let’s put it in a contract. Bring paper and a pen.|Javier:I thought you had come to apologise and pay.
+ondol pub|Three days underfoot|Build the ondol room behind the tavern|Firebox, winding flues and flat stones under yellow clay carry the heat under the whole floor. Javier splits the roof panels with an axe, and Lloyd tells his father not to give up.|Fire in at one end, smoke out the other. Warmth in between.|Javier:Knights are not labourers, my lord.
+orders lane|Five bundles free|Open the model room to the neighbours|The old woman loves her warm floor. A crowd comes to look; a brochure, ten per cent off for both types and five free bundles of firewood bring in eighty-nine contracts. Then the System speaks.|Sign today and the firewood is free.|Javier:My duty is your safety, not your business.
+warrant manor|An investment in trust|Try the new skills, then see who has come|Javier’s better opinion pays in RP, and RP buys Basic Surveying and Basic Design out of Suho’s own degree. Then Lloyd throws two loan sharks out of the baron’s office for coming uninvited.|May I see your invitation?|Javier:I have always thought you complete rubbish, my lord.
+summon yard|A very small workforce|Try the first random draw after dark|Fifty RP buys a fist-sized hamster. On a red seed Ppodong grows ten metres tall, digs a twenty-metre trench in three minutes, rolls it flat and pockets a boulder in one cheek.|Excavator, roller and dump truck in one.|Javier:You look pleased with yourself this morning, my lord.
+safety drillField|Helmets first|Lead the stretches and the safety chant|The baron lends Lloyd eighty soldiers in return for a promise to quit drinking. On the riverbank they stretch, chant about helmets and haul clay, until Sir Ulrich calls the work beneath a knight and meets the shovel.|Safety helmets, on point!|Javier:A knight refusing his lord’s order. That never ends well.
+briefing yard|The price of discipline|Hand the site to Sir Bayern and teach the craftsmen|Sir Ulrich loses three teeth and his footing. Loyal Sir Bayern takes charge of the soldiers, the craftsmen learn the ondol from Lloyd’s blueprint, and Sir Neumann comes to complain.|Make sure they work, and make sure they rest.|Javier:Sir Neumann is looking for you. He does not look pleased.
+challenge court|Equal footing|Challenge Sir Neumann before witnesses|Lloyd needles the senior knight who sold the family’s secrets until he can challenge him: a duel in a month, Neumann’s rank against Lloyd’s inheritance. Then he offers Javier a cure for his insomnia.|Teach me the sword and I’ll cure your insomnia.|Javier:No. I simply do not want to.
+sleep manor|A lecture before bed|Pester Javier until he agrees to a trial|Javier has slept badly for three years and told no one. After days of pestering he agrees to one test, and a lecture on reinforced concrete puts him to sleep in his armchair.|The yield strength of steel shall be…|Javier:Sleep first. Lessons after.
+drill yard|One more lap|Run Javier’s circuit until he calls a halt|Javier starts the lessons with laps and waits for Lloyd to quit. Lloyd remembers carrying bricks all day in Korea and keeps running until Javier has to stop him.|Are you fit to teach me?|Javier:That is enough. You are staggering.
+lesson court|The improbable pupil|Practise the slash and feel Javier’s mana|Two weeks of drills and nightly lectures. The maids think Lloyd mad and the soldiers suspect drugs. After his first taste of mana he names the technique Javier has told no one about.|Teach me the Asrahan Technique.|Javier:One cannot fill one’s belly on the first bite.
+circle yard|Outside the heart|Show Javier where his technique goes wrong|Lloyd blames Javier’s sleep-talking and hands him the novel’s answer: turn outside mana around the heart instead of forcing it in. Javier forms three circles on his first try.|A circle. Nice name, isn’t it?|Javier:One seemed inefficient, so I made three.
+stance yard|The fourth weapon|Take your stance against Sir Neumann|The whole estate crowds the training ground to watch the wastrel lose. Lloyd walks in with a shovel of solid steel and takes a stance that only Javier sees is practised.|This is my weapon.|Javier:That stance was not learned in a hurry.
+duel yard|Bayonet drill|Disarm Sir Neumann with the shovel|A mana circle that drinks Neumann’s aura, a steel shovel, Tool Mastery and army bayonet drill. When the knight finally draws his blade, Lloyd tears it out of his hands.|I am fighting like an engineer.|Javier:It was made for real fighting, not for show.
+letters court|Letters under the cloth|Show the baron Neumann’s letters|Lloyd keeps beating the disarmed knight, then shows his father the letters Ppodong took from Neumann’s drawer. Neumann sold the family’s secrets to Tordes, the swindler who took the baron’s fortune.|Lift the cloth beside you, Father.|Javier:Do I want to know how you came by them?
+mouse yard|A merciful sentence|Let the court weigh the punishment|Lloyd proposes mercy: drop a mouse on Neumann, and if he is unhurt he serves on as a common soldier. Nobody asks how big the mouse is. The duel day earns Lloyd 507 RP.|You agree a mouse would be harmless?|Javier:The mouse has landed, my lord.
+route east|Where Rome began|Walk through town and sight the road line|Neumann leaves crippled, and Javier becomes deputy commander. Townspeople greet Lloyd now. He looks from the mansion gate to the eastern mountains and thinks of Roman roads.|All roads lead to Rome.|Javier:Never heard of it. Is Rome a person?
+grade works|The surveyor’s bargain|Appraise the land and lay out the road|Lloyd pours 540 of his 659 RP into surveying and design and takes both to Intermediate: Land Appraisal, Underground Scan, Blueprint Printing and plan lines only he can see.|Everything is ready. Now we build.|Javier:This territory’s biggest problem? Until recently, you.
+avenue works|The road to black stone|Build the road to the eastern mountains|Ppodong digs a trench thirteen metres wide and rolls it flat; the corps lays sand, gravel and stone in layers under fitted paving. When the spring rains come, it is the only dry road in Frontera.|This was excellent exercise for the men.|Javier:So that is why you curved it.
+fuel mine|The second draw|Stake the mine site and scan for coal|Lloyd plants his sign before the village grannies plant cabbages. Ondol will burn the forests bare and the estate will sell coal. The baron approves the shield method, and Lloyd spends 70 RP on a second draw.|When the wood runs out, they buy coal. From us.|Javier:You are a cunning man, Lord Lloyd. I dislike it.
+bangul gate|An appetite for earth|Seat Bangul in the shield and advance it|The second draw is Bangul, a ten-centimetre rattlesnake with a bell on her tail. She eats earth and excretes red-hot rebar, and the shield slides its first metre into the mountain.|She is a walking steel mill.|Javier:I have become a rebar cutter.
+shield seam|Behind the shield|Advance the shield and line the tunnel|Crews swap shifts in the sauna heat while Lloyd scans for methane three times a day. Ppodong, left at home, takes on the baroness’s mouse problem. The tunnel reaches the coal seam.|Nobody step on the air pipe!|Javier:Cut. Next length, my lord.
+scan seam|Something bites back|Bring back three lumps of coal|The shield comes apart for pillars and plates as the crew widens the seam. Then something digs toward them from beyond the coal: a beast ant from the wastelands, and then many more.|I was expecting coal.|Javier:A beast ant, I think. From beyond the mountains.
+queen nest|The last torch|Fight through the beast ants|Lloyd sends the crew out and leads Javier down into the nest, looking for methane. The baron rides for the mine in old armour. At the bottom the queen arrives, and Lloyd throws his torch.|Somewhere under all this coal there has to be gas.|Javier:My kneecaps are better looking than your face.
+trapped seam|The air runs thin|Clear a breathing space in the rubble|The queen’s body corked the blast. Javier’s ankles are sprained and Bangul is out cold. Lloyd carries Javier until the tunnel closes at both ends: thirty minutes of air and 157 RP.|I am spending every point.|Javier:Both my ankles are sprained. Help me up.
+double mine|Two circles|Dig through to the open passage|Talent Skill Awakening turns Lloyd’s breathing practice into the Asrahan Heart Technique. He spends everything on a Double Circle, digs twelve metres in ten minutes, and a hamster pokes through.|Not tired. Not tired at all.|Javier:I can crawl, my lord. Go.
+escape manor|The longest sleep|Make it home to the manor|Ppodong chased a mouse into the mine and dug through to them. Power Saving Mode carries Lloyd to his father’s arms. He sleeps four days, and the estate’s praise is worth 500 RP.|Home. Bed. In that order.|Javier:He got the workers out, and then he carried me.
+return mine|A miner shortage|Inspect the old anthill|The ondol money now covers the interest, and the seizure notices are gone. Sixteen days inspecting the old nest turn up an orc’s sword, then a live orc, paralysed in the ants’ larder.|Bingo.|Javier:I do not know that word. I already dislike it.
+arash gate|The coming-of-age hunt|Cure the orc and hear his story|The physician cures the venom with Tanaria. The orc is Arosh, son of the Iron Sand tribe’s chief, hunting beast ants for his rite. Lloyd claims a joint kill of the queen so the chief will make him a warrior.|Take me to your chief.|Javier:Your sword, I believe.
+protein orcs|What spoils a workout|Present the queen’s head to Chief Akush|Ten days east, Akush names Arosh a warrior and Lloyd an honoured one, then demands leg day. The tribe buries its spoiled meat, so Lloyd offers a cold store instead of squatting a golden statue.|I’ll build you a cold store instead.|Javier:You have frightened an entire village, Chief.
+ice_contract orcs|Payment by weight|Sign the ice store contract|Akush signs with his fist, a hand deep into the rock. Lloyd is paid in the tribe’s gold exercise gear and replaces it with stone weights. Then he asks whether Javier can cut stone.|We’ll take the old weights as payment.|Javier:You never asked what it is worth. Only what it weighs.
+quarry quarry|The knight and the quarry|Mark the granite for Javier’s blasts|Lloyd teaches Javier Confined Blasting years before the novel does. Javier bets unlimited lullabies that it is a lie, gets it on the first try, and splits a granite outcrop.|Three! Two! One! Fire in the hole!|Javier:That was easier than I feared.
+footing ice|Living cranes|Lay the floor and set the granite|Ppodong hauls granite and digs a seven-metre pit. When the blocks hurt the engineers, Lloyd plays weak so the orcs will correct his form, and they set the walls in a day.|Amazing! But I could never get one up there.|Javier:They have appointed themselves your coaches.
+missing flog|The missing party|Follow the straw trail to the cave|Ten soldiers sent home for insulation never come back. Javier finds a work glove and a curse burn in Flogia Gorge. Lloyd knows the cave from the novel: Ruperlan, a dark sorcerer.|I know who lives in there.|Javier:And yet you are walking toward it.
+traps cave|A very careful entrance|Read the hidden circles and break the traps|The Asrahan Technique feels a hidden circle as a rush of mana. Javier calls them by the clock while Lloyd knocks arrows aside with his shovel. Then steel walls drop and gas pours in.|After you, robot vacuum.|Javier:Three steps ahead. One o’clock.
+asleep cave|A terrible choice of gas|Dig out from between the steel walls|Asonia fills the trap. Lloyd chews Insomnia leaves, and Javier the insomniac barely yawns. Energizer digs them under the wall, Javier blasts up, and fifty ghouls fall in one stroke.|Want me to start a lecture?|Javier:Absolutely not. This gas I can handle.
+reckoning flog|The limits of repentance|Free the captives and judge the sorcerer|Twenty soldiers are alive in Ruperlan’s cells. He weeps for his lost family while planning more sacrifices. The law lets a noble execute a proven serial killer; Lloyd gives the order and turns away.|Do tears bring back the people you killed?|Javier:On Lord Lloyd’s order, I carry out the law.
+seal ice|A roof of roots|Insulate the store and fill the moulds|Lloyd carries a weak soldier’s load home. The store gets its insulation, a lime-clay skin, an earth mound and a thorny grass roof. Then Lloyd draws the heat out of water with his circles.|I’m making ice with my heart.|Javier:He went into that cave with only me, to save you.
+friends orcs|Friend of the orcs|Show the tribe its cold store|By dawn every mould is ice. Akush calls Lloyd a true friend, the System unlocks the orcs as a race, and a hundred and twenty orcs follow him home to teach humans to exercise.|Keep the door shut all summer.|Javier:They believe they are going to Frontera to coach your people.
+creditors manor|Two visitors, one mine|Hear the lenders out and counter|Shylo and Mitrosh come with the baron’s leave this time and want the mine for three months’ interest. Lloyd asks for partial payments, then calls in Arosh with a Kargas fang: a blood alliance.|Has anyone offered you something to drink?|Javier:They have both picked the chairs nearest the door.
+terms court|A shrinking principal|Have the lenders sign two clauses|Partial repayments, and interest that falls with the debt. The lenders sign in front of Arosh. The orcs mine in four teams named for muscle groups, and eat enough to empty the stores by the year after next.|A hundred and twenty miners!|Javier:And a hundred and twenty appetites.
+bog marez|The land beneath the water|Survey Marez with the baron|More mouths need more farmland. The baron wades into the Marez Swamp beside Lloyd, carrying boiled eggs and honeyed tomatoes. Twenty days of surveys and a mud model unlock a new design option.|Father, your boots are full of swamp.|Javier:Levee drainage again, my lord? …Zzz.
+drawing yard|The third draw|Rehearse in Simulation Mode, then draw|Simulation Mode turns the design space into a terrain editor. After five days of planning Lloyd spends 100 RP at night and summons Hamang, a pink baby hippo that fits in two palms.|Please don’t be another hamster.|Javier:I see a man conducting thin air.
+hamang marez|An impressive drink|Let Hamang drink at Marez|Hamang eats no seeds, has no giant form, and the draw works once a day. Then it drinks: the waterline races back and the hippo swells into a water balloon fifty metres wide.|Drink as much as you like.|Javier:Where did that corner of the swamp go?
+drain ditch|Where the swamp went|Sink the sand drains and roll the peat|Javier’s sword punches holes ten metres deep, Sir Bayern’s team plants hollow bamboo, and Ppodong fills and rolls while Hamang drinks through the straws. Three months later Marez is dry.|Pairs, a break every hour, salted water.|Javier:The hamster is rolling over my holes again.
+boundary farm|A dispute over dry land|Check the sunken peat and walk the old border|The drained peat has sunk, so Lloyd orders a waterwheel and screw pumps. Then Viscount Lione Lacona rides up in person with about twenty knights and claims the south half of the new farmland.|Shall I explain why your claim is worth nothing?|Javier:Mind your tone. This is the baron’s eldest son.
+migration farm|An onion for the viscount|Post the settlement policy and open the register|Article 321 gives reclaimed wasteland to whoever developed it, once it has given a harvest. Javier’s secret onion is that harvest. The settlement policy follows, and the onion hits the viscount’s wall.|You have just witnessed the first harvest.|Javier:I will see you safely to your border.
+ceremony marez|A field fit for a ceremony|Start the pumps and sign up the settlers|Lacona reads the small print and sends for his dye workshops. In Frontera it rains on cue: the waterwheel turns, six screw pumps lift the water away, and every tenant signs with a thumbprint.|Then your thumb will do. Press here.|Javier:Not a puddle after that downpour.
+plans manor|A plan in the air|Test the 3D floor-plan display|The System rewards Marez: surveying and design reach Intermediate Lv. 3, a 3D display only Lloyd can see, and 206 RP. The servants welcome him home. By morning everyone has a headache.|Do you see anything at the tip of my finger?|Javier:I see your finger. It is not a handsome finger.
+river radona|The animals knew first|Trace the headaches to the river|The whole estate has headaches, and a shepherd boy’s sheep will not drink. Lacona is dumping waste from its Radona fruit dye into the Prona, upstream. Sir Curno admits it: half of Marez, or more poison.|This is Viscount Lacona’s doing.|Javier:My lord, please do not taste the river.
+ultimatum court|Land for clean water|Post the proclamation and call for workers|Lloyd throws Sir Curno out, proposes an aqueduct with Hamang as a stopgap, and asks his father for a proclamation. The baron’s words move the estate, and most of its able-bodied people volunteer.|I did not ask for an army.|Javier:Half the estate is at the gate with shovels.
+reservoir cistern|Water for today|Build the reservoir and fill it with Hamang|Humans and orcs dig and line a reservoir in half a day, and Hamang fills it. Only Lloyd can command Hamang, so it is a stopgap. Next day he surveys Lake Capua and the gorge in the way.|An aqueduct. On arches, the Roman way.|Javier:That gorge is eighty metres across.
+span arches|An arch over the gap|Survey the gorge and test the arches|Lloyd says his knowledge comes from Korea University, in his dreams. Javier’s affinity drops a point and costs no RP. Days of surveys and simulated landslides finish the design of the continent’s first aqueduct.|This will work.|Javier:Where did you learn all this?
+flow filter|The first clear cup|Open the line and taste the water|Twelve teams of humans and orcs lay giant bamboo pipe bound with Bangul’s steel rings, and Javier splits limestone for three tiers of arches. Two months later the water arrives without a leak.|Time to go and collect payment.|Javier:Payment? Collect what, exactly?
+devil lacona|The devil’s contract|Walk into Lacona unannounced|Lloyd leaves Sir Bayern to finish up and walks to Lacona with Javier. The viscount lets them straight in. Lloyd asks after his dye workshops, and the viscount realises who caused his trouble. To be continued.|Your dye workshops have been struggling, haven’t they?|Javier:He let us in without an appointment. I do not like it.
 `.trim().split('\n')
 const plans = {
- safety:['Check the helmets','Inspect the muster line'],
- briefing:['Set a safe perimeter','Demonstrate the firebox'],
+ safety:['Check the helmets','Split the work groups'],
+ briefing:['Hand the site to Sir Bayern','Teach the craftsmen the floor'],
  drill:['Run to the far post','Touch the return post','Report to Javier'],
- circle:['Measure the mana flow','Form a ring outside the heart'],
- letters:['Recover the packet','Break the seal'],
- grade:['Measure the grade','Mark the cheapest alignment'],
+ circle:['Find the flaw in the technique','Draw the circle in the dirt'],
+ letters:['Uncover the letters','Show the magical seal'],
+ grade:['Appraise the town centre','Lay out the plan lines'],
  trapped:['Check the air pocket','Clear a breathing space'],
- double:['Locate Ppodong','Break through the collapse'],
+ double:['Find the open passage','Break through the collapse'],
  arash:['Inspect the blue nails','Bring cold water'],
- quarry:['Locate the bedding plane','Mark the cut for Javier','Split the exposed seam'],
- footing:['Level the foundation','Seat the first course','Raise the insulated walls'],
- traps:['Find the trigger','Pry out the anchors'],
- asleep:['Find the gas vent','Release the counterweight'],
- seal:['Pack lime and clay','Plant the roof','Freeze the moulds'],
- ice_contract:['List the old exercise equipment as payment','Sign the icehouse agreement'],
+ quarry:['Survey the granite','Paint the blast marks','Break up the outcrop'],
+ footing:['Level the foundation','Seat the first course','Raise the granite walls'],
+ traps:['Sense the hidden circle','Smash the arrow slots'],
+ asleep:['Find the gas vents','Look for a way out'],
+ seal:['Pack the insulation','Seed the grass roof','Fill the moulds'],
+ ice_contract:['List the old exercise gear as payment','Sign the ice store contract'],
  terms:['Record partial payments','Tie interest to the balance'],
  bog:['Survey the water table','Take a core sample'],
  hamang:['Mark the shoreline','Ask Hamang to drink'],
- drain:['Mark three drain lines','Drive the sand columns','Lay the surcharge'],
- boundary:['Measure the settlement','Mark the new boundary'],
- migration:['Post the tenant terms','Open the register'],
- ceremony:['Open the sluice','Check the field moisture'],
- river:['Test the intake','Collect a sample upstream'],
- reservoir:['Dig the holding basin','Seal the banks','Collect water with Hamang at Lake Capua','Fill the reservoir'],
- span:['Measure the span','Set the piers','Close the arches'],
- flow:['Open the sluice','Flush the settling tanks','Taste the first cup']
+ drain:['Mark the drain holes','Plant the bamboo drains','Roll the peat flat'],
+ boundary:['Measure the settlement','Walk the old border'],
+ migration:['Post the settlement policy','Open the register'],
+ ceremony:['Start the waterwheel','Check the field moisture'],
+ river:['Ask about the animals','Follow the Prona upstream'],
+ reservoir:['Dig the holding basin','Line the pit with stone','Collect water with Hamang at Lake Capua','Fill the reservoir'],
+ span:['Scan the gorge bedrock','Project the piers','Test the arches'],
+ flow:['Open the intake gate','Flush the settling tanks','Taste the first cup']
 }
 const actions = {circle:'ES',grade:'ES',trapped:'EA',double:'EA',quarry:'ESA',footing:'ASS',traps:'EA',asleep:'ES',seal:'ASS',bog:'EA',drain:'EAS',boundary:'ES',river:'ES',reservoir:'ASS',span:'ESS'}
 const existing = new Set(['contract','ondol','avenue','shield'])
 const cast = [
- ['Lloyd Frontera','Suho Kim, a civil engineering student, wakes up as the baron’s disreputable heir.'],
- ['Javier Asrahan','The knight in the book Suho read. His insomnia makes an unlikely bargaining chip.'],
- ['Baron and Baroness Frontera','Their estate is under seizure after an investment fraud.'],
- ['The publican','The first client. His wife needs a warm place to rest.'],
- ['Ppodong','A hamster with a very large appetite for sunflower seeds.'],
- ['Sir Ulrich','The knight whose conduct triggers a safety demonstration.'],
- ['Sir Neumann and Tordes','A knight and a swindler connected by secret correspondence.'],
- ['Bangul','Earth eater and tunnel excavator.'],
- ['Arosh and Chief Akush','A young warrior and his father. Meat storage is a matter of athletic survival.'],
- ['Ruperlan','A dark magician operating in Flogia Gorge.'],
- ['Shylo and Mitrosh','The lenders who want the mine.'],
- ['Hamang','The tiny hippo behind the waterworks.'],
- ['Viscount Lacona','The upstream neighbour who wants the reclaimed fields.']
+ ['Lloyd Frontera','Kim Suho, a civil engineering student from Seoul, fell asleep over a novel and woke as the baron’s wastrel heir.'],
+ ['Javier Asrahan','The novel’s hero and Lloyd’s guard: a silver-haired swordsman one step from Sword Master who has barely slept in three years.'],
+ ['Baron Arcos Frontera','Lloyd’s kind, tired father. A swindler took his fortune; in the novel he gives up within a year.'],
+ ['Baroness Marbella Frontera','Lloyd’s dignified mother, who has stopped expecting anything of her son.'],
+ ['The tavern owner and his mother','The first client, and the frail old woman he looks after alone. She is the first to lie on a warm floor.'],
+ ['Sir Bayern','A steady, loyal knight of average talent who runs the soldiers on Lloyd’s building sites.'],
+ ['Sir Ulrich','The weakest knight, who calls the building work beneath his honour and meets the shovel.'],
+ ['Sir Neumann and Tordes','The senior knight who sold the family’s secrets, and the swindler he sold them to.'],
+ ['Ppodong','A hamster from the first draw. A red sunflower seed makes him ten metres tall: excavator, roller and dump truck.'],
+ ['Bangul','A small, plump rattlesnake with a bell on her tail. She eats earth and turns it into steel.'],
+ ['Arosh and Chief Akush','A young warrior of the Iron Sand orc tribe and his father, its chief. Muscle loss is their gravest fear.'],
+ ['Ruperlan','The dark sorcerer of Flogia Gorge, who takes the living for his experiments.'],
+ ['Shylo and Mitrosh','The two loan sharks who hold the family’s debt and want the mine.'],
+ ['Hamang','A pink baby hippo that fits in two palms. It swells like a water balloon when it drinks.'],
+ ['Viscount Lione Lacona','The goat-bearded neighbour to the south who wants half of the reclaimed Marez land.'],
+ ['Sir Curno','Lacona’s short, solid senior knight, who delivers his lord’s threat.']
 ]
-const impacts = {contract:'THE BILL',orders:'FREE FIREWOOD',summon:'FIRST DRAW',safety:'SAFETY FIRST',sleep:'… zzz',mouse:'ONE MOUSE',fuel:'SECOND DRAW',double:'×2',protein:'MUSCLE LOSS',ice_contract:'GOLD',quarry:'UNLIMITED',asleep:'… zzz',friends:'120',drawing:'THIRD DRAW',migration:'SPLAT',devil:'TO BE CONTINUED'}
+const impacts = {contract:'THE BILL',orders:'FREE FIREWOOD',summon:'FIRST DRAW',safety:'SAFETY FIRST',sleep:'… zzz',mouse:'ONE MOUSE',fuel:'SECOND DRAW',double:'×2',protein:'MUSCLE LOSS',ice_contract:'GOLD',quarry:'UNLIMITED',asleep:'NOT SLEEPY',friends:'120',drawing:'THIRD DRAW',migration:'SPLAT',devil:'TO BE CONTINUED'}
 const line = text => text.startsWith('Javier:') ? {s:'Javier',t:text.slice(7)} : {s:'Lloyd',t:text}
 const quests = rows.map((row,i)=>{
  const [key,title,objective,recap,left,right] = row.split('|')
@@ -124,7 +127,7 @@ const quests = rows.map((row,i)=>{
    if(id==='reservoir' && k===2) return ['stake',label,places.capua.at.map((v,j)=>v-places.cistern.at[j]),1,'Take the track past the aqueduct crossing to Lake Capua.']
    const action=({E:'skill',A:'attack',S:'stake'})[actions[id]?.[k]||'S']
    const x=(k-(plans[id].length-1)/2)*(id==='drill'?11:3)
-   const repeat=action==='attack'||['Set the piers','Close the arches','Seat the first course'].includes(label)
+   const repeat=action==='attack'||['Project the piers','Test the arches','Seat the first course'].includes(label)
    return [action,label,repeat?[[x,-1.6],[x,0],[x,1.6]]:[x,0],repeat?3:1,objective]
  })
  if(id==='scan') Object.assign(q,{type:'collect',target:'coal',count:3,pickups:[{kind:'coal',spots:[[296,-71],[300,-74],[305,-71]]}]})
@@ -147,10 +150,10 @@ for (const f of ['scenes-01','scenes-02-14','scenes-15-28','scenes-29-42','scene
 for (const q of quests) {
   const sc = scenes[q.id]
   if (!sc) continue
-  for (const k of ['intro','outro','quips','work','react']) if (sc[k]) q[k] = sc[k]
+  for (const k of ['intro','outro','quips','work','react','intro_scene','intro_with','outro_with']) if (sc[k]) q[k] = sc[k]
   if (sc.after) q.after = sc.after
   // A full scene is spoken by whoever is standing there, not as subtitles.
-  if (sc.outro) { delete q.outro_scene; delete q.outro_with }
+  if (sc.outro) { delete q.outro_scene; if (!sc.outro_with) delete q.outro_with }
   if (sc.plan && !q.plan && !existing.has(q.id)) {
     const n = sc.plan.length
     q.type = 'project'
@@ -164,6 +167,29 @@ for (const q of quests) {
 }
 for (const q of quests) if (q.work && q.plan && q.work.length > q.plan.length && !existing.has(q.id)) q.work = q.work.slice(0, q.plan.length)
 
+// The four jobs shared with the other campaign keep their steps (scripts/sim/estate.gd
+// PLANS: same actions, counts and places) but are worded as the book does them.
+const planLabels = {
+ contract:[['Sign the contract with the tavern owner','Client: the tavern owner. Contractor: Lloyd. Price: last night’s damage, written off.']],
+ ondol:[
+  ['Mark the firebox and the flues','Fire goes in at one end, smoke leaves at the other. Mark where the channels wind under the room.'],
+  ['Dig the gudeul channels','Swing the shovel along the marks. Three winding flues, their walls lined with yellow clay.'],
+  ['Fetch Javier’s roof panels','He split the red pine with an axe. A saw would have ruined the grain.'],
+  ['Lay a flat stone over the flues','Thick stones by the firebox, thin ones at the far end, yellow clay over the top.'],
+  ['Light a small fire to dry the clay','Clay the gaps, then a small fire to dry the floor. The real test comes after dinner.']],
+ avenue:[
+  ['Survey the road line','Check the trench line and the grade against the blueprint.'],
+  ['Call Ppodong to dig the trench','Thirteen metres wide, a metre and a half deep. Then he rolls it flat.'],
+  ['Lay the layers and the paving','Sand, gravel, stones and pebbles in layers, then flat paving fitted like a puzzle.'],
+  ['Inspect the gutters','Half a metre wide on both sides. The crowned road sheds the rain into them.']],
+ shield:[
+  ['Scan five metres ahead','Groundwater, gas pockets and hollows. Three scans a day at least.'],
+  ['Send Bangul to eat the face','She eats the earth inside the shield and leaves red-hot rebar behind.'],
+  ['Have Javier cut the rebar','Hot rebar, cut to length with a longsword before it cools.'],
+  ['Fit the panels and check the air pipe','Rebar panels behind the shield, braces tight, and nobody steps on the air pipe.']],
+}
+for (const q of quests) if (planLabels[q.id]) q.plan_labels = planLabels[q.id]
+
 // The prologue in Seoul, before chapter 1, and Javier's entrance after it.
 const seoul = scenes.seoul
 for (const id of ['trash','fix','javier']) seoul.react[id] = [...seoul.react[id], ...seoul.after]
@@ -171,26 +197,28 @@ const prologue = {id:'seoul', at:'manor', title:seoul.title, objective:'Read one
   cue:0, source_chapter:0, type:'reach', radius:999, intro:seoul.intro, outro:seoul.outro, react:seoul.react,
   intro_scene:'cutscene', outro_scene:'cutscene', card:false}
 const road = quests[0]
-road.intro_scene = 'cutscene'
-road.outro_scene = 'cutscene'
-const meet = {id:'meet', at:'manor', title:'The household knight', objective:'Go downstairs. Javier is waiting',
-  recap:'Javier Asrahan, the knight in the book, is real, and he despises Lloyd.', cue:1, source_chapter:1,
-  type:'reach', radius:4, intro:[], outro:scenes.road.meet, outro_with:'javier'}
+const meet = {id:'hall', at:'manor', title:'Lloyd’s mother', objective:'Take a walk outside the mansion',
+  recap:'Baroness Marbella sees only her drunken son. She does not notice that someone else is looking out of his eyes.', cue:1, source_chapter:1,
+  type:'reach', radius:4, intro:[], outro:scenes.hall.outro, outro_with:'baroness'}
 
 const person=(name,model,appears,t,tint={})=>({name,model:'res://assets/models/citizens/'+model+'.glb',height:model==='javier'?1.92:1.76,greet:'Talk',tint,line:{s:name,t},appears})
 const people={
  baroness:person('Baroness','townsfolk',[{from:'road',at:'manor',offset:[4,1]},{from:'ceremony',at:'marez',offset:[4,1]},{from:'plans',at:'manor',offset:[4,1]}],'When did he start staying up to do the accounts?',{Tunic:'=#846589'}),
- foreman:person('Corps foreman','citizen_human',[{from:'safety',at:'yard',offset:[-4,3]},{from:'avenue',at:'east',offset:[-3,2]},{from:'shield',at:'seam',offset:[-4,3]},{from:'escape',at:'gate',offset:[-3,2]},{from:'footing',at:'ice',offset:[-3,2]},{from:'drain',at:'marez',offset:[-3,2]},{from:'flow',at:'filter',offset:[-3,2]}],'Count the men before you count the tools.',{Tunic:'=#a67141'}),
+ foreman:person('Sir Bayern','citizen_human',[{from:'briefing',at:'yard',offset:[-4,3]},{from:'avenue',at:'east',offset:[-3,2]},{from:'shield',at:'seam',offset:[-4,3]},{from:'escape',at:'gate',offset:[-3,2]},{from:'footing',at:'ice',offset:[-3,2]},{from:'drain',at:'marez',offset:[-3,2]},{from:'flow',at:'filter',offset:[-3,2]}],'Count the men before you count the tools.',{Tunic:'=#a67141'}),
  lender:person('Creditor','citizen_human',[{from:'creditors',at:'court',offset:[4,2]}],'We were expecting a signature. He brought a ledger.',{Tunic:'=#344344'}),
 
- javier:person('Javier','javier',[...quests.map(q=>({from:q.id,at:q.at,offset:[2,1]})),{from:'meet',at:'manor',offset:[2,1]}],'Shall I bring my sword or your measuring stick?'),
+ javier:person('Javier','javier',[{from:'seoul',at:'manor',offset:[-12.2,1.8],y:9.6},...quests.filter(q=>q.id!=='road').map(q=>({from:q.id,at:q.at,offset:[2,1]})),{from:'hall',at:'manor',offset:[2,1]}],'Shall I bring my sword or your measuring stick?'),
  publican:person('Publican','citizen_human',[{from:'contract',at:'pub',offset:[-3,-2]}],'Pay first. Sit down second.',{Tunic:'=#784532'}),
  baron:person('Baron','citizen_human',[{from:'road',at:'manor',offset:[-3,1]},{from:'letters',at:'court',offset:[-2,2]},{from:'route',at:'manor',offset:[-3,1]},{from:'ceremony',at:'marez',offset:[-3,1]},{from:'plans',at:'manor',offset:[-3,1]}],'Show me how the figures add up, son.',{Tunic:'=#523669',Hair:'=#a9a4a1'})
 }
 const data={title:TITLE,start:{place:'manor',offset:[-13.4,1],hour:8,y:9.6},setpieces:{},skills:SKILLS,
  enemies:{...ENEMIES,newman:{...ENEMIES.newman,name:'Sir Neumann'},wild_ant:{...ENEMIES.wild_ant,name:'Beast ant'}},
  collectibles:COLLECTIBLES,kill_resources:{},resource_nodes:{},roamers:[],resources:{},kingdom:{name:'Frontera Estate',place:'manor'},villages:{},buildings:{},
- speakers:{Suho:'#e8e2d4','Suho (thought)':'#c9c2b4',Maid:'#e6c7b0',Baroness:'#e7b8d0',Ppodong:'#f0c48a',Bangul:'#e89ab0',Hamang:'#f2a5b8',Ruperlan:'#b59ad6','Viscount Lacona':'#d6a66a',Lloyd:'#ffcd86','Lloyd (thought)':'#ffcd86',Javier:'#b5d6ff',Narrator:'#d8d8e0',System:'#9cecff',Baron:'#ebc38b',Publican:'#cfa872'},
+ speakers:{Suho:'#e8e2d4','Suho (thought)':'#c9c2b4',Maid:'#e6c7b0',Baroness:'#e7b8d0',Ppodong:'#f0c48a',Bangul:'#e89ab0',Hamang:'#f2a5b8',Ruperlan:'#b59ad6','Viscount Lacona':'#d6a66a',Lloyd:'#ffcd86','Lloyd (thought)':'#ffcd86',Javier:'#b5d6ff',Narrator:'#d8d8e0',System:'#9cecff',Baron:'#ebc38b',Publican:'#cfa872',
+  'Publican’s mother':'#d9bfa6',Servant:'#c8bfb0',Villager:'#c2c8b4',Worker:'#b9b3a3',Craftsman:'#c9b08f','Shepherd boy':'#bcd1a8',Woodcutter:'#b3a487',
+  Child:'#e3d3a6',Blacksmith:'#c79a7a',Soldier:'#a9b4bf',Physician:'#a8c9bd',Creditor:'#a7a29a',Administrator:'#b8b2c8',
+  'Sir Bayern':'#c9a57d','Sir Ulrich':'#b7a08a','Sir Neumann':'#b08f8f','Sir Curno':'#9fa9b8',
+  Arosh:'#a9c98f','Chief Akush':'#93b582',Orc:'#a3b894',Shylo:'#b4b8a2',Mitrosh:'#c4ab8e'},
  cast,next:[],npcs:people,chapters:[{id:'novel_0',title:prologue.title,subtitle:'Novel • Prologue',quests:[prologue]},
   ...quests.map(q=>({id:'novel_'+q.cue,title:q.title,subtitle:'Novel • Chapter '+q.cue+' / 56',quests:q===road?[q,meet]:[q]}))]}
 writeFileSync(new URL('../data/story/novel.json',import.meta.url),JSON.stringify(data))

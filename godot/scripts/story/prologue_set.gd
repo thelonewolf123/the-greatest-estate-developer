@@ -397,9 +397,9 @@ func _build_room() -> void:
 	_box(Vector3(0.66, 1.0, 2.06), Vector3(0.05, 0.05, 0.05), Color("b9b2a3"), 0.3)
 	var notice := _box(Vector3(1.0, 1.45, 2.065), Vector3(0.3, 0.4, 0.004), Color("c8322c"), 0.9, 0.25)
 	notice.rotation.z = 0.03
-	_text(Vector3(1.0, 1.58, 2.06), "NOTICE", 52, Color("fff1e6"), PI)
-	_text(Vector3(1.0, 1.46, 2.06), "RENT OVERDUE\nPAY WITHIN 3 DAYS", 26, Color("fff1e6"), PI)
-	_text(Vector3(1.0, 1.32, 2.06), "— the management", 20, Color("ffd9cc"), PI)
+	_text(Vector3(1.0, 1.58, 2.06), "SEIZED", 52, Color("fff1e6"), PI)
+	_text(Vector3(1.0, 1.46, 2.06), "BY ORDER OF\nTHE CREDITORS", 26, Color("fff1e6"), PI)
+	_text(Vector3(1.0, 1.32, 2.06), "kept, not paid", 20, Color("ffd9cc"), PI)
 	for s in [-1, 1]:
 		_box(Vector3(1.0 + s * 0.13, 1.66, 2.062), Vector3(0.07, 0.02, 0.005), Color("e8e2c8"), 0.9)
 	_box(Vector3(1.55, 1.62, 1.6), Vector3(0.12, 0.03, 0.03), Color("9a9890"), 0.3)
@@ -428,7 +428,7 @@ func _build_room() -> void:
 	# A calendar with one day circled.
 	_box(Vector3(1.594, 1.55, -1.2), Vector3(0.005, 0.42, 0.32), Color("f4f2ec"), 0.9)
 	_text(Vector3(1.59, 1.66, -1.2), "DECEMBER", 26, Color("333333"), -PI / 2)
-	_text(Vector3(1.59, 1.5, -1.2), "EXAM 9:00\nRENT DUE", 22, Color("b0302a"), -PI / 2)
+	_text(Vector3(1.59, 1.5, -1.2), "REPORT DUE\nSHIFT 6PM", 22, Color("b0302a"), -PI / 2)
 	# Laundry on a rack, because the room has nowhere else to put it.
 	for i in 4:
 		_box(Vector3(-0.7 + i * 0.13, 1.25, 1.85), Vector3(0.1, 0.5 + (i % 2) * 0.12, 0.01), [Color("3b4a5c"), Color("d8d2c2"), Color("7a2e34"), Color("3b4a5c")][i], 0.95)

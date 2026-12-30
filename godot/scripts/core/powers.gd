@@ -20,7 +20,66 @@ const MILESTONES := {
 	"queen": {"approval":{"Javier":6}, "rescue":true},
 	"escape": {"gain":500,"saving":true},
 }
+## The novel campaign's own numbers, taken from the chapter texts (RP gains
+## and costs, relationship changes, unlocks), keyed by novel quest id. When
+## present, the scenes show the System's windows themselves.
+## Running RP after each entry, as the book states it: 36, 61, 11, 29, 97, 192,
+## 152, 659, 119, 49, 157, 7, 507, 561, 511, 611, 911, 931, 831, 1131, 1337, 1355.
+## Approval starts at 0 for -31 (Javier) and -20 (Baron); only the changes count.
+## Survey and design ranks: Basic levels 1-10; the tier-up to Intermediate is 10.
+const NOVEL_MILESTONES := {
+	# Ch 4: Javier +2. Surveying unlocks a chapter early: chapter 5's own steps use it.
+	"orders": {"gain":36, "approval":{"Javier":2}, "unlock":"survey", "notice":"Surveying • press E"},
+	# Ch 5: Basic Surveying 15 RP, Basic Design 20 RP; the baron +6.
+	"warrant": {"cost":35, "gain":60, "approval":{"Baron":6}, "survey":1, "design":1},
+	# Ch 6: the first draw, 50 RP. Ppodong.
+	"summon": {"cost":50, "unlock":"summon", "notice":"Ppodong • press Q"},
+	# Ch 10: Javier agrees to teach. Both skills reach Lv 2 on the ondol jobs (ch 19 recalls it).
+	"sleep": {"survey":2, "design":2, "unlock":"footwork", "notice":"Footwork • press Alt to dash"},
+	# Ch 11-13: Javier +1, then Javier +1, Baron +2, Baroness +3, then Javier +5 and the intimacy bonus.
+	"drill": {"gain":18, "approval":{"Javier":1}},
+	"lesson": {"gain":68, "approval":{"Javier":1,"Baron":2,"Baroness":3}},
+	"circle": {"gain":95, "approval":{"Javier":5}},
+	# Ch 14: Tool Mastery: Shovel bought for 40 RP; one circle learned from Javier.
+	"stance": {"cost":40, "shovel":1, "core":1},
+	# Ch 17 (totalled in ch 19): the duel day, Baron +20, Baroness +20, Javier +2 and others, 507 RP.
+	"mouse": {"gain":507, "approval":{"Javier":2,"Baron":20,"Baroness":20}},
+	# Ch 19: 540 RP takes Basic Lv 2 to Intermediate Lv 1 in both skills.
+	"grade": {"cost":540, "survey":10, "design":10},
+	# Ch 21: the second draw, 70 RP. Bangul.
+	"fuel": {"cost":70, "snake":true},
+	# Ch 26: Javier +6. Ch 27: awakening 15 RP, Single Lv 6-10 and the grade-up 135 RP.
+	"trapped": {"gain":108, "approval":{"Javier":6}},
+	"double": {"cost":150, "rescue":true},
+	# Ch 28 (stated in ch 29): the estate's praise, 500 RP. Power Saving Mode.
+	"escape": {"gain":500, "saving":true},
+	# Ch 33: Javier +3. Ch 34: fifty seed packs. Ch 40: orcs unlocked. Ch 42: the rescue spreads.
+	"quarry": {"gain":54, "approval":{"Javier":3}},
+	"footing": {"cost":50},
+	"friends": {"gain":100},
+	"terms": {"gain":300},
+	# Ch 43: the swamp picnic with the baron, 20 RP. Ch 44: the third draw, 100 RP.
+	"bog": {"gain":20, "approval":{"Baron":2}},
+	"drawing": {"cost":100},
+	# Ch 47: the book says +450 but states a balance of 1,131 from 831, which later
+	# chapters keep; the balance wins.
+	"boundary": {"gain":300},
+	# Ch 50: Baron +5, Baroness +5, Javier +3 and others, 206 RP; Shovel Mastery Lv 3.
+	# Surveying and design reach Intermediate Lv 3, above this track's top rank.
+	"plans": {"gain":206, "approval":{"Javier":3,"Baron":5,"Baroness":5}, "shovel":3, "survey":10, "design":10},
+	# Ch 54: Javier -1 then +1, 18 RP.
+	"span": {"gain":18},
+}
 const DAILY := {"energy":600.0, "surge":20.0}
+
+## Highest rank of a track. The novel's surveying and design run to Lv 10.
+static func max_rank(key: String) -> int:
+	if Game.mode == "novel" and not NOVEL_MILESTONES.is_empty() and key in ["survey", "design"]:
+		return 10
+	return int(TRACKS[key][1])
+
+static func milestones() -> Dictionary:
+	return NOVEL_MILESTONES if Game.mode == "novel" and not NOVEL_MILESTONES.is_empty() else MILESTONES
 
 func initial() -> Dictionary:
 	return {"rp":0, "approval":{"Javier":0,"Baron":0,"Baroness":0}, "ranks":{"survey":0,"shovel":0,"core":0,"design":0},
@@ -49,7 +108,7 @@ func restore(old: Dictionary) -> void:
 			Game.state.quest_progress = 0
 	else:
 		for event in stats().earned:
-			var step: Dictionary = MILESTONES.get(event,{})
+			var step: Dictionary = milestones().get(event,{})
 			if step.has("unlock"):
 				Game.state.skills[step.unlock] = true
 
@@ -60,19 +119,21 @@ func earn(amount: int, reason: String) -> void:
 		"rows":[["RP gained","+%d RP" % amount], ["Balance","%d RP" % int(stats().rp)]], "auto":2.5})
 
 func complete(id: String, silent := false) -> void:
-	if Game.mode == "novel":
+	var novel_table := Game.mode == "novel" and not NOVEL_MILESTONES.is_empty()
+	if Game.mode == "novel" and not novel_table:
 		if id == "circle": stats().ranks.core = maxi(1,rank("core"))
 		if id == "grade": stats().ranks.survey = maxi(2,rank("survey"))
 		if id == "plans": stats().ranks.design = 3
 		if id == "queen": return
 		if id == "double": id = "queen"
 	var p := stats()
-	if not MILESTONES.has(id) or p.earned.has(id):
+	var table := milestones()
+	if not table.has(id) or p.earned.has(id):
 		return
 	p.earned[id] = true
-	var step: Dictionary = MILESTONES[id]
+	var step: Dictionary = table[id]
 	var change := int(step.get("gain",0))-int(step.get("cost",0))
-	p.rp = int(p.rp)+change
+	p.rp = maxi(0, int(p.rp)+change)
 	for person in step.get("approval",{}):
 		p.approval[person] = int(p.approval[person])+int(step.approval[person])
 	var raised := []
@@ -91,11 +152,17 @@ func complete(id: String, silent := false) -> void:
 		p.companion = "Bangul"
 	if step.has("rescue"):
 		# The rescue spends only the missing ranks. Earlier investments count.
-		p.rp = int(p.rp) - (11-rank("core"))*5
+		if not novel_table:
+			p.rp = int(p.rp) - (11-rank("core"))*5
 		p.ranks.core = 11
 	if step.has("saving"):
 		p.saving = true
-	if not silent:
+	if not silent and novel_table:
+		# The chapter's scenes show the System's own windows; only name what
+		# the player can now press.
+		if step.has("unlock"):
+			Events.toast.emit(str(step.get("notice", "Unlocked: " + str(step.unlock))))
+	elif not silent:
 		var notice := {"warrant":"Survey unlocked • E", "summon":"Ppodong • Q to dig", "duel":"Asrahan Core • Single circle",
 			"fuel":"Ground radar and Bangul unlocked", "queen":"Double circle • Energizer and Power Surge", "escape":"Power Saving Mode • +500 RP"}
 		if id == "duel" and Game.mode == "novel": notice[id] = "Shoveling • Bayonet drill"
@@ -114,6 +181,8 @@ func complete(id: String, silent := false) -> void:
 				"body":"" if notice.has(id) else "Press %s to open the status window." % Inputs.label("system")})
 
 func available() -> int:
+	if Game.mode == "novel" and not NOVEL_MILESTONES.is_empty():
+		return int(stats().rp)
 	# Protect the automatic story purchases, including the rescue upgrades.
 	var reserve := 0
 	if not stats().earned.has("summon"):
@@ -125,7 +194,7 @@ func available() -> int:
 	return maxi(0,int(stats().rp)-reserve)
 
 func upgrade(key: String) -> bool:
-	if not TRACKS.has(key) or rank(key)==0 or rank(key)>=int(TRACKS[key][1]):
+	if not TRACKS.has(key) or rank(key)==0 or rank(key)>=max_rank(key):
 		return false
 	var cost := int(TRACKS[key][2])
 	if (int(stats().rp) if key=="core" else available()) < cost:

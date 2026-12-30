@@ -74,6 +74,8 @@ func _apply_placement(npc: NPC) -> void:
 	var base := _place(str(entry.get("at", "")))
 	var offset := _offset(entry.get("offset", []))
 	var home := _ground(base + offset)
+	if entry.has("y"):  # indoors, upstairs (Javier at Lloyd's bedside)
+		home.y = float(entry.y)
 	var routine: Array = []
 	var routine_value = entry.get("routine", [])
 	if typeof(routine_value) == TYPE_ARRAY:

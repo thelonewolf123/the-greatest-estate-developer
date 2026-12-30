@@ -21,7 +21,20 @@ const PLANS := {
 	"shield":[["skill","Scan the rock ahead",-4],["burst","Send Bangul through the seam",0],["stake","Direct Javier to cut steel segments",3],["stake","Brace the tunnel and inspect the lining",6]]
 }
 static func plan(key: String) -> Array:
-	if PLANS.has(key): return PLANS[key]
+	if PLANS.has(key):
+		# The novel renames the steps of the shared jobs to match the book
+		# (quest "plan_labels": [[label, hint], ...]); positions stay.
+		var qi := Data.quest_index(key)
+		var labels: Array = Data.quests[qi].get("plan_labels", []) if qi >= 0 else []
+		if labels.is_empty(): return PLANS[key]
+		var out := []
+		for k in PLANS[key].size():
+			var s: Array = (PLANS[key][k] as Array).duplicate()
+			if k < labels.size():
+				s[1] = str(labels[k][0])
+				if s.size() > 4 and (labels[k] as Array).size() > 1: s[4] = str(labels[k][1])
+			out.append(s)
+		return out
 	var i := Data.quest_index(key)
 	return Data.quests[i].get("plan",[]) if i >= 0 else []
 

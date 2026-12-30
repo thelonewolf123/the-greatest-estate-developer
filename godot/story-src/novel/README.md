@@ -25,7 +25,7 @@ export default {
 - `mood` — the speaker's face for this line: `calm`, `grin`, `shock`, `deadpan`, `angry`, `tired`, `smug`, `sad`.
 - `choices` — `[{id:'short_id', text:'Choice text'}]`, only on the last line of an `outro`. Put each answer in `react`.
 
-Speakers: `Narrator`, `Lloyd` (what he says aloud, always polite and smooth), `Lloyd (thought)` (his inner voice: blunt, panicked, greedy, funny), `System`, `Javier`, `Baron`, `Baroness`, `Publican`, `Publican's wife`, `Ppodong`, `Bangul`, `Hamang`, `Sir Ulrich`, `Sir Neumann`, `Corps foreman`, `Knight`, `Worker`, `Maid`, `Arosh`, `Chief Akush`, `Orc`, `Ruperlan`, `Shylo`, `Mitrosh`, `Lacona's envoy`, `Viscount Lacona`, `Villager`. Use another name only if the chapter needs it and you are sure of it.
+Speakers: `Narrator`, `Lloyd` (what he says aloud, always polite and smooth), `Lloyd (thought)` (his inner voice: blunt, panicked, greedy, funny), `System`, `Javier`, `Baron`, `Baroness`, `Publican`, `Publican's mother`, `Ppodong`, `Bangul`, `Hamang`, `Sir Ulrich`, `Sir Neumann`, `Sir Bayern`, `Knight`, `Worker`, `Maid`, `Arosh`, `Chief Akush`, `Orc`, `Ruperlan`, `Shylo`, `Mitrosh`, `Sir Curno`, `Viscount Lacona`, `Villager`. Use another name only if the chapter needs it and you are sure of it.
 
 Keep each `t` under 170 characters. The text box is two lines wide.
 
@@ -47,6 +47,10 @@ The System speaks in short, flat, bracketed sentences. Lloyd argues with it in t
 Only for chapters whose row in `novel.mjs` has no plan yet and whose objective is just "walk there". Two to four steps that turn the chapter's events into work: `stake` (press B to place a peg or a marker, deliver a thing, post a notice), `skill` (press E to survey, measure, inspect, use a skill), `attack` (swing the shovel: dig, break, strike). Labels are short commands in the player's voice ("Check the helmets").
 
 `work` gives one or two short lines (banter, an inner-voice tip, a System pop) for each plan step as the player finishes it. They play as subtitles without stopping play. Give `work` for every chapter that has a plan, whether the plan is in `novel.mjs` already or yours.
+
+## Faithfulness
+
+The scenes follow the chapter texts in `source-library/` (checked for every chapter; facts in `facts.md`). Each `check` note lists where the game departs from the book and why. Lloyd talks to Javier in the book's casual, teasing way; he is smooth and polite with clients, creditors and nobles.
 
 ## Writing
 
