@@ -79,7 +79,7 @@ void rock_side(vec2 p, vec2 dx, vec2 dy, float close, out vec3 c, out vec4 r) {
 
 // Rock is laid on from the two sides it faces most, so that it never stretches, whichever way the ground leans.
 void rock(vec3 up, vec3 pos, vec3 n, float away, out vec3 c, out vec4 r, out vec3 nn) {
-	vec3 q = abs(up), ax = dFdx(at), ay = dFdy(at);
+	vec3 q = normalize(abs(up) * vec3(1.0, 0.66, 1.0)), ax = dFdx(at), ay = dFdy(at);      // from the side while it can: beds of rock lie level, they don't run downhill
 	float close = 2.0 - smoothstep(9.0, 22.0, away) - smoothstep(28.0, 75.0, away);     // 2 underfoot, 1 across the road, 0 far off
 	int first = q.x > q.y ? (q.x > q.z ? 0 : 2) : (q.y > q.z ? 1 : 2);
 	int last = q.x < q.y ? (q.x < q.z ? 0 : 2) : (q.y < q.z ? 1 : 2);
