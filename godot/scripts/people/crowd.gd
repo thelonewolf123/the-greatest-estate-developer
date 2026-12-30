@@ -867,6 +867,9 @@ func _speech(delta: float, me: Vector3) -> void:
 		else:
 			_bubble.global_position = _bubble_of.root.global_position + Vector3.UP * (float(People.cast()[_bubble_of.who].height) + .34)
 			_bubble.modulate.a = clampf(_bubble_left / .4, 0.0, 1.0)
+			NPC.steady(_bubble, .0023, 3.0)
+			if not NPC.clear_of_names(_bubble): _bubble.modulate.a = 0.0
+			_bubble.outline_modulate.a = _bubble.modulate.a
 	for id in _askers: _call(_askers[id], delta, me)
 	if _hush > 0.0 or _bubble_left > 0.0 or Game.player.input_locked: return
 	var sub := get_tree().get_first_node_in_group("subtitles")

@@ -486,7 +486,7 @@ func _build_window() -> void:
 	_rays.visible = false
 	_sparks.emitting = false
 
-	var width := WIDE if _kind == "status" else WIDTH
+	var width := minf(WIDE if _kind == "status" else WIDTH, get_viewport().get_visible_rect().size.x - 110.0)
 	var danger := _kind == "penalty"
 	var title_color := RED if danger else CYAN
 

@@ -163,6 +163,9 @@ func _next() -> void:
 	_hold = clampf(MIN_TIME + PER_CHAR * text.length(), MIN_TIME, MAX_TIME)
 	if _queue.size() >= BACKLOG:
 		_hold = maxf(MIN_TIME * 0.75, _hold * BACKLOG_SCALE)
+	var half := minf(400.0, get_viewport().get_visible_rect().size.x * .5 - 24.0)
+	_box.offset_left = -half
+	_box.offset_right = half
 	_box.visible = true
 	var tw := create_tween()
 	tw.tween_property(_box, "modulate:a", 1.0, FADE)

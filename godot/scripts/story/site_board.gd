@@ -32,7 +32,9 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel",style)
 	center.add_child(panel)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(780,550).min(get_viewport().get_visible_rect().size-Vector2(48,48))
+	var fit := func() -> void: scroll.custom_minimum_size = Vector2(780,550).min(get_viewport().get_visible_rect().size-Vector2(48,48))
+	fit.call()
+	get_viewport().size_changed.connect(fit)
 	scroll.follow_focus = true
 	panel.add_child(scroll)
 	box = VBoxContainer.new()

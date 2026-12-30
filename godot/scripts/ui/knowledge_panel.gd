@@ -102,6 +102,9 @@ func open() -> void:
 	_root.visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var half := minf(430.0, get_viewport().get_visible_rect().size.x * .5 - 20.0)
+	_root.offset_left = -half
+	_root.offset_right = half
 	refresh()
 	_focus_first.call_deferred()
 
@@ -312,7 +315,7 @@ func _label(text: String, size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(800.0, 0.0)
+	label.custom_minimum_size = Vector2(minf(800.0, get_viewport().get_visible_rect().size.x - 100.0), 0.0)
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	_rows.add_child(label)

@@ -181,6 +181,7 @@ func announce(key: String) -> void:
 
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
+	_root.offset_top = 170.0 if get_viewport().get_visible_rect().size.x < 960.0 else 0.0      # below the goal, where that reaches the middle
 	_root.visible = true
 	_root.modulate.a = 0.0
 	_rule.custom_minimum_size.x = 0.0

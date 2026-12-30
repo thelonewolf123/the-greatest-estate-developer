@@ -56,7 +56,7 @@ def who(id, body, head, **k): CAST[id] = dict(parts=["body_" + body, "head_" + h
 
 for o in ("labourer", "tradesman", "guard", "knight"): body("man", o)
 body("man", "lender"); body("man", "ruperlan"); body("man", "lacona")
-body("stout", "tradesman"); body("stout", "merchant")
+body("stout", "tradesman"); body("stout", "merchant"); body("stout", "baker")
 body("oldman", "elder"); body("oldman", "tradesman")
 for o in ("maid", "goodwife", "worker_f", "sister"): body("woman", o)
 body("oldwoman", "goodwife"); body("child", "child"); body("orc", "orc")
@@ -108,6 +108,9 @@ head("w4", "woman", "woman_dark", "updo", "black", F_(oval=.3, lip=.35, ulip=.25
 head("g1", "oldwoman", "woman_old", "grey_bun", "grey", F_(round=.3, nose=.2, cheek=.1, bag=.3, corners=.15), iris="#5b5a4a", **C)
 head("k1", "child", "man_young", "kid_messy", "brown", F_(round=.2, ears=.35, tip=.2), iris="#5a4630", tone="#fff4ee", **C)
 head("k2", "child", "woman_young", "kid_pigtails", "red", F_(round=.3, eyes=.1, tip=.25), iris="#5f7464", tone="#fff4ee", **C)
+# Lloyd's neighbours who ask for warm floors
+head("otto", "stout", "man_young", "crop", "sand", F_(round=.5, fat=.55, cheek=.35, nose=.30, tip=.35, nwide=.2, ears=.35, eyes=-.10, corners=.45, chin=-.15), beard="moustache", brow="soft", iris="#4f6a7a", tone="#fff1ea", red=1.18, grey=.0, shapes=("Blink", "Open", "Smile", "BrowUp", "BrowDown"), budget=.5)
+head("ivy", "woman", "woman_young", "chignon", "auburn", F_(oval=.45, round=.10, eyes=.22, nlong=-.10, nose=-.10, tip=.12, bag=.35, bones=.2, lip=.10, corners=.12), brow="soft", iris="#4e6a4c", tone="#fff5ef", shapes=("Blink", "Open", "Smile", "BrowUp", "BrowDown", "BrowSad"), budget=.5)
 
 SWORD = [["Scabbard", "hips", [.225, -.02, -.005], [24, 0, 5]], ["Sword", "hips", [.225, .077, .038], [114, 0, 5]]]
 who("maid", "woman_maid", "maid", height=1.62, rest="warm", names=["Maid", "Servant"], motions=dict(Idle="IdleFolded", Walk="WalkF"))
@@ -129,6 +132,8 @@ who("soldier", "man_guard", "m4", height=1.78, rest="earnest", names=["Soldier"]
 who("arosh", "orc_orc", "arosh", height=2.12, rest="proud", names=["Arosh", "Arash"], motions=dict(Idle="IdleBrute"))
 who("akush", "orc_orc", "akush", height=2.28, rest="brute", names=["Chief Akush", "Chief"], motions=dict(Idle="IdleCrossed"))
 who("orc", "orc_orc", "orc", height=2.06, rest="brute", names=["Orc"], motions=dict(Idle="IdleBrute"))
+who("otto", "stout_baker", "otto", height=1.70, rest="jolly", names=["Otto"], motions=dict(Idle="Idle_2"))
+who("ivy", "woman_maid", "ivy", height=1.65, rest="kind", names=["Ivy"], dye=dict(dress="#6d5a3a", chemise="#c2b8a4", apron="#7f8a78", cord="#3f5a4a"), motions=dict(Idle="IdleFolded", Walk="WalkF"))
 who("shepherd", "child_child", "k1", height=1.32, rest="earnest", names=["Shepherd boy", "Child"])
 who("villager", "woman_goodwife", "w1", height=1.63, rest="warm", names=["Villager"], motions=dict(Idle="IdleFolded", Walk="WalkF"))
 who("worker", "man_labourer", "m1", height=1.75, rest="weary", names=["Worker", "Woodcutter"], motions=dict(Idle="Idle_2"))
@@ -230,8 +235,8 @@ def looks(s, bald):
 
 
 # Who only turns up in later chapters: exported as a pack of their own (tools/export_web.sh), so the title comes up sooner.
-LATER = {"body_" + b for b in ("man_guard", "man_knight", "man_lender", "man_ruperlan", "man_lacona", "stout_merchant", "oldman_elder", "woman_sister", "orc_orc", "stout_tradesman", "oldman_tradesman", "oldwoman_goodwife", "woman_worker_f", "child_child")} | \
-        {"head_" + h for h in ("bayern", "ulrich", "neumann", "curno", "shylo", "mitrosh", "lacona", "ruperlan", "tordes", "clerk", "smith", "arosh", "akush", "orc", "m2", "m4", "e1", "e2", "w4", "k2", "m3", "m5", "w3", "g1", "s1", "k1", "publican", "mother")}
+LATER = {"body_" + b for b in ("man_guard", "man_knight", "man_lender", "man_ruperlan", "man_lacona", "stout_merchant", "oldman_elder", "woman_sister", "orc_orc", "stout_tradesman", "oldman_tradesman", "oldwoman_goodwife", "woman_worker_f", "child_child", "stout_baker")} | \
+        {"head_" + h for h in ("bayern", "ulrich", "neumann", "curno", "shylo", "mitrosh", "lacona", "ruperlan", "tordes", "clerk", "smith", "arosh", "akush", "orc", "m2", "m4", "e1", "e2", "w4", "k2", "m3", "m5", "w3", "g1", "s1", "k1", "publican", "mother", "otto", "ivy")}
 
 
 def build(id, out=OUT):

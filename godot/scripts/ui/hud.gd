@@ -343,6 +343,16 @@ func _layout() -> void:
 		_stats.offset_right = 24.0 + BAR_SIZE.x
 	if _toasts != null:
 		_toasts.offset_top = 190.0
+	# In a narrow window the compass moves right of the goal, and over it where there's no room beside.
+	var room := get_viewport().get_visible_rect().size.x
+	var beside := 24.0 + QUEST_WIDTH + 16.0 + COMPASS_WIDTH * .5
+	var narrow := room < beside + COMPASS_WIDTH * .5 + 16.0
+	if _compass_panel != null:
+		var middle := 0.0 if narrow else maxf(0.0, beside - room * .5)
+		_compass_panel.offset_left = middle - COMPASS_WIDTH * .5
+		_compass_panel.offset_right = middle + COMPASS_WIDTH * .5
+	if _quest_panel != null:
+		_quest_panel.offset_top = 24.0 + (COMPASS_HEIGHT + 12.0 if narrow else 0.0)
 
 
 func _process(delta: float) -> void:
@@ -1256,7 +1266,7 @@ func _build_chapter_card() -> void:
 	_chapter_title = _make_label_sized("", 54, ACCENT)
 	_chapter_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_chapter_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_chapter_title.custom_minimum_size = Vector2(780.0, 0.0)
+	Lens.keep_within(_chapter_title, 780.0)
 	_chapter_title.add_theme_constant_override("outline_size", 8)
 	_chapter_title.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.05, 0.85))
 	var serif := SystemFont.new()
