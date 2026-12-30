@@ -5,8 +5,9 @@ render_mode ambient_light_disabled, fog_disabled;
 //   CUSTOM0    sky seen, warm light, window light, grime
 #include "estate_light.gdshaderinc"
 #include "estate_skin.gdshaderinc"
-uniform vec3 wash : source_color = vec3(1.0);            // colour given to one house's plaster and paint
+uniform vec3 wash : source_color = vec3(1.0);            // colour given to one house's plaster
 uniform vec3 roof_wash : source_color = vec3(1.0);
+uniform vec3 paint : source_color = vec3(1.0);           // colour of shutters shared by many houses
 uniform float fire = 1.0;                                // hearths and candles, 0 out .. 1 lit
 uniform float worn = 1.0;                                // grime: 0 freshly mended, 1 a poor estate
 
@@ -75,7 +76,8 @@ void fragment() {
 		skin(UV, layer, colour, relief);
 		n = bump(n, VERTEX, UV, relief.xy);
 		vec3 t = tint * tint * 4.0;               // .5 -> 1
-		if (layer < 1.5 || (layer > 42.5 && layer < 43.5)) t *= lin(wash);
+		if (layer < 1.5) t *= lin(wash);
+		else if (layer > 42.5 && layer < 43.5) t *= lin(paint);
 		if ((layer > 5.5 && layer < 7.5) || (layer > 31.5 && layer < 33.5)) t *= lin(roof_wash);
 		albedo = lin(colour) * t;
 		rough = relief.z;

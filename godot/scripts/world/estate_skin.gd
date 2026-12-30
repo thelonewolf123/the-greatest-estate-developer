@@ -8,6 +8,7 @@ const MESHES := "res://assets/models/estate/"
 static var _stacks := {}
 static var _shared: ShaderMaterial
 static var _meshes := {}
+static var _materials := {}
 
 
 static func stack(id: String) -> Texture:
@@ -22,6 +23,11 @@ static func stack(id: String) -> Texture:
 static func dress(m: ShaderMaterial) -> ShaderMaterial:
 	for id in ["skins", "reliefs", "skins_small", "reliefs_small"]: m.set_shader_parameter(id, stack(id))
 	return m
+
+
+## How much sky the flat ground of the town sees: dark at the foot of walls and in alleys.
+static func town_sky() -> Texture2D:
+	return load(DIR + "town_sky.png")
 
 
 static func material(wash := Color.WHITE, roof := Color.WHITE) -> ShaderMaterial:
@@ -76,3 +82,91 @@ static func scatter(root: Node3D, id: String, places: Array, far := 60.0, shadow
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(node)
 	return node
+
+
+# --- roofs ----------------------------------------------------------------------
+
+static var _tile: ArrayMesh
+static var _packs := {}
+
+
+## One tile: two halves of the top and the edge at its tail. See tiles.gdshader.
+static func _one_tile() -> ArrayMesh:
+	if _tile: return _tile
+	var p := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var lean := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for quad in [[Vector3(-1,-1,1),Vector3(0,-1,1),Vector3(0,1,1),Vector3(-1,1,1),0.0],[Vector3(0,-1,1),Vector3(1,-1,1),Vector3(1,1,1),Vector3(0,1,1),0.0],[Vector3(-1,1,1),Vector3(1,1,1),Vector3(1,1,0),Vector3(-1,1,0),1.0]]:
+		var k := p.size()
+		for i in 4:
+			var c: Vector3 = quad[i]
+			p.append(c)
+			uv.append(Vector2(c.x*.5+.5,c.y*.5+.5+(.06 if c.z < .5 else 0.0)))
+			lean.append(Vector2(c.x if quad[4] < .5 else 0.0,quad[4]))
+		idx.append_array(PackedInt32Array([k,k+1,k+2,k,k+2,k+3]))
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p
+	var n := PackedVector3Array()
+	n.resize(p.size())
+	n.fill(Vector3.UP)
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = lean
+	a[Mesh.ARRAY_INDEX] = idx
+	_tile = ArrayMesh.new()
+	_tile.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	return _tile
+
+
+static func roof(root: Node3D, r: Dictionary, at: Transform3D, far: float, wash: Color) -> void:
+	var a := Vector3(r.a[0],r.a[1],r.a[2])
+	var b := Vector3(r.b[0],r.b[1],r.b[2])
+	var down := Vector3(r.down[0],r.down[1],r.down[2])
+	var rows := maxi(1,roundi(down.length()/float(r.lap)))
+	var cols := maxi(1,roundi(a.distance_to(b)/float(r.width)))
+	var key := "%s%s%s%s" % [r.a,r.down,r.b,wash]
+	if not _materials.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://assets/shaders/tiles.gdshader")
+		dress(m)
+		m.set_shader_parameter("ridge_a",a)
+		m.set_shader_parameter("ridge_b",b)
+		m.set_shader_parameter("down",down)
+		m.set_shader_parameter("lay",Vector4(rows,cols,r.sag,r.seed))
+		m.set_shader_parameter("make",[Vector4(.024,.012,32,1.0),Vector4(.016,0,33,.95),Vector4(.022,0,4,.62)][int(r.kind)])
+		m.set_shader_parameter("hip",Vector2(r.hip[0],r.hip[1]))
+		m.set_shader_parameter("roof_wash",wash)
+		_materials[key] = m
+	var count := rows*(cols+1)
+	if not _packs.has(count):
+		var pack := MultiMesh.new()
+		pack.transform_format = MultiMesh.TRANSFORM_3D
+		pack.mesh = _one_tile()
+		pack.instance_count = count
+		_packs[count] = pack
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = _packs[count]
+	node.material_override = _materials[key]
+	node.transform = at
+	var box := AABB(a,Vector3.ZERO)
+	for q in [b,a+down,b+down]: box = box.expand(q)
+	node.custom_aabb = box.grow(.2)
+	node.visibility_range_end = far
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(node)
+
+
+## The shared casements of one house, in its own shutter colour.
+static func windows(root: Node3D, list: Dictionary, at: Transform3D, far: float, paint: Color) -> void:
+	var key := "paint"+paint.to_html()
+	if not _materials.has(key):
+		var m := _make()
+		m.set_shader_parameter("paint",paint)
+		_materials[key] = m
+	for id in list:
+		var places := []
+		for w in list[id]: places.append(at*Transform3D(Basis(Vector3.UP,w[3]),Vector3(w[0],w[1],w[2])))
+		var node := scatter(root,id,places,far)
+		if node: node.material_override = _materials[key]
