@@ -138,5 +138,80 @@ func _ready() -> void:
 	check(Game.load_save(),"reload estate")
 	Game.begin_sim()
 	check(Sim.world.flags.estate.trust == trust-12 and Game.state.ledger.warm_ivy.warm and Game.state.ledger.warm_otto.st == "abandoned","households and reputation survive reload")
+	await _neighbourhood()
 	print("LEDGER ", "ok" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)
+
+func _neighbourhood() -> void:
+	var e: Dictionary = Sim.world.flags.estate
+	e.done.hall = true
+	e.done.ondol = true
+	e.works.ondol = {"score":79,"hours":19,"design":EstateLife.SAFE.floor.duplicate()}
+	e.erase("district")
+	Neighbourhood.prepare(e)
+	var street := get_tree().get_first_node_in_group("first_street")
+	main.story.debug_jump("warrant")
+	await f(30); await drive()
+	await f(36)
+	check(street.points.size()==3,"three optional discoveries available")
+	for k in ["plans","cart","clay"]:
+		if not street.points.has(k): continue
+		var p: Vector3 = street.points[k].global_position
+		check(main.nav.is_walkable(p),k+" discovery stands on walkable ground")
+		main.player.teleport(p+Vector3.UP*.3)
+		await f(12)
+		Input.action_press("interact")
+		await f(52)
+		Input.action_release("interact")
+		await f(5)
+		check(e.district.found.has(k),k+" reachable via interaction input")
+	check(Neighbourhood.capacity(e,2)==3,"cart improves capacity")
+	var apprentice := e.duplicate(true)
+	apprentice.district.training = "Batch cutting"
+	check(Neighbourhood.capacity(apprentice,2)==4,"batch cutting speeds up the cart crew")
+	apprentice.district.training = "Weatherproof joints"
+	apprentice.district.found.erase("clay")
+	Neighbourhood.storm(apprentice)
+	check(apprentice.district.fault=="","weatherproof training protects unsealed works")
+	Neighbourhood.storm(e)
+	check(e.district.fault=="","sealed hearth withstands rain")
+	e.district.found.erase("clay")
+	Neighbourhood.storm(e)
+	check(e.district.fault=="ondol" and Neighbourhood.capacity(e,2)==2,"rain slows unsealed works")
+	await f(32)
+	if is_instance_valid(street.repair_site):
+		main.player.teleport(street.repair_site.global_position+Vector3.UP*.3)
+		await f(12)
+		Input.action_press("interact")
+		await f(52)
+		Input.action_release("interact")
+		await f(6)
+	Neighbourhood.storm(e)
+	check(e.district.repaired.has("ondol") and e.district.fault=="","hearth repaired on location and stays repaired")
+	e.done.avenue = true
+	e.works.avenue = {"score":74}
+	Neighbourhood.storm(e)
+	check(Neighbourhood.capacity(e,2)==0,"flooded road stops deliveries")
+	Neighbourhood.repair(e)
+	e.done.erase("orders")
+	e.orders = 0
+	e.floors = 0
+	Game.Estate.finish(e,"orders")
+	check(e.floors==1 and e.orders+e.floors==e.sale.signed and e.district.homes[0].warm,"first installation on sale")
+	Neighbourhood.deliver(e,5,2)
+	check(e.floors==6 and e.district.homes[5].day==2 and not e.district.homes[6].warm,"named customers served once in order")
+	main.menus._refresh_people()
+	var buildings: Array = main.world.meta.buildings.filter(func(b): return b[0]=="home")
+	check(buildings.size()==Neighbourhood.ADDRESSES,"local address count matches city")
+	var keys := {}
+	for h in e.district.homes: keys[str(h.address)+"/"+str(h.room)] = true
+	check(keys.size()==e.sale.signed,"each contract has a distinct address and room")
+	Neighbourhood.deliver(e,e.orders,3)
+	await f(30)
+	var sites: Node = main.get_node("EstateProjects")
+	check(sites.plates.size()==36 and sites.plates[1].text.contains("3 ·"),"installed rooms share a visible household directory")
+	Game.save()
+	check(Game.load_save(),"reload street")
+	Game.begin_sim()
+	var restored: Dictionary = Sim.world.flags.estate.district
+	check(restored.homes[5].warm and restored.found.has("cart") and restored.repaired.has("avenue"),"installations discoveries and repairs persisted")

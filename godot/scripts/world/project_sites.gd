@@ -5,6 +5,7 @@ var previous := ""
 var crew: Array[CreatureModel] = []
 var ground := Node3D.new()
 var fitted := 0
+var plates := {}
 var focus := Node3D.new()
 var dug := "[]"                               ## where the land is open, as it was last drawn
 
@@ -65,26 +66,44 @@ func _process(_delta: float) -> void:
 	if not Sim.world or not Sim.world.flags.has("estate"): return
 	var e: Dictionary = Sim.world.flags.estate
 	if fitted != int(e.floors):
-		var count := 0
-		for b in Game.world.meta.buildings:
-			if b[0] != "home": continue
-			if count >= e.floors: break
-			if count >= fitted:
+		var buildings: Array = Game.world.meta.buildings.filter(func(b): return b[0] == "home")
+		var capacity := Neighbourhood.LOCAL_LIMIT if Game.mode == "novel" else buildings.size()
+		for count in range(fitted,mini(e.floors,capacity)):
+			if not buildings.is_empty():
+				var b: Array = buildings[count % buildings.size()]
+				var wing := floori(count/float(buildings.size()))
 				var room := Node3D.new()
 				add_child(room)
 				room.position = Vector3(b[1],Game.height_at(b[1],b[2]),b[2])
 				room.rotation.y = float(b[5])*PI/2
+				if Game.mode == "novel" and count < e.district.homes.size():
+					var home: Dictionary = e.district.homes[count]
+					var door := Vector3(.8,1.5,float(b[4])*.5+.12)
+					if not plates.has(home.address):
+						EstateSkin.put(room,"lantern",Transform3D(Basis.IDENTITY,door),32)
+						var plaque := Label3D.new()
+						plaque.text = "Nº %d · Heated rooms" % home.address
+						plaque.position = door+Vector3(0,.55,.15)
+						plaque.font_size = 24
+						plaque.modulate = Color("ffda94")
+						plaque.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+						plaque.visibility_range_end = 6
+						room.add_child(plaque)
+						plates[home.address] = plaque
+					plates[home.address].text += "\n%d · %s" % [home.room,home.family]
 				for j in 8:
-					box(room,Vector3(0,.08,.2+j*.4),Vector3(2.11,.04,.38),"b87544" if j%2 else "c68950")
-			count += 1
+					box(room,Vector3([0,-2.15,2.15][wing],.08,.2+j*.4),Vector3(2.11,.04,.38),"b87544" if j%2 else "c68950")
 		fitted = int(e.floors)
 	var q: Dictionary = Game.story.current()
 	var key := str(q.get("id",""))
 	var count := int(e.get("count", 0))
-	var signature := key + "/" + str(int(e.stage)) + "/" + str(count)
+	var leak := str(e.get("district",{}).get("fault",""))
+	var signature := key + "/" + str(int(e.stage)) + "/" + str(count) + leak
 	if previous != signature:
 		previous = signature
-		if Game.mode == "novel": _novel_sites(e,key)
+		if Game.mode == "novel":
+			_novel_sites(e,key)
+			_opening(e,key)
 		focus.visible = q.get("type") == "project"
 		if focus.visible: focus.position = Game.story.work_point()
 		for k in Game.Estate.COST:
@@ -93,13 +112,14 @@ func _process(_delta: float) -> void:
 			var reps := count if key == k and not e.done.has(k) else 0
 			var old := ground.get_node_or_null(NodePath(k))
 			if old:
-				if old.get_meta("stage") == stage and int(old.get_meta("count", 0)) == reps: continue
+				if old.get_meta("fault","") == leak and old.get_meta("stage") == stage and int(old.get_meta("count", 0)) == reps: continue
 				ground.remove_child(old)
 				old.queue_free()
 			if stage == 0: continue
 			var root := Node3D.new()
 			root.name = k
 			root.set_meta("stage",stage)
+			root.set_meta("fault",leak)
 			root.set_meta("count",reps)
 			ground.add_child(root)
 			root.position = Game.world.place_position(Data.quests[Data.quest_index(k)].at)
@@ -182,3 +202,41 @@ func _novel_sites(e: Dictionary, active: String) -> void:
 		EstateSteps.open_ground(holes)
 	var grass := Game.world.get_node_or_null("Grass") as Grass
 	if grass: grass.set_clear_rects(bare,"works")
+
+# Physical evidence survives loading part way through a job.
+func _opening(e: Dictionary, key: String) -> void:
+	var old := ground.get_node_or_null("FirstJob")
+	if old:
+		ground.remove_child(old)
+		old.queue_free()
+	if key not in ["road","contract","ondol","span","drill"]: return
+	var props := Node3D.new()
+	props.name = "FirstJob"
+	ground.add_child(props)
+	var base: Vector3 = Game.world.place_position(Game.story.current().at)
+	match key:
+		"road":
+			# The first envelope lies under the wardrobe until Lloyd reads it.
+			if not e.stage and not e.count:
+				EstateSkin.put(props,"letters",Transform3D(Basis.IDENTITY,Vector3(3.85,9.63,-89.1)),14)
+			var read := 3 if e.stage else int(e.count)
+			for i in read:
+				EstateSkin.put(props,"letters",Transform3D(Basis(Vector3.UP,float(i)*.35),Vector3(12.4,10.35+.014*i,-94.0)),15)
+		"contract":
+			if e.stage == 1:
+				EstateSkin.put(props,"ledger",Transform3D(Basis.IDENTITY,base+Vector3(.9,.07,0)),18)
+		"ondol":
+			if e.stage == 0: EstateSkin.put(props,"ondol_spoil",Transform3D(Basis.IDENTITY,base+Vector3(0,.03,-4)),28)
+			if e.stage < 4 or e.count == 0:
+				EstateSkin.put(props,"hay_heap",Transform3D(Basis.IDENTITY.scaled(Vector3(.19,.22,.19)),base+Vector3(1.52,1.31,.9)),24)
+		"drill":
+			if e.stage == 2: EstateSkin.put(props,"bucket",Transform3D(Basis.IDENTITY,base+Vector3(.8,0,3)),22)
+		"span":
+			if e.stage != 1: return
+			var step: Array = Game.Estate.plan("span")[1]
+			for i in int(e.count):
+				var off: Vector2 = Game.Estate.step_offset("span",step,i)
+				var at := base+Vector3(off.x,0,off.y)
+				at.y = Game.height_at(at.x,at.z)
+				box(props,at+Vector3(.4,.48,0),Vector3(.08,.96,.08),"b98554")
+				box(props,at+Vector3(.4,.9,0),Vector3(.3,.12,.1),"ffbe56")

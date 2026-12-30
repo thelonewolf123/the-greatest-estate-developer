@@ -451,6 +451,9 @@ func _strike() -> void:
 	if ledger and ledger.work("attack"):
 		_contact(.055)
 		return
+	if Game.mode == "novel" and Game.story and Game.story.current().get("id","") == "ondol" and Sim.world.flags.estate.stage == 1 and global_position.distance_to(Game.story.work_point()) > 1.1:
+		var street := get_tree().get_first_node_in_group("first_street")
+		if street: street.quip("miss")
 	var info := Data.skill("shovel")
 	var reach := float(info.get("range", 4.4))
 	var arc := deg_to_rad(float(info.get("arc", 75.0)) * 0.5)

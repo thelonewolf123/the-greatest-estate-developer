@@ -255,20 +255,23 @@ static func _fall(root: Node3D, lip: Vector3, out: Vector3, wide: float, drop: f
 static func heating(root: Node3D, stage: int, count: int) -> void:
 	if stage < 1: return
 	var done := stage >= 5
-	var dug := 5 if stage >= 2 else mini(5, ceili(count * 5.0 / 3.0))
+	var novel := Game.mode == "novel"
+	var channels := int(Game.Estate.plan("ondol")[1][3]) if novel else 5
+	var gap := 1.6/float(channels-1)
+	var dug := channels if stage >= 2 else mini(channels,count if novel else ceili(count * 5.0 / 3.0))
 	var laid := 6 if stage >= 4 else (count if stage == 3 else 0)
 	_put(root, "ondol_frame", Transform3D.IDENTITY, 45, false)
 	if laid < 6:
 		var chalk := []
 		var flues := []
 		var heaps := []
-		for i in 5:
-			(flues if i < dug else chalk).append(_at(-.8 + i * .4, 0, 0, PI if i % 2 else 0.0))
-			if i < dug and stage < 3: heaps.append(_at(-.8 + i * .4 + .19, .03, -2.0 + i * .9, i * .35))
+		for i in channels:
+			(flues if i < dug else chalk).append(_at(-.8 + i * gap, 0, 0, PI if i % 2 else 0.0))
+			if i < dug and stage < 3: heaps.append(_at(-.8 + i * gap + .19, .03, -2.0 + i * .9, i * .35))
 		_many(root, "ondol_chalk", chalk, 45, false)
 		_many(root, "ondol_flue", flues, 45, false)
 		_many(root, "ondol_spoil", heaps, 45, false)
-		if stage == 1 and dug < 5: _ghost(root, "ondol_flue", _at(-.8 + dug * .4, .012, 0), 40)
+		if stage == 1 and dug < channels: _ghost(root, "ondol_flue", _at(-.8 + dug * gap, .012, 0), 40)
 	# In the book Lloyd floors it with flat stones; The First Instalment lays boards over thin slabs.
 	if Game.mode == "novel": _flags(root, stage, laid)
 	else: _boards(root, stage, laid)
@@ -276,11 +279,15 @@ static func heating(root: Node3D, stage: int, count: int) -> void:
 	if stage == 4: _ghost(root, "ondol_firebox_lit", _at(1.52, 0, 1.4), 40)
 	if not done: return
 	_put(root, "ondol_clay" if Game.mode == "novel" else "ondol_seal", Transform3D.IDENTITY, 45, false)
+	if novel and Sim.world.flags.estate.district.fault == "ondol": return
 	var glow := OmniLight3D.new()
 	glow.position = Vector3(.95, .42, 1.4)
 	glow.light_color = Color("ff9a48")
 	glow.omni_range = 4.5
 	glow.light_energy = 1.3
+	if novel:
+		var life: Dictionary = Sim.world.flags.estate
+		glow.light_energy *= float(life.works.get("ondol",{}).get("score",79))/79.0
 	root.add_child(glow)
 	_fire(root, _at(1.175, .085, 1.4, -PI / 2), Vector2(.33, .34))
 	root.add_child(_smoke(Vector3(1.52, 1.36, .9), 12, .16, 3.2, .20))

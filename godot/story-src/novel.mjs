@@ -178,8 +178,8 @@ for (const q of quests) if (q.work && q.plan && q.work.length > q.plan.length &&
 const planLabels = {
  contract:[['Sign the contract with the tavern owner','Client: the tavern owner. Contractor: Lloyd. Price: last night’s damage, written off.']],
  ondol:[
-  ['Mark the firebox and the flues','Fire goes in at one end, smoke leaves at the other. Mark where the channels wind under the room.'],
-  ['Dig the gudeul channels','Swing the shovel along the marks. Three winding flues, their walls lined with yellow clay.'],
+  ['Design the heated floor','The test pit was wet. Choose a dry base to keep heat in.'],
+  ['Dig the gudeul channels','Swing the shovel along the marks. Follow the chalk from one channel to the next.'],
   ['Fetch Javier’s roof panels','He split the red pine with an axe. A saw would have ruined the grain.'],
   ['Lay a flat stone over the flues','Thick stones by the firebox, thin ones at the far end, yellow clay over the top.'],
   ['Light a small fire to dry the clay','Clay the gaps, then a small fire to dry the floor. The real test comes after dinner.']],
