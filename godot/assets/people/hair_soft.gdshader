@@ -12,12 +12,14 @@ uniform float shine = 1.0;
 uniform float on_face = 0.0;         // 1 for beards, brows and lashes: they carry face shapes, which spoil tangents, so their hair is taken to hang
 uniform float thin = 1.0;            // below 1 the soft pass is laid on lighter: brows
 uniform float grey = 0.0;            // 0..1: share of locks gone grey
+uniform vec2 hat = vec2(9.0, 0.0);   // the band of a hat: metres above the eyes, and its rise per metre forward. Hair above it is pressed flat inside
+varying float over;
 varying float rnd;
 varying float occ;
 varying vec3 strand;
 varying float pale;
 
-void vertex() { rnd = COLOR.g; occ = COLOR.r; }
+void vertex() { rnd = COLOR.g; occ = COLOR.r; over = on_face > 0.5 ? -1.0 : UV2.x - hat.x - hat.y * UV2.y; }
 
 void fragment() {
 	vec4 t = texture(strand_tex, UV);
@@ -25,6 +27,7 @@ void fragment() {
 	float mip = max(0.0, 0.5 * log2(max(min(dot(gx, gx), dot(gy, gy)), 1e-6)) + 0.5);
 	float a = clamp(t.a * (1.0 + mip * 0.30) * 1.12, 0.0, 1.0);         // thin strands average away in small mips
 	if (on_face < 0.5) a *= smoothstep(0.0, 0.24, COLOR.a + 0.03);                                              // hair thins out where it leaves the skin
+	a *= smoothstep(0.002, -0.004, over);
 	if (on_face > 0.5) a *= smoothstep(0.02, 0.50, COLOR.b) * smoothstep(1.02, 0.70, COLOR.b);          // no hard ends in a beard
 #ifdef SOFT
 	ALPHA = a * thin;
