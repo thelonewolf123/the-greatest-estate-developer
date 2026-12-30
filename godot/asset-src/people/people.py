@@ -28,7 +28,7 @@ person("lloyd", arms=True, height=1.80, skin="man_young", outfit="lloyd", hair="
        face={"torso/torso-scale-horiz": -.25, "head/head-oval": .35, "chin/chin-jaw-drop": .10, "chin/chin-width": -.10, "chin/chin-prominent": .18, "cheek/cheek-bones": .30, "cheek/cheek-volume": -.35, "eyes/eye-scale": .18, "eyes/eye-corner2": .22, "eyes/eye-height2": .10, "nose/nose-hump": .10, "nose/nose-width1": -.12, "nose/nose-scale-horiz": -.18, "nose/nose-point": .10, "mouth/mouth-angles": .22, "mouth/mouth-scale-horiz": .16, "mouth/mouth-lowerlip-volume": .10, "eyebrows/eyebrows-angle": .15, "neck/neck-scale-horiz": .1, "forehead/forehead-scale-vert": -.35})
 person("lloyd_shirt", arms=False, like="lloyd", outfit="lloyd_shirt", names=["Lloyd"])
 person("javier", height=1.88, skin="man_young", outfit="javier", hair="fringe", colour="silver", brow="soft", lash="soft", brow_dark=.8, iris="#3f6684", tone="#fffaf8", red=.86,
-       motions=dict(Walk="WalkProud"), open=None, gear=[["Scabbard", "hips", [.205, -.02, .03], [-24, 0, 5]], ["Sword", "hips", [.205, .075, -.017], [66, 0, 5]]],
+       motions=dict(Walk="WalkProud"), open=None, gear=[["Scabbard", "hips", [.220, -.02, -.005], [24, 0, 5]], ["Sword", "hips", [.220, .077, .038], [114, 0, 5]]],
        macro=dict(gender=1, age=.44, muscle=.56, weight=.44, height=.75, proportions=.75, race={W: 1.}),
        head=1.07,
        face={"torso/torso-scale-horiz": -.25, "head/head-oval": .55, "chin/chin-width": -.22, "chin/chin-jaw-drop": -.10, "chin/chin-prominent": .12, "cheek/cheek-bones": .42, "cheek/cheek-volume": -.45, "eyes/eye-scale": .16, "eyes/eye-corner2": .30, "eyes/eye-height1": -.1, "nose/nose-scale-horiz": -.30, "nose/nose-width2": -.2, "nose/nose-curve": -.05, "nose/nose-greek": .15, "nose/nose-point": .12, "mouth/mouth-scale-horiz": -.06, "mouth/mouth-lowerlip-volume": .15, "mouth/mouth-cupidsbow": .2, "eyebrows/eyebrows-angle": .28, "eyebrows/eyebrows-trans": -.1, "forehead/forehead-scale-vert": -.2})
@@ -109,7 +109,7 @@ head("g1", "oldwoman", "woman_old", "grey_bun", "grey", F_(round=.3, nose=.2, ch
 head("k1", "child", "man_young", "kid_messy", "brown", F_(round=.2, ears=.35, tip=.2), iris="#5a4630", tone="#fff4ee", **C)
 head("k2", "child", "woman_young", "kid_pigtails", "red", F_(round=.3, eyes=.1, tip=.25), iris="#5f7464", tone="#fff4ee", **C)
 
-SWORD = [["Scabbard", "hips", [.225, -.02, .03], [-24, 0, 7]], ["Sword", "hips", [.225, .075, -.017], [66, 0, 7]]]
+SWORD = [["Scabbard", "hips", [.225, -.02, -.005], [24, 0, 5]], ["Sword", "hips", [.225, .077, .038], [114, 0, 5]]]
 who("maid", "woman_maid", "maid", height=1.62, rest="warm", names=["Maid", "Servant"], motions=dict(Idle="IdleFolded", Walk="WalkF"))
 who("publican", "oldman_tradesman", "publican", height=1.70, rest="worried", names=["Publican"], motions=dict(Idle="IdleFolded", Walk="Walk"))
 who("mother", "oldwoman_goodwife", "mother", height=1.54, rest="kind", names=["Publican’s mother"], motions=dict(Idle="IdleFolded", Walk="WalkOld"))
@@ -315,7 +315,7 @@ if __name__ == "__main__":
         for k in old:
             if k in HEADS: h = HEADS[k]; old[k].update(clean(looks(dict(h, man=FRAMES[h["frame"]]["macro"]["gender"] > .5), h["hair"] == "bald")))
             elif k in CAST and "parts" in CAST[k]: old[k] = clean(CAST[k])
-            elif k in CAST: h = spec(k); old[k].update(clean({**looks(dict(h, man=h["macro"]["gender"] > .5), h.get("hair") in (None, "bald")), **{q: h[q] for q in ("motions", "rest") if h.get(q)}}))
+            elif k in CAST: h = spec(k); old[k].update(clean({**looks(dict(h, man=h["macro"]["gender"] > .5), h.get("hair") in (None, "bald")), **{q: h[q] for q in ("motions", "rest", "gear") if h.get(q)}}))
         json.dump(old, open(path, "w"), indent=1); sys.exit()
     ids = sys.argv[1:] or list(BODIES) + list(HEADS) + list(CAST); path = f"{OUT}/cast.json"
     import fcntl, traceback

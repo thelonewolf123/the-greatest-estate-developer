@@ -69,8 +69,8 @@ def sword(length=.86):
 
 
 def scabbard(length=.88):
-    s = Shape(); y = -np.r_[0, .001, np.linspace(.02, length - .05, 9), length - .02, length]; r = np.interp(-y, [0, length - .05, length - .02, length], [.0300, .0230, .0160, .002]); s.tube(np.stack([0 * y, y, 0 * y], 1), r, HIDE, 14, flat=(1., .36), wear=.45)
-    for a, b in ((-.004, .055), (.20, .235), (length - .11, length + .004)): y = -np.linspace(a, b, 7); s.tube(np.stack([0 * y, y, 0 * y], 1), np.interp(-y, [0, length - .05, length - .02, length + .004], [.0318, .0247, .0178, .003]), DARK, 14, flat=(1., .40), wear=.6)
+    s = Shape(); y = -np.r_[0, .001, np.linspace(.02, length - .05, 9), length - .02, length]; r = np.interp(-y, [0, length - .05, length - .02, length], [.0300, .0230, .0160, .002]); s.tube(np.stack([0 * y, y, 0 * y], 1), r, HIDE, 14, flat=(.36, 1.), wear=.45)
+    for a, b in ((-.004, .055), (.20, .235), (length - .11, length + .004)): y = -np.linspace(a, b, 7); s.tube(np.stack([0 * y, y, 0 * y], 1), np.interp(-y, [0, length - .05, length - .02, length + .004], [.0318, .0247, .0178, .003]), DARK, 14, flat=(.40, 1.), wear=.6)
     return s
 
 
