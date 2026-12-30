@@ -89,6 +89,7 @@ func _watch(mode: String, place: String, at: Vector3, hour: float) -> void:
 				else: row[1] += 1
 				trail[key] = row
 				if row[1] > 15: stuck[key] = a.global_position      # three seconds on the spot, legs still going
+			else: trail.erase(key)
 	var n := 0
 	for k in solid: n += solid[k][0]
 	var m := 0
