@@ -753,7 +753,7 @@ func _build_status(box: VBoxContainer, width: float) -> void:
 			if r <= 0:
 				continue
 			var track: Array = Powers.TRACKS[key]
-			var value := "Lv. %d / %d" % [r, int(track[1])]
+			var value := "Lv. %d / %d" % [r, Powers.max_rank(key)]
 			_add_row(right, str(track[0]), value, rat)
 			rat += step
 			any = true

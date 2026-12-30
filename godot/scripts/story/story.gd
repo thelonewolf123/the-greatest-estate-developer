@@ -380,6 +380,7 @@ func _begin(quest: Dictionary, resumed := false) -> void:
 		if chapter_index >= 0 and chapter_index < Data.chapters.size():
 			var chapter: Dictionary = Data.chapters[chapter_index]
 			Events.chapter_started.emit(chapter)
+		Events.objective_changed.emit(quest)  # the HUD names the new chapter under its card
 		await get_tree().create_timer(CARD_TIME).timeout
 		if not _is_current(quest):
 			return
@@ -806,7 +807,8 @@ func work(action: String) -> bool:
 		var knight := _find_npc("javier")
 		if knight: knight.assist_project(at)
 	var step := project_step()
-	var reaction := _work_reaction(str(q.id), int(e.stage), int(e.get("count", 0)))
+	# A chapter with its own step lines (quest "work") skips the old banter.
+	var reaction := [] if q.has("work") else _work_reaction(str(q.id), int(e.stage), int(e.get("count", 0)))
 	Events.project_worked.emit(str(q.id), int(e.stage), int(e.get("count", 0)), at)
 	e.count = int(e.get("count", 0)) + 1
 	if e.count < Game.Estate.step_count(step):

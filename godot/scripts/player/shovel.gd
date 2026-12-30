@@ -1,229 +1,83 @@
 extends Node3D
-## Lloyd's shovel in both views. In first person two hands hold it the way a
-## labourer does: the right hand round the D-grip, the left hand down the shaft.
-## Each finger is three jointed segments wrapped round the wood, so the grip
-## reads as a hand at any angle; forearms run from the wrists to elbows fixed
-## just below the screen, in Lloyd's linen shirt and coat sleeves.
-const PROP = preload("res://assets/models/props/shovel.glb")
+## Lloyd's all-steel shovel in both views. In third person it lies on his shoulder
+## and the working clips swing it with both fists (people/holding.gd). In first person
+## these are his own arms, cut out of his model: shoulders where they belong under the
+## eyes, fists brought round the shaft, elbows hanging where elbows hang.
 
-const SKIN := Color("e6ad89")
-const KNUCKLE := Color("d39675")
-const NAIL := Color("f2cfbd")
-const LINEN := Color("f2ece2")
-const COAT := Color("986337")
-const FACING := Color("6f452c")
+## Everything seen in first person is drawn at this size and as much closer, so it
+## looks the same but does not poke through walls.
+const VIEW_SCALE := 0.55
+const EYES := Vector3(0, 1.665, .085)     ## between the eyes, in the model's own space
+const LEFT_AT := .43                      ## the left fist's place on the shaft, metres past the right one
 
-## Shaft points along the prop's +Y. The D-grip sits at y -0.41..-0.22 and the
-## shaft (radius 1.5 cm) runs from -0.25 to the blade at 0.6.
-const RIGHT_GRIP_Y := -0.385     ## centre of the D-grip's crossbar
-const LEFT_GRIP_Y := 0.02
-## The first-person shovel has a shorter shaft, so the blade sits in view
-## instead of a metre away (the usual viewmodel cheat; third person is true size).
-const SHORTEN := 0.3
-const SHAFT_R := 0.0165
-## Viewmodel scale: the whole rig is drawn at this size and proportionally
-## closer, so it fills the frame like a held tool without clipping the near plane.
-const VIEW_SCALE := 0.62
-
-var wrist: Node3D            ## the prop in camera space (named for old callers)
-var carried: Node3D
+var wrist: Node3D                         ## the shovel in camera space (named for old callers)
+var carried: Node3D                       ## the one in his hands as others see it
+var holding: Holding
 var skeleton: Skeleton3D
-var forearm: int
+var packed := false: set = pack           ## true: no shovel anywhere, he is empty-handed
 var stride := 0.0
-var _breath := 0.0
-var _mats := {}
-var _right: Node3D
-var _left: Node3D
-var _arms: Array = []
-var _land := 0.0
-var _blade: Node3D            ## shown instead of the shovel while Lloyd has his sword out
+var rig: Skeleton3D                       ## the first-person arms
+var _root: Node3D
+var _arms: Node3D
+var _blade: Node3D                        ## his sword, drawn in place of the shovel in a fight
 var _prop: Node3D
+var _breath := 0.0
+var _land := 0.0
 var _was_air := false
+var _size := 1.0
 
-## Rest pose, tunable from tools/shot_hands.
-## Where the right hand's grip sits and which way the shaft runs, in camera space.
-var rest_pos := Vector3(.24, -.23, -.3)
-var rest_dir := Vector3(-.22, .52, -.82)
+## Key poses of the right fist and the shaft's direction, in metres from the eyes
+## (x right, y up, -z ahead), and how far the shoulders lean into it.
+var rest_pos := Vector3(.21, -.275, -.43)
+var rest_dir := Vector3(-.60, .13, -.79)
 var rest_roll := 0.0
-const LIFT_POS := Vector3(.25, -.17, -.25)
-const LIFT_DIR := Vector3(-.15, .85, -.45)
-const STRIKE_POS := Vector3(.17, -.17, -.41)
-const STRIKE_DIR := Vector3(-.2, -.2, -.95)
+const LIFT_POS := Vector3(.24, -.24, -.36)
+const LIFT_DIR := Vector3(-.30, .82, -.49)
+const STRIKE_POS := Vector3(.13, -.24, -.60)
+const STRIKE_DIR := Vector3(-.24, -.30, -.93)
+const SWORD_DIR := Vector3(-.30, .62, -.72)
+const LEAN := Vector3(0, -.03, -.17)
 
 
 func setup(actor: Player) -> void:
-	carried = PROP.instantiate()
-	actor.body.add_child(carried)
-	skeleton = actor.lloyd.find_children("*","Skeleton3D",true,false)[0]
-	forearm = skeleton.find_bone("forearm_R")
+	skeleton = actor.lloyd.figure.skeleton
+	carried = Hands.thing("Shovel")
+	skeleton.add_child(carried)
+	holding = Holding.new()
+	holding.name = "Holding"
+	holding.tool_ = carried
+	holding.player = actor.lloyd.figure.player
+	skeleton.add_child(holding)
 	build()
 
 
-## Builds the first-person prop and hands (also used by tools/shot_hands).
+## Builds the first-person arms and shovel (also used by tools/shot_hands).
 func build() -> void:
+	_root = Node3D.new()
+	_root.name = "View"
+	_root.scale = Vector3.ONE * VIEW_SCALE
+	add_child(_root)
 	wrist = Node3D.new()
 	wrist.name = "Prop"
-	add_child(wrist)
-	var prop := PROP.instantiate()
-	wrist.add_child(prop)
-	_prop = prop
-	_shorten(prop)
-	_right = _hand(true, Vector3(0, RIGHT_GRIP_Y, 0), true)
-	# The crossbar runs across the shaft: turn the right hand's wrap axis onto it.
-	_right.rotate_object_local(Vector3.BACK, PI * .5)
-	_left = _hand(false, Vector3(0, LEFT_GRIP_Y, 0), false)
-	_arms = [
-		_arm(_right, Vector3(.3, -.38, .02)),
-		_arm(_left, Vector3(.08, -.42, -.06)),
-	]
-	for node in find_children("*","MeshInstance3D",true,false):
-		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_root.add_child(wrist)
+	_prop = Hands.thing("Shovel")
+	wrist.add_child(_prop)
+	_arms = (load(People.DIR + "lloyd_arms.glb") as PackedScene).instantiate()
+	_root.add_child(_arms)
+	_arms.rotation.y = PI
+	rig = _arms.find_children("*", "Skeleton3D", true, false)[0]
+	_size = rig.get_bone_global_rest(rig.find_bone("hips")).origin.y / People.HIPS
+	for mi: MeshInstance3D in _arms.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, People.material("lloyd", mi.mesh.surface_get_material(i).resource_name))
+		mi.extra_cull_margin = 2.0
+	for node: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _shorten(prop: Node3D) -> void:
-	for mi in prop.find_children("*", "MeshInstance3D", true, false):
-		var n := str(mi.name)
-		if n == "Shovel":
-			# The shaft runs y -0.245..0.647: keep its bottom, cut its length.
-			var k := (0.892 - SHORTEN) / 0.892
-			mi.scale.y *= k
-			mi.position.y += -0.245 * (1.0 - k)
-		elif n.begins_with("Concave") or n == "Shovel_001":
-			mi.position.y -= SHORTEN
-
-
-func _mat(c: Color, rough := .7) -> StandardMaterial3D:
-	var key := c.to_html()
-	if _mats.has(key):
-		return _mats[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = rough
-	m.rim_enabled = true
-	m.rim = .25
-	m.rim_tint = .6
-	_mats[key] = m
-	return m
-
-
-func _capsule(parent: Node3D, a: Vector3, b: Vector3, r: float, c: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var m := CapsuleMesh.new()
-	m.radius = r
-	m.height = a.distance_to(b) + 2.0 * r
-	m.radial_segments = 12
-	m.rings = 4
-	mi.mesh = m
-	mi.material_override = _mat(c)
-	parent.add_child(mi)
-	_orient(mi, a, b)
-	return mi
-
-
-func _orient(mi: Node3D, a: Vector3, b: Vector3) -> void:
-	var d := b - a
-	if d.length_squared() < 1e-10:
-		d = Vector3.UP * 1e-4
-	var up := d.normalized()
-	var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < .9 else Vector3.RIGHT).normalized()
-	mi.transform = Transform3D(Basis(side, up, side.cross(up)), (a + b) * .5)
-
-
-func _blob(parent: Node3D, at: Vector3, size: Vector3, c: Color, rot := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var m := SphereMesh.new()
-	m.radius = 1
-	m.height = 2
-	m.radial_segments = 16
-	m.rings = 8
-	mi.mesh = m
-	mi.material_override = _mat(c)
-	mi.position = at
-	mi.rotation = rot
-	mi.scale = size
-	parent.add_child(mi)
-	return mi
-
-
-## One hand closed round the shaft. Local frame: +Y along the shaft, the palm
-## on the -Z side, fingers wrapping round the far side. `right` mirrors the
-## wrap so the thumb lands on the near side for both hands.
-func _hand(right: bool, at: Vector3, d_grip: bool) -> Node3D:
-	var h := Node3D.new()
-	h.name = "RightHand" if right else "LeftHand"
-	h.position = at
-	wrist.add_child(h)
-	var s := 1.0 if right else -1.0
-	var wrap := SHAFT_R + (-.002 if d_grip else .0)
-	# Palm: a thick rounded slab behind the shaft, its heel towards the wrist.
-	_blob(h, Vector3(-.014 * s, -.004, -.03 - wrap * .55), Vector3(.04, .047, .02), SKIN)
-	_blob(h, Vector3(-.004 * s, -.043, -.027 - wrap * .45), Vector3(.033, .025, .018), SKIN)
-	# Four fingers stacked along the shaft, index at the top (towards the blade).
-	var widths := [.0098, .0102, .0096, .0084]
-	var lengths := [[.044, .026, .022], [.047, .029, .024], [.044, .027, .022], [.037, .021, .019]]
-	for i in 4:
-		var y := .031 - i * .0205
-		var r: float = widths[i]
-		var ring := wrap + r + .002
-		var ang := -1.95
-		var p := Vector3(cos(ang) * ring * s, y, sin(ang) * ring)
-		var k := Vector3(-.03 * s, y - .004, -.028 - wrap * .55)
-		_capsule(h, k, p, r * 1.05, SKIN)
-		_blob(h, k, Vector3(r * 1.2, r * 1.1, r * 1.1), KNUCKLE)
-		var segs: Array = lengths[i]
-		for j in 3:
-			var seg: float = segs[j]
-			ang += seg / ring * (1.08 if j < 2 else .9)
-			var q := Vector3(cos(ang) * ring * s, y - .0015 * j, sin(ang) * ring)
-			var rr: float = r * (1.0 - .09 * j)
-			_capsule(h, p, q, rr, SKIN)
-			if j == 2:
-				_blob(h, q + (q - p).normalized() * rr * .35, Vector3(rr * .8, rr * .45, rr * .75), NAIL)
-			p = q
-	# Thumb: from the heel of the palm across the front of the fingers.
-	var t0 := Vector3(-.032 * s, -.03, -.03 - wrap * .45)
-	var ta := -2.6
-	var tring := wrap + .012
-	var t1 := Vector3(cos(ta) * tring * s, -.004, sin(ta) * tring)
-	_capsule(h, t0, t1, .0115, SKIN)
-	var t2 := Vector3(cos(ta + .9) * tring * s, .012, sin(ta + .9) * (tring + .004))
-	_capsule(h, t1, t2, .0105, SKIN)
-	var t3 := Vector3(cos(ta + 1.55) * (tring + .006) * s, .026, sin(ta + 1.55) * (tring + .006))
-	_capsule(h, t2, t3, .0095, SKIN)
-	_blob(h, t3, Vector3(.0075, .006, .0065), NAIL)
-	var wp := Node3D.new()
-	wp.name = "Wrist"
-	wp.position = Vector3(-.016 * s, -.07, -.045 - wrap * .45)
-	h.add_child(wp)
-	return h
-
-
-func _arm(hand: Node3D, elbow: Vector3) -> Dictionary:
-	return {"hand": hand, "elbow": elbow,
-		"arm": _capsule(self, Vector3.ZERO, Vector3.UP * .2, .026, SKIN),
-		"cuff": _capsule(self, Vector3.ZERO, Vector3.UP * .05, .034, LINEN),
-		"band": _capsule(self, Vector3.ZERO, Vector3.UP * .02, .049, FACING),
-		"sleeve": _capsule(self, Vector3.ZERO, Vector3.UP * .2, .046, COAT)}
-
-
-func _place_arms() -> void:
-	for a in _arms:
-		var w: Vector3 = to_local((a.hand.get_node("Wrist") as Node3D).global_position)
-		var e: Vector3 = a.elbow
-		var dir: Vector3 = (e - w).normalized()
-		var len := w.distance_to(e)
-		var k := VIEW_SCALE
-		_stretch(a.arm, w - dir * .012 * k, w + dir * minf(len, .12 * k), .025 * k)
-		_stretch(a.cuff, w + dir * .07 * k, w + dir * .11 * k, .033 * k)
-		_stretch(a.band, w + dir * .11 * k, w + dir * .13 * k, .048 * k)
-		_stretch(a.sleeve, w + dir * .12 * k, e + dir * .12, .045 * k)
-
-
-func _stretch(mi: MeshInstance3D, a: Vector3, b: Vector3, r: float) -> void:
-	var m := mi.mesh as CapsuleMesh
-	m.radius = r
-	m.height = a.distance_to(b) + 2.0 * r
-	_orient(mi, a, b)
+func pack(v: bool) -> void:
+	packed = v
+	if holding: holding.on = not v
 
 
 ## phase 0..1 through a dig; speed = ground speed; air = off the ground.
@@ -240,19 +94,43 @@ func pose_raw(phase: float, speed: float, delta: float, air := false) -> void:
 	var recovery := smoothstep(.58, 1, phase)
 	var lift := wind - hit
 	var arc := hit - recovery
-	var bob := Vector3(sin(stride) * sway * .014, -absf(cos(stride)) * sway * .012 + sin(_breath * 1.6) * .0025, 0)
+	var bob := Vector3(sin(stride) * sway * .022, -absf(cos(stride)) * sway * .018 + sin(_breath * 1.6) * .004, 0)
 	# Three key poses blended by the swing: rest, wound up (blade raised and
 	# drawn back), driven in (blade stabbed down ahead of the feet).
-	var dir := rest_dir.normalized().lerp(LIFT_DIR.normalized(), lift).lerp(STRIKE_DIR.normalized(), arc)
-	var grip := rest_pos.lerp(LIFT_POS, lift).lerp(STRIKE_POS, arc) + bob + Vector3(0, -.03, 0) * _land
+	var sword: bool = _blade != null and _blade.visible
+	var dir := (SWORD_DIR if sword else rest_dir).normalized().lerp(LIFT_DIR.normalized(), lift).lerp(STRIKE_DIR.normalized(), arc)
+	var grip := rest_pos.lerp(LIFT_POS, lift).lerp(STRIKE_POS, arc) + bob + Vector3(0, -.05, 0) * _land
 	var y := dir.normalized()
 	var z := (Vector3.UP - y * y.dot(Vector3.UP)).normalized().rotated(y, rest_roll)
 	if absf(y.dot(Vector3.UP)) > .98:
 		z = Vector3.BACK
-	var b := Basis(y.cross(z), y, z).orthonormalized()
-	b = b.scaled(Vector3.ONE * VIEW_SCALE)
-	wrist.transform = Transform3D(b, grip - b * Vector3(0, RIGHT_GRIP_Y, 0))
-	_place_arms()
+	wrist.transform = Transform3D(Basis(y.cross(z), y, z).orthonormalized(), grip)
+	if not visible and is_inside_tree(): return
+	# Shoulders: the body under the camera, leaning into the blow.
+	var lean := LEAN * arc + Vector3(sin(stride) * sway * .01, 0, 0) + bob * .5
+	_arms.position = lean - _arms.basis * EYES
+	rig.reset_bone_poses()
+	var to := _arms.transform.affine_inverse()
+	var fist := to * grip
+	var along := (to.basis * y).normalized()
+	_reach("R", fist, -along, Vector3(-.55, -1, -.45))
+	Hands.curl(rig, "R", "grip")
+	if sword:
+		Hands.reach(rig, "L", Vector3(.30, .95, .05), Basis(), Vector3(0, -1, -.3))
+	else:
+		_reach("L", fist + along * LEFT_AT, along, Vector3(.6, -1, -.35))
+	Hands.curl(rig, "L", "grip")
+
+
+## Nobody sees the shoulders, so one that is too far away simply comes along.
+func _reach(side: String, grip: Vector3, x: Vector3, pole: Vector3) -> void:
+	var i := rig.find_bone("upper_arm_" + side)
+	var s := rig.get_bone_global_pose(i)
+	var far := s.origin.distance_to(grip) - .50 * _size
+	if far > 0.0:
+		s.origin += (grip - s.origin).normalized() * far
+		rig.set_bone_global_pose(i, s)
+	Hands.hold(rig, side, grip, x, pole, 1.0, _size)
 
 
 ## Swap the shovel for the sword in Lloyd's hands (open world, first person).
@@ -261,11 +139,9 @@ func _arm_with(sword: bool) -> void:
 		_blade = SwordArm.make_sword()
 		wrist.add_child(_blade)
 		_blade.rotation = Vector3(-PI / 2, 0, 0)          # the blade runs up the shaft's line
-		_blade.position = Vector3(0, RIGHT_GRIP_Y, 0)
+		_blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _blade: _blade.visible = sword
 	_prop.visible = not sword
-	_left.visible = not sword
-	for part in ["arm", "cuff", "band", "sleeve"]: _arms[1][part].visible = not sword
 
 
 func pose(actor: Player, phase: float, delta: float) -> void:
@@ -274,16 +150,7 @@ func pose(actor: Player, phase: float, delta: float) -> void:
 		if actor.fight.busy(): phase = actor.fight.arm.at
 		elif actor.fight.guard: phase = .2
 	var first := actor.camera_rig.in_eyes()
-	visible = first and not actor.input_locked
-	carried.visible = not first and not actor._dead
+	visible = first and not actor.input_locked and not packed
+	holding.on = not packed and not actor._dead and not (actor.fight and actor.fight.armed())
 	var speed := Vector2(actor.velocity.x,actor.velocity.z).length()
 	pose_raw(phase, speed, delta, not actor.is_on_floor())
-	var lift := smoothstep(0,.28,phase) - smoothstep(.28,.46,phase)
-	var arc := smoothstep(.28,.46,phase) - smoothstep(.58,1,phase)
-	if phase > 0 and forearm >= 0 and not (actor.fight and actor.fight.armed()):
-		var bone := skeleton.global_transform * skeleton.get_bone_global_pose(forearm)
-		carried.global_position = bone * Vector3(0,.25,0)
-		carried.rotation = Vector3(-.86+.99*lift-1.18*arc,-.18+.54*arc,.15)
-	else:
-		carried.position = Vector3(-.14,1.09,.17)
-		carried.rotation = Vector3(0,0,-.71)

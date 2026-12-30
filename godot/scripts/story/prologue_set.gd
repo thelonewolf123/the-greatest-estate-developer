@@ -82,6 +82,11 @@ func _ready() -> void:
 	_fit()
 
 
+func _exit_tree() -> void:
+	if _active:
+		get_tree().root.disable_3d = false
+
+
 func _fit() -> void:
 	var s := get_viewport().get_visible_rect().size
 	if s.x < 8:
@@ -117,7 +122,7 @@ func _on_line(line: Dictionary) -> void:
 	var shot := str(line.get("shot", _shot))
 	if shot != _shot:
 		_place_camera(shot, false)
-	_dark_to = 0.92 if shot == "dark" else 0.0
+	_dark_to = 0.92 if shot == "dark" else (0.45 if shot == "phone" else 0.0)
 	var phone = line.get("phone", null)
 	if phone is Dictionary:
 		_fill_phone(phone)
@@ -130,6 +135,8 @@ func _show(on: bool) -> void:
 	_active = on
 	visible = on
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	# The estate is hidden behind the room: don't spend a frame drawing it.
+	get_tree().root.disable_3d = on
 	if on:
 		Events.scene_focus.emit(null)
 
@@ -264,8 +271,8 @@ func _build_phone() -> void:
 	_phone.add_theme_stylebox_override("panel", sb)
 	_phone.anchor_left = 0.5
 	_phone.anchor_right = 0.5
-	_phone.anchor_top = 0.04
-	_phone.anchor_bottom = 0.74
+	_phone.anchor_top = 0.03
+	_phone.anchor_bottom = 0.64
 	_phone.offset_left = -190
 	_phone.offset_right = 190
 	_phone.rotation = -0.035

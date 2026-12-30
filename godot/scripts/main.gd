@@ -24,6 +24,7 @@ var _orbit_t := 0.0
 
 
 func _ready() -> void:
+	add_child(ExtraPacks.new())  # the web build's second part, fetched behind the title screen
 	# Hi-DPI browsers would render the 3D scene at 2x (4x the pixels); render 3D at
 	# CSS resolution and let the HUD stay crisp.
 	if OS.has_feature("web"):

@@ -826,11 +826,12 @@ func _refresh_system() -> void:
 	for key in Powers.TRACKS:
 		var track: Array = Powers.TRACKS[key]
 		var level := Powers.rank(key)
-		var status := "Locked" if level==0 else "Mastered" if level>=track[1] else "Upgrade • %d RP" % track[2]
-		var button := _menu_button("%s   %d/%d     %s" % [track[0],level,track[1],status],_upgrade.bind(key))
+		var top := Powers.max_rank(key)
+		var status := "Locked" if level==0 else "Mastered" if level>=top else "Upgrade • %d RP" % track[2]
+		var button := _menu_button("%s   %d/%d     %s" % [track[0],level,top,status],_upgrade.bind(key))
 		button.custom_minimum_size = Vector2(0,34)
 		button.add_theme_font_size_override("font_size",17)
-		button.disabled = level==0 or level>=track[1] or (int(p.rp) if key=="core" else Powers.available())<track[2]
+		button.disabled = level==0 or level>=top or (int(p.rp) if key=="core" else Powers.available())<track[2]
 		_powers_panel.add_child(button)
 		_powers_panel.add_child(_label(track[3],14,SUBTLE))
 	if p.snake:

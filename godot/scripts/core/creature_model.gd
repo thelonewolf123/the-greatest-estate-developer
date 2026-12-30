@@ -7,6 +7,7 @@ extends Node3D
 const LOOP_PREFIXES: Array[String] = ["Idle", "Walk", "Run", "Gallop"]
 
 var current: String = ""
+var figure: Figure = null                ## set for people, null for animals and props
 
 var _instance: Node3D = null
 var _player: AnimationPlayer = null
@@ -22,46 +23,21 @@ const NO_OUTLINE: Array[String] = ["Shine", "Pupil", "Iris", "Mouth"]
 const OUTLINE_WIDTH := 0.006  ## metres at the model's final size
 
 
-## The cast's sleeve turnbacks are open tubes wider than the wrist, which left
-## a gap of daylight between cuff and hand. A tapered liner on each forearm
-## closes it, in the turnback's own cloth (linen for Lloyd, coat for Javier).
-func _close_cuffs(cast_name: String) -> void:
-	var skeletons := _instance.find_children("*", "Skeleton3D", true, false)
-	if skeletons.is_empty():
-		return
-	var skeleton := skeletons[0] as Skeleton3D
-	var want := "Coat" if cast_name == "Javier" else "Linen"
-	var cloth: Material = null
-	for mi in _mesh_instances(_instance):
-		for i in mi.mesh.get_surface_count():
-			var m := mi.get_active_material(i)
-			if m != null and m.resource_name == want:
-				cloth = m
-	for side in ["L", "R"]:
-		var bone := skeleton.find_bone("forearm_" + side)
-		if bone < 0:
-			continue
-		var attach := BoneAttachment3D.new()
-		attach.bone_name = "forearm_" + side
-		skeleton.add_child(attach)
-		var liner := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.026      # towards the hand (+Y down the bone)
-		cyl.bottom_radius = 0.04
-		cyl.height = 0.046
-		cyl.radial_segments = 20
-		cyl.rings = 1
-		cyl.cap_top = false
-		liner.mesh = cyl
-		liner.position = Vector3(0, 0.214, 0.004)
-		if cloth != null:
-			liner.material_override = cloth
-		attach.add_child(liner)
-
-
 ## toon = anime cel shading: banded diffuse, toon specular and an inverted-hull
 ## ink outline in a darkened shade of each material.
+## Anybody in assets/people/cast.json is built as a Figure instead, whatever folder the path names.
 func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = false) -> void:
+	var who := path.get_file().get_basename()
+	if People.has(who):
+		figure = Figure.new()
+		figure.name = "Figure"
+		add_child(figure)
+		if not figure.build(who, height): return
+		_instance = figure
+		_player = figure.player
+		for clip in _player.get_animation_list(): _lookup[String(clip)] = String(clip)
+		_player.animation_finished.connect(_on_animation_finished)
+		return
 	if not ResourceLoader.exists(path):
 		push_warning("CreatureModel: missing model '%s'" % path)
 		return
@@ -81,22 +57,9 @@ func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = fals
 		_instance.scale = Vector3.ONE * s
 		_instance.position = Vector3(_instance.position.x, -box.position.y * s, _instance.position.z)
 
-	var cast_name := str({"lloyd": "Lloyd", "javier": "Javier"}.get(path.get_file().get_basename(), ""))
-	if not cast_name.is_empty():
-		for mi in _mesh_instances(_instance):
-			if mi.get_blend_shape_count() > 0:
-				var expression := preload("res://scripts/core/cast_expression.gd").new()
-				expression.name = "Expression"
-				mi.add_child(expression)
-				expression.bind(mi, cast_name)
-	else:
-		_tint(_instance, tint)
+	_tint(_instance, tint)
 	if toon:
-		_toon(_instance, _instance.scale.x, not cast_name.is_empty())
-	if "/citizens/" in path:
-		_paint_costume()
-	if not cast_name.is_empty():
-		_close_cuffs(cast_name)
+		_toon(_instance, _instance.scale.x, false)
 	_find_player(_instance)
 
 
@@ -105,8 +68,13 @@ func play(names: Variant, blend: float = 0.2, speed: float = 1.0) -> void:
 	if short == "" or short == current:
 		return
 	var full: String = _lookup[short]
-	_apply_loop(full, short)
-	_player.play(full, blend, speed)
+	if figure != null:
+		full = figure.own(short)
+		_player.play(full, maxf(blend, .16), speed)
+		if People.LOOPS.has(full) and current == "": _player.seek(randf() * _player.current_animation_length, true)
+	else:
+		_apply_loop(full, short)
+		_player.play(full, blend, speed)
 	current = short
 	_one_shot = ""
 	_one_shot_full = ""
@@ -120,7 +88,7 @@ func play_once(names: Variant, after: String = "Idle", blend: float = 0.12) -> v
 		return
 	var full: String = _lookup[short]
 	var anim := _player.get_animation(full)
-	if anim != null:
+	if anim != null and figure == null:
 		anim.loop_mode = Animation.LOOP_NONE
 	_after = after
 	_after_blend = blend
@@ -286,19 +254,3 @@ func _relative_transform(node: Node3D, root: Node3D) -> Transform3D:
 			t = (p as Node3D).transform * t
 		p = p.get_parent()
 	return t
-
-# Preserve the eyes, metal glints and live facial shapes. Brushwork follows
-# the skinned surface instead of sliding over it in world coordinates.
-func _paint_costume() -> void:
-	for mi in _mesh_instances(_instance):
-		for i in mi.mesh.get_surface_count():
-			var src := mi.get_active_material(i) as StandardMaterial3D
-			if not src or src.albedo_texture: continue
-			if src.resource_name not in ["Tress0","Tress1","Tress2","Coat","Breeches","Waistcoat","Facing","Linen","Tunic","Trousers","Hair","Folded hem","BootLeather"]: continue
-			var paint := ShaderMaterial.new()
-			paint.resource_name = src.resource_name
-			paint.shader = preload("res://assets/shaders/painted.gdshader")
-			paint.set_shader_parameter("moves",1.0)
-			paint.set_shader_parameter("dab",3.4)
-			paint.set_shader_parameter("tint",src.albedo_color)
-			mi.set_surface_override_material(i,paint)
