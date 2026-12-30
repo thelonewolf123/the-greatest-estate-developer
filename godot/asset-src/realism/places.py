@@ -75,7 +75,7 @@ def tunnel(seed=0, coal=(0, 0), side=1, L=8.0, mouth=False):
     if (m.p[-1] * m.n[-1])[:, 1:].sum(1).mean() > 0:                                   # look inwards
         _turn(m)
     if mouth:                                                      # a brim of rock round the first ring, behind the portal's masonry: no daylight past its corners
-        k3 = np.array([1.0, 1.12, 1.4])[:, None]; m.grid(np.stack([np.repeat([[-L / 2 + .03]], 3, 0) * np.ones((1, nv)), Y[0][None] * 0 + Q[0, :, 1][None] * k3, Q[0, :, 2][None] * k3], 2), np.stack([Q[0, :, 2][None] * k3, Q[0, :, 1][None] * k3], 2), "rock", np.repeat(T[:1], 3, 0), True, .3)
+        k3 = np.array([1.0, 1.12, 1.4])[:, None]; m.grid(np.stack([np.repeat([[-L / 2 + .03]], 3, 0) * np.ones((1, nv)), np.minimum(Q[0, :, 1][None] * k3, 7.7), Q[0, :, 2][None] * k3], 2), np.stack([Q[0, :, 2][None] * k3, Q[0, :, 1][None] * k3], 2), "rock", np.repeat(T[:1], 3, 0), True, .3)
         if m.n[-1][:, 0].mean() > 0: _turn(m)
     # floor: trodden fines in the middle, muck along the walls, wet where it lies low (grime)
     U2, W = np.meshgrid(np.linspace(-L / 2, L / 2, 21), np.linspace(-5.45, 5.45, 23), indexing="ij"); nn = np.clip((L / 2 - np.abs(U2)) / 1.0, 0, 1); f = np.stack([U2.ravel(), 0 * W.ravel(), W.ravel()], 1); f0 = np.stack([0 * W.ravel(), 0 * W.ravel(), W.ravel()], 1)
