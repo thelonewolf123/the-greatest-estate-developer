@@ -151,6 +151,8 @@ for (const q of quests) {
   const sc = scenes[q.id]
   if (!sc) continue
   for (const k of ['intro','outro','quips','work','react','intro_scene','intro_with','outro_with']) if (sc[k]) q[k] = sc[k]
+  // Extra steps after a shared job's own (scripts/sim/estate.gd plan()): [action,label,[x,z],count,hint].
+  if (sc.plan_extra) q.plan_extra = sc.plan_extra.map(([a,l,at,n,h]) => [a,l,at,n??1,h??q.objective])
   if (sc.after) q.after = sc.after
   // A full scene is spoken by whoever is standing there, not as subtitles.
   if (sc.outro) { delete q.outro_scene; if (!sc.outro_with) delete q.outro_with }

@@ -26,7 +26,9 @@ static func plan(key: String) -> Array:
 		# (quest "plan_labels": [[label, hint], ...]); positions stay.
 		var qi := Data.quest_index(key)
 		var labels: Array = Data.quests[qi].get("plan_labels", []) if qi >= 0 else []
-		if labels.is_empty(): return PLANS[key]
+		# ...and may add steps of its own after them ("plan_extra", same form as "plan").
+		var extra: Array = Data.quests[qi].get("plan_extra", []) if qi >= 0 else []
+		if labels.is_empty() and extra.is_empty(): return PLANS[key]
 		var out := []
 		for k in PLANS[key].size():
 			var s: Array = (PLANS[key][k] as Array).duplicate()
@@ -34,6 +36,7 @@ static func plan(key: String) -> Array:
 				s[1] = str(labels[k][0])
 				if s.size() > 4 and (labels[k] as Array).size() > 1: s[4] = str(labels[k][1])
 			out.append(s)
+		out.append_array(extra)
 		return out
 	var i := Data.quest_index(key)
 	return Data.quests[i].get("plan",[]) if i >= 0 else []

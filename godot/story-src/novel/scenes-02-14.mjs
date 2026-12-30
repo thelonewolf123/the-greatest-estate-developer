@@ -37,18 +37,17 @@ export default {
   ],
   work: [
    [N('Client: the tavern owner. Contractor: Lloyd Frontera. Site: the empty yard behind the tavern. Price: last night’s damage, written off.'), T('Kim Suho, civil engineering student, has signed his first contract in this world. Small. But big money always starts with construction.', {mood:'grin'})],
+   [N('Grey on top. A few centimetres down, a rich reddish-brown.'), T('Hwangto. Yellow clay: holds heat, breathes, cleans the air. Ondol’s best friend, free, in the backyard. Jackpot.', {mood:'grin'}), J('I have never seen you handle dirt before, my lord.')],
   ],
+  plan_extra: [['stake','Test the soil behind the tavern',[0,-4],1,'Squeeze a fistful of earth from the yard where the room will stand.']],
   outro: [
-   N('A minute after they leave the tavern, Javier breaks the silence.'),
+   N('Lloyd brushes the clay off his hands. Javier, who has said nothing since the tavern, breaks the silence.'),
    J('He is an honest man, and a desperate one. Desperate people misjudge. They are easy prey for anyone with bad intentions.'),
    L('So he’s the prey and I’m the wolf. You think I’ll hide behind that contract and never build a thing.'),
    J('That is not what I think.'),
    N('He looks away as he says it. Javier Asrahan, future Grandmaster of the continent, cannot lie without studying the scenery.'),
    L('You’ve never seen me work. You’ve heard stories. That’s prejudice, Javier. It starts with gossip and ends with broken families.'),
    L('Now, two steps to the side, please. You’re standing on my site.'),
-   N('Behind the tavern Lloyd crouches and squeezes a fistful of earth. Grey on top. A few centimetres down, a rich reddish-brown.'),
-   T('Hwangto. Yellow clay: holds heat, breathes, cleans the air. Ondol’s best friend, free, in the backyard. Jackpot.', {mood:'grin'}),
-   J('I have never seen you handle dirt before, my lord.'),
    N('He walks the estate till dusk, eyeing the river for a clay bank. He draws plans all night. At dawn the unwashed administrator gets a lumber list.'),
    T('Spread a little soil, tamp it, spread a little more. Dump it all at once and pack the top, and in a few years the building sinks.'),
    N('By lunch the timber is stacked behind the tavern. Lloyd strips to his shirt, pulls on work gloves and picks up a shovel. Javier stands guard.'),
@@ -63,7 +62,7 @@ export default {
    T('Steam bath. No. The whole floor. Warm. How is this a hard sell?'),
    T('The yard slopes. Raise the pad a little. Water always finds the lowest building.'),
   ],
-  check: 'Checked against 001.txt (from the walk out of the mansion) and 002.txt. The game’s single step is the signing; the survey of the river, the overnight plans and the lumber order are told in narration.',
+  check: 'Checked against 001.txt (from the walk out of the mansion) and 002.txt. The game’s steps are the signing and the soil test behind the tavern (in the book the soil test comes just after Javier’s warning; the game lets the player do it first); the survey of the river, the overnight plans and the lumber order are told in narration.',
  },
 
  // 3 • Three days underfoot (003.txt)
