@@ -307,33 +307,34 @@ def glow_cap(m, at, h, r, spots, lean=(0, 0)):
 
 def nest(part=0):
     """Sixteen metres of the ants' hall along x: part 0 opens out of the mine's broken end, part 1 closes in a dome."""
-    m = Mesh(3500 + part); L = 16.0; nu, nv = 49, 41; u = np.linspace(-L / 2, L / 2, nu); a = np.linspace(-.10, pi + .10, nv); U, A = np.meshgrid(u, a, indexing="ij"); c, s = np.cos(A), np.sin(A); X = U + part * L; spots = []
+    m = Mesh(3500 + part); L = 16.0; nu, nv = 61, 47; u = np.linspace(-L / 2, L / 2, nu); a = np.linspace(-.10, pi + .10, nv); U, A = np.meshgrid(u, a, indexing="ij"); c, s = np.cos(A), np.sin(A); X = U + part * L; spots = []
     # one even hall: wider and higher than the mine, ribbed like something chewed and spat out
     wide = 5.15 + .55 * np.sin(X * .37 + .6); high = 6.9 + 1.5 * np.sin(X * .21 - .5) + .5 * np.sin(X * .8); Z = np.sign(c) * np.abs(c) ** .80 * wide; Y = np.sign(s) * np.abs(s) ** .85 * high
     q = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1); rib = np.abs(np.sin(X * 2.15 + 1.1 * noise3(q, .35, 5).reshape(U.shape) + .5 * A)); D = (fbm3(q, .45, 11).reshape(U.shape) * .75 + .16 * (rib ** .5 - .6) + .10 * noise3(q, 2.3, 12).reshape(U.shape)) * np.clip(np.abs(s) * 3 + .3, 0, 1)
     deep = np.zeros_like(U); sets = SOFT if part == 0 else [(x + 1.3, -e, y, r, d) for x, e, y, r, d in SOFT[:2]]; runs = HOLES if part == 0 else [(x - .5, -e, y, r, d) for x, e, y, r, d in HOLES[:2]]
     for x, e, y, r, d in sets: k = np.sqrt((U - x) ** 2 + ((Y - y) * 1.15) ** 2); deep += np.where(Z * e > 0, d * np.exp(-(k / r) ** 4), 0)
-    hole = np.zeros_like(U)
-    for x, e, y, r, d in runs: k = np.sqrt((U - x) ** 2 + (Y - y) ** 2) + .10 * noise3(q, 1.8, 15).reshape(U.shape); w = np.where(Z * e > 1.0, 1 / (1 + (k / r) ** 7), 0); hole = np.maximum(hole, w); lip = np.where(Z * e > 1.0, .30 * np.exp(-((k - r * 1.18) / .22) ** 2), 0); deep += d * w - lip
+    hole = np.zeros_like(U); dim = np.zeros_like(U)
+    for x, e, y, r, d in runs: k = np.sqrt((U - x) ** 2 + (Y - y) ** 2) + .10 * noise3(q, 1.8, 15).reshape(U.shape); w = np.where(Z * e > 1.0, 1 / (1 + (k / r) ** 7), 0); hole = np.maximum(hole, w); dim = np.maximum(dim, np.where(Z * e > 1.0, 1 / (1 + (k / (r * 1.45)) ** 6), 0)); lip = np.where(Z * e > 1.0, .30 * np.exp(-((k - r * 1.18) / .22) ** 2), 0); deep += d * w - lip
     P0 = np.stack([U, Y + s * D, Z + c * D + np.sign(c) * deep], 2)
     if part == 0:                                                  # grow out of the mine's own section
         M, _, _, _ = _section(np.full_like(U, -4.0), A, 0, (.95, .95), 8.0); k = np.clip((U + L / 2) / 1.5, 0, 1)[..., None]; k = k * k * (3 - 2 * k); P0 = np.concatenate([U[..., None], M[..., 1:] * (1 - k) + P0[..., 1:] * k], 2)
     else:
-        k = np.clip((U - (L / 2 - 6.0)) / 6.0, 0, 1); g = np.sqrt(np.clip(1 - k ** 2.4, .0004, 1)); P0[..., 1] = P0[..., 1] * g + .4 * (1 - g); P0[..., 2] *= g
-    tone = .85 + .45 * fbm3(q, .6, 21).reshape(U.shape) + .25 * (rib - .6); T = RESIN * np.sqrt(np.clip(tone, .2, 2))[..., None] * (1 - .82 * np.clip(hole * 1.5, 0, 1))[..., None]; run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(Z[24]), np.diff(Y[24])))])
+        k = np.clip((U - (L / 2 - 6.0)) / 6.0, 0, 1); g = np.sqrt(np.clip(1 - k ** 2.4, .0004, 1)); P0[..., 1] = P0[..., 1] * g + .03 * (1 - g); P0[..., 2] *= g
+    tone = .85 + .45 * fbm3(q, .6, 21).reshape(U.shape) + .25 * (rib - .6); T = RESIN * np.sqrt(np.clip(tone, .2, 2))[..., None] * (1 - .82 * np.clip(np.maximum(hole * 1.5, dim), 0, 1))[..., None]; run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(Z[24]), np.diff(Y[24])))])
     m.grid(P0, np.stack([U, np.repeat(run[None], nu, 0)], 2) * .5, "leather", np.clip(T, 0, 1), True, .0)
     if (m.p[-1] * m.n[-1])[:, 1:].sum(1).mean() > 0:
         for arr in (m.p, m.n, m.uv, m.c, m.k): z = arr[-1]; arr[-1] = z.reshape((-1, 3) + z.shape[1:])[:, ::-1].reshape(z.shape)
         m.n[-1] = -m.n[-1]
     foot = lambda e: P0[:, 2 if e > 0 else -3, 2]                    # floor, from wall to wall
     t = np.linspace(0, 1, 19); zl, zr = foot(-1), foot(1); W = zl[:, None] * (1 - t) + zr[:, None] * t; Uf = np.repeat(u[:, None], 19, 1); f = np.stack([Uf.ravel() + part * L, 0 * W.ravel(), W.ravel()], 1); edge = np.minimum(t, 1 - t)[None] * (zr - zl)[:, None]; H = .09 + .05 * fbm3(f, .7, 31).reshape(W.shape) + .30 * np.clip(1 - edge / 1.1, 0, 1) ** 2; mine = np.clip((Uf + L / 2) / 2.5, 0, 1) if part == 0 else np.ones_like(Uf); pool = np.clip(fbm3(f, .33, 33).reshape(W.shape) * 2.4 - .25, 0, 1) * np.clip(edge - .8, 0, 1)
-    m.grid(np.stack([Uf, H, W], 2), np.stack([Uf, W], 2), "gravel", np.clip(np.array(tn(.62)) * (1 - mine[..., None]) + np.array([.46, .36, .27]) * mine[..., None], 0, 1), True, pool, flip=True)
+    lap = (Uf > L / 2 - .01) * (part == 0)                          # runs a little under the next piece's floor, so no light shows between
+    m.grid(np.stack([Uf + .10 * lap, H - .012 * lap, W], 2), np.stack([Uf, W], 2), "gravel", np.clip(np.array(tn(.62)) * (1 - mine[..., None]) + np.array([.46, .36, .27]) * mine[..., None], 0, 1), True, pool, flip=True)
     def wall(x, y, e):                                             # a spot on the wall
         i = int(np.argmin(np.abs(u - x))); half = np.arange(nv // 2 + 1) if e > 0 else np.arange(nv - 1, nv // 2 - 1, -1); j = half[int(np.argmin(np.abs(P0[i, half, 1] - y)))]; return P0[i, j].copy()
     ground = lambda x, z: float(H[int(np.argmin(np.abs(u - x))), int(np.argmin(np.abs(W[int(np.argmin(np.abs(u - x)))] - z)))])
     # columns run together from drips, near the walls
     for x, z in ([(-3.4, -4.75), (.9, 4.8), (4.6, -4.7), (7.0, 4.8)] if part == 0 else [(-4.9, 4.7), (-2.6, -4.75), (1.2, 4.7)]):
-        top = high[int(np.argmin(np.abs(u - x))), 0] * .93; k = 13; yy = np.linspace(-.1, top, k); r = .22 + .55 * np.abs(np.linspace(-1, 1, k)) ** 3.2 + .05 * np.sin(yy * 3.1); path = np.stack([x + .22 * np.sin(yy * .9 + x), yy, z - np.sign(z) * .25 * np.sin(yy / top * pi) + .10 * np.sin(yy * 2.0)], 1); m.tube(path, r, 10, "leather", RESIN * m.rng.uniform(.85, 1.1), caps=False)
+        i = int(np.argmin(np.abs(u - x))); j = int(np.argmin(np.abs(P0[i, :, 2] - z * .74) + (P0[i, :, 1] < 3) * 9)); top = P0[i, j, 1] + .25; k = 13; yy = np.linspace(-.1, top, k); r = .22 + .55 * np.abs(np.linspace(-1, 1, k)) ** 3.2 + .05 * np.sin(yy * 3.1); path = np.stack([x + .22 * np.sin(yy * .9 + x), yy, z * (1 - .26 * np.clip(yy / top, 0, 1) ** 2.4) + .10 * np.sin(yy * 2.0)], 1); m.tube(path, r, 10, "leather", RESIN * m.rng.uniform(.85, 1.1), caps=False)
         for i in range(5): b = m.rng.uniform(0, tau); y0 = m.rng.uniform(.1, .8); m.tube([(x + math.cos(b) * .75, -.05, z + math.sin(b) * .75), (x + math.cos(b) * .35, y0 * .5, z + math.sin(b) * .35), (x + math.cos(b) * .18, y0 + .7, z + math.sin(b) * .18)], [.16, .12, .05], 6, "leather", RESIN * m.rng.uniform(.8, 1.05), caps=False)
     # webs of spittle from the roof
     for i in range(26):

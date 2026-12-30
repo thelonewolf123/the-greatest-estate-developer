@@ -271,6 +271,7 @@ func _pave() -> void:
 		_pave_rect(house[1], house[2], house[4 if turned else 3], house[3 if turned else 4], 1.6)
 	for street in meta.get("streets", []): _pave_rect(street[0], street[1], street[2], street[3], 1.0)
 	for f: Array in LandDressing.FIELDS: _pave_rect(f[0], f[1], f[2], f[3], .4)
+	for r in UNDERGROUND: _pave_rect(r.get_center().x, r.get_center().y, r.size.x, r.size.y, 4.0)
 
 
 func _pave_rect(x: float, z: float, w: float, d: float, grow: float) -> void:

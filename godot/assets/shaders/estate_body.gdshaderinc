@@ -233,7 +233,7 @@ void fragment() {
 		}
 		else if (layer > 39.5 && layer < 40.5 && at.x > lamp_row.x + lamp_row.w * 8.0) {      // the ants' resin: hard, slick, a little wet
 			rough = mix(0.22, 0.52, cloud(UV * 3.0));
-			shine = 1.0;
+			shine = smoothstep(0.22, 0.42, tint.r);           // the mouths of the side runs are dull with traffic
 		} else if (layer > 40.5 && layer < 41.5 && at.x > lamp_row.x + lamp_row.w * 8.0) {     // eggs and stems let light through
 			rough = 0.32;
 			shine = 0.7;
