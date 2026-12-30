@@ -7,10 +7,12 @@ extends Resource
 func build() -> Texture2DArray:
 	var tex := Texture2DArray.new()
 	var list: Array[Image] = pictures
-	if list.size() and OS.has_feature("web") and not _reads(list[0].get_format()):
+	if list.size() and not _reads(list[0].get_format()):
 		for im in list: im.decompress()          # a phone without desktop compression
 	if tex.create_from_images(list) != OK: return null
 	return tex
 
 static func _reads(format: int) -> bool:
-	return RenderingServer.has_os_feature("bptc" if format in [Image.FORMAT_BPTC_RGBA] else "s3tc")
+	# Drawing in software (test machines) reads packed pictures a hundred times slower.
+	if RenderingServer.get_video_adapter_name().contains("llvmpipe"): return false
+	return not OS.has_feature("web") or RenderingServer.has_os_feature("bptc" if format in [Image.FORMAT_BPTC_RGBA] else "s3tc")

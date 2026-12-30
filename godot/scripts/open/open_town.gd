@@ -822,10 +822,7 @@ func _farside() -> void:
 	var wy := Game.height_at(-164, 68)
 	var straw := []
 	for i in 9: straw.append(b(Vector3(-164 + sin(i * 2.1) * .9, wy + 2.7 + (i % 3) * .1, 68 + cos(i * 2.1) * .9), Vector3(.7, .05, .06), Color("c9b06a"), i * .9, .2))
-	var tree: Node3D = load("res://assets/models/nature/CommonTree_3.gltf").instantiate()
-	tree.scale = Vector3.ONE * .8
-	root.add_child(tree)
-	tree.position = Vector3(-164, wy - .1, 68)
+	Plants.tree(root, "CommonTree_3", Transform3D(Basis().scaled(Vector3.ONE * .8), Vector3(-164, wy - .1, 68)))
 	boxes(root, straw)
 
 
