@@ -233,8 +233,8 @@ func _build_water() -> void:
 
 	water_material = ShaderMaterial.new()
 	water_material.shader = preload("res://assets/shaders/water.gdshader")
-	water_material.set_shader_parameter("deep_color",Color("#194461"))
-	water_material.set_shader_parameter("shallow_color",Color("#368b87"))
+	water_material.set_shader_parameter("ripples", preload("res://assets/waternormals.jpg"))
+	dress_sky(water_material)
 
 	var mi := MeshInstance3D.new()
 	mi.name = "Water"
@@ -519,37 +519,54 @@ func _build_lighting() -> void:
 	sun.light_energy = 1.05
 	sun.light_color = Color("#fff1d8")
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
+	# Two maps: crisp to about 13 m, soft from there to 95 m. Each one redraws every caster.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 95.0
+	sun.directional_shadow_split_1 = 0.14
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_fade_start = 0.8
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.0
 	add_child(sun)
 
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = preload("res://assets/shaders/sky.gdshader")
-	sky_mat.set_shader_parameter("top",Color("#478bcc"))
-	sky_mat.set_shader_parameter("horizon",Color("#ffe5c2"))
+	dress_sky(sky_mat)
+	sky_mat.set_shader_parameter("milky_way", preload("res://assets/sky/milky_way.webp"))
+	RenderingServer.global_shader_parameter_set("sky_small", DayNight.pictures()[1])
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	# Only leftovers with Godot's own materials read this copy, so keep it tiny.
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.65
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#c1cee6")
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = 1.0
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR      # the film curve is in estate_light.gdshaderinc
 	env.tonemap_exposure = 1.0
-	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_light_color = Color("#cfe3f0")
-	env.fog_density = 0.0021
-	env.fog_sky_affect = 0.14
-	env.fog_aerial_perspective = 0.4
+	env.fog_density = 0.0012
+	env.fog_sky_affect = 0.0
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
 	world_env.environment = env
 	add_child(world_env)
+
+
+## The sky's pictures, for the sky and for water that mirrors it.
+static func dress_sky(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("clouds_sun", preload("res://assets/sky/clouds_sun.webp"))
+	m.set_shader_parameter("clouds_body", preload("res://assets/sky/clouds_body.webp"))
+	m.set_shader_parameter("veil", preload("res://assets/sky/veil.webp"))
+	m.set_shader_parameter("clear_air", DayNight.pictures()[0])
 
 
 # --- border ------------------------------------------------------------------

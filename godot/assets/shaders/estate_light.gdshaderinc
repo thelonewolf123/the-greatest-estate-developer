@@ -18,21 +18,30 @@
 //
 // Colours are linear. A source_color texture or uniform goes through lin() first.
 
-global uniform vec3 sky_zenith;      // light from straight up
-global uniform vec3 sky_horizon;     // light from the horizon
-global uniform vec3 sky_ground;      // light thrown back by the ground
-global uniform vec3 sky_glow;        // extra light from the sun's side of the horizon
+global uniform vec3 sky_zenith;      // light on a surface that faces straight up
+global uniform vec3 sky_horizon;     // light on an upright wall turned away from the sun
+global uniform vec3 sky_ground;      // light thrown back by the ground, on what faces down
+global uniform vec3 sky_glow;        // extra light on a wall turned to the sun's side of the sky
 global uniform vec3 sun_way;         // world direction towards the sun or moon
+global uniform vec2 sky_side;         // x, z towards the bright side of the sky (still the sunset when the moon is up)
 global uniform vec4 air;             // rgb: colour of the haze, a: density per metre
+global uniform vec4 air_glow;        // rgb: brighter haze towards the sun, a: how tightly
 global uniform vec4 air_more;        // x: exposure, y: rain wetness 0..1, z: daylight 0..1, w: lamps lit 0..1
 global uniform bool sun_split;       // the sun is drawn in its own pass (it casts shadows)
+global uniform sampler2D sky_small : filter_linear, repeat_enable;     // the whole sky, small, one row of pictures per sun height
+global uniform vec4 sky_small_sun;   // x: picture, y: way to the next, z: strength (0 when nothing sets it), w: turn in radians
+global uniform vec4 sky_small_moon;
+global uniform vec2 sky_small_rain;  // x: rain cloud 0..1, y: its brightness
+// scripts/world/daynight.gd sets all of these every frame.
 
+#ifndef ESTATE_SKY                   // a sky shader may not have these
 varying vec3 e_amb;
 varying vec3 e_alb;
 varying vec3 e_f0;
 varying vec4 e_fog;
 varying float e_rough;
 varying float e_through;             // how much light comes through from behind (leaves, cloth)
+#endif
 
 vec3 to_screen(vec3 c) { c = max(c, vec3(0.0)); return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308))); }
 vec3 to_linear(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045))); }
@@ -52,23 +61,41 @@ vec3 film(vec3 x) {
 
 // Light arriving at a surface that faces way n.
 vec3 sky_light(vec3 n) {
-	vec3 up = mix(sky_horizon, sky_zenith, clamp(n.y * 0.75 + 0.25, 0.0, 1.0));
-	vec3 c = mix(sky_ground, up, smoothstep(-0.75, 0.45, n.y));
-	float side = clamp(dot(n, normalize(vec3(sun_way.x, 0.12, sun_way.z))) * 0.5 + 0.5, 0.0, 1.0);
-	return c + sky_glow * side * side;
+	vec3 c = n.y > 0.0 ? mix(sky_horizon, sky_zenith, n.y) : mix(sky_horizon, sky_ground, -n.y);
+	float side = clamp(dot(n.xz, sky_side) * 0.5 + 0.5, 0.0, 1.0);
+	return c + sky_glow * side * side * (1.0 - abs(n.y));
+}
+
+vec3 sky_small_at(vec3 r, float row, vec4 what) {
+	float u = (atan(r.x, r.z) - what.w) * 0.1591549 + 0.5;
+	vec3 a = textureLod(sky_small, vec2(u, (what.x * 32.0 + row) / 576.0), 0.0).rgb;
+	vec3 b = textureLod(sky_small, vec2(u, ((what.x + 1.0) * 32.0 + row) / 576.0), 0.0).rgb;
+	return mix(a, b, what.y) * what.z;
 }
 
 // What a mirror facing way r would show; rough surfaces blur towards sky_light().
 vec3 sky_mirror(vec3 r, float rough) {
+	vec3 soft = sky_light(r);
+	if (rough > 0.7) return soft;
+	vec3 sharp;
 	float h = r.y;
-	vec3 sharp = h > 0.0 ? mix(sky_horizon * 1.25, sky_zenith, pow(clamp(h, 0.0, 1.0), 0.55)) : mix(sky_horizon * 0.8, sky_ground, smoothstep(0.0, 0.25, -h));
-	sharp += sky_glow * pow(clamp(dot(r, normalize(vec3(sun_way.x, 0.10, sun_way.z))), 0.0, 1.0), 3.0) * 1.6;
-	return mix(sharp, sky_light(r), smoothstep(0.1, 0.8, rough));
+	if (sky_small_sun.z + sky_small_moon.z > 0.0) {
+		float row = clamp((sqrt(0.09 + 2.8 * asin(clamp(h, 0.0, 1.0)) * 0.636620) - 0.3) * 0.714286 * 32.0, 0.5, 31.5);
+		sharp = vec3(0.0);
+		if (sky_small_sun.z > 0.0) sharp += sky_small_at(r, row, sky_small_sun);
+		if (sky_small_moon.z > 0.0) sharp += sky_small_at(r, row, sky_small_moon) * vec3(0.80, 0.92, 1.0);
+		if (sky_small_rain.x > 0.0) sharp = mix(sharp, sky_small_at(r, row, vec4(16.0, 1.0, sky_small_rain.y, sky_small_sun.w)), sky_small_rain.x);
+		sharp = mix(sharp, sky_ground + air.rgb * 0.10, smoothstep(0.02, -0.18, h));      // below the horizon there are houses and hedges
+	} else {
+		sharp = h > 0.0 ? mix(sky_horizon * 1.25, sky_zenith, pow(clamp(h, 0.0, 1.0), 0.55)) : mix(sky_horizon * 0.8, sky_ground, smoothstep(0.0, 0.25, -h));
+		sharp += sky_glow * pow(clamp(dot(r, normalize(vec3(sun_way.x, 0.10, sun_way.z))), 0.0, 1.0), 3.0) * 1.6;
+	}
+	return mix(sharp, soft, smoothstep(0.08, 0.7, rough));
 }
 
 vec3 haze(vec3 way) {          // way: from the eye, world space
-	float side = max(dot(normalize(way.xz + vec2(0.0001)), normalize(sun_way.xz + vec2(0.0001))), 0.0);
-	return air.rgb + sky_glow * side * side * 0.55;
+	float side = max(dot(normalize(way.xz + vec2(0.0001)), sky_side), 0.0);
+	return air.rgb + air_glow.rgb * pow(side, max(air_glow.a, 1.0));
 }
 
 struct Lit { vec3 amb; vec3 alb; vec3 f0; vec3 base; vec4 fog; float rough; float through; };
