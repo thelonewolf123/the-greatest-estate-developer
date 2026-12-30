@@ -1,7 +1,7 @@
 extends Node3D
 ## The real game, running, seen from a camera of its own.
 ##   xvfb-run -a godot --path godot --fixed-fps 30 --rendering-driver opengl3 res://tools/people/live.tscn --resolution 1280x720 -- <outdir> <views.json> [names]
-## A view: {"name","mode":"novel"|"open","quest":"","hour":10,"lloyd":[x,y,z],"eye":[..],"at":[..],"fov":50,"wait":120,"shots":1,"every":60,"rain":0}. Heights are metres above the ground.
+## A view: {"name","mode":"novel"|"open","quest":"","hour":10,"lloyd":[x,y,z],"eye":[..],"at":[..],"fov":50,"wait":120,"track":"cart","settle":30,"shots":1,"every":60,"rain":0}. Heights are metres above the ground.
 var cam := Camera3D.new()
 
 func _ready() -> void:
@@ -40,11 +40,17 @@ func _ready() -> void:
 		var e: Array = v.eye
 		var a: Array = v.at
 		cam.look_at_from_position(Vector3(e[0], Game.height_at(e[0], e[2]) + e[1], e[2]), Vector3(a[0], Game.height_at(a[0], a[2]) + a[1], a[2]))
+		if v.has("track"):                         # "cart", "dog", "hen": eye and at are measured from it
+			var c := Crowd.here
+			var it: Node3D = {"cart": c.cart.donkey, "dog": c.strays.dog, "hen": c.strays.hens[0][0] if c.strays.hens.size() else null, "up": Crowd.here.members.filter(func(m): return m.tie and m.kind == "child")[0].root if v.track == "up" else null, "seat": c.seats[int(v.get("n", 0))] if c.seats.size() else null}[v.track]
+			var t := Transform3D(Basis(Vector3.UP, it.global_rotation.y), it.global_position)
+			cam.look_at_from_position(t * Vector3(e[0], e[1], e[2]), t * Vector3(a[0], a[1], a[2]))
+			print("TRACK ", v.track, " ", it.global_position, " out ", c.cart.out, " seats ", c.seats.size())
 		cam.reset_physics_interpolation()
 		for layer in main.find_children("*", "CanvasLayer", true, false): layer.visible = bool(v.get("hud", false))
 		main.player.visible = v.has("lloyd")
 		for n in int(v.get("shots", 1)):
-			for i in (int(v.get("every", 60)) if n else 30): await get_tree().physics_frame
+			for i in (int(v.get("every", 60)) if n else int(v.get("settle", 30))): await get_tree().physics_frame
 			get_tree().root.disable_3d = false
 			RenderingServer.render_loop_enabled = true
 			for i in 4: await RenderingServer.frame_post_draw

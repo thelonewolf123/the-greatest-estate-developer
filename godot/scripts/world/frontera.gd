@@ -20,6 +20,7 @@ var street_mats: Array[ShaderMaterial] = []   ## [Market Street and square, ever
 var street_lamps: Array[OmniLight3D] = []
 var lantern_views: Array = []                 ## per street lamp: [lit, dark]
 var chimneys: Array[Vector3] = []
+var fronts: Array = []                        ## ordinary houses: [where, its upstairs front windows as [x, y, z], its number]
 var _materials := {}
 var _smoke: Array[CPUParticles3D] = []
 
@@ -137,6 +138,11 @@ func _dress(kind: String, w: float, d: float, seed: int, index: int, floors: int
 					panes[unit].remove_at(i)
 					break
 	EstateSkin.windows(self,panes,at,NEAR+reach,colour)
+	if kind in TownDressing.ORDINARY:
+		var up := []
+		for unit in panes:
+			for q in panes[unit]: if q[1] > 4.0 and absf(q[3]) < .1: up.append(Vector3(q[0],q[1],q[2]))
+		fronts.append([at,up,seed])
 	var far := EstateSkin.put(self,id+"_far",at,FAR,paint,false)
 	far.visibility_range_begin = NEAR+reach
 	var shade := EstateSkin.put(self,id+"_shade",at,130.0,null,true)
@@ -353,15 +359,7 @@ func _streets() -> void:
 		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		road.visibility_range_end = 330
 		add_child(road)
-	var goods := ["stall_vegetables","stall_bread","stall_cloth","stall_pots","stall_fish"]
-	var n := 0
 	for side in [-1,1]:
-		for i in 4:
-			var p := Vector3(-48+side*8,6,17+i*6 if i<2 else 47+(i-2)*18)
-			if i==1 and side==1: continue
-			_solid(p+Vector3.UP*.52,Vector3(3.4,1.04,1.22))
-			EstateSkin.put(self,goods[n%goods.size()],Transform3D(Basis.IDENTITY,p),62.0)
-			n += 1
 		for i in 5:
 			var p := Vector3(-48+side*5.6,6,34+i*11)
 			var turn := Basis(Vector3.UP,-side*PI/2)

@@ -20,13 +20,13 @@ const SPEECH := 11.0
 
 ## Quarters of the town: middle, and how many people belong there.
 const QUARTERS := {
-	"market": [Vector3(-48, 6, 45), {"seller": 7, "shopper": 22, "idler": 30, "porter": 6, "sweeper": 2, "child": 7, "elder": 4, "stroller": 22, "guard": 2}],
+	"market": [Vector3(-48, 6, 45), {"seller": 13, "shopper": 22, "idler": 30, "porter": 6, "sweeper": 2, "child": 7, "elder": 4, "stroller": 22, "guard": 2}],
 	"high": [Vector3(22, 6, -34), {"stroller": 6, "idler": 5, "porter": 2, "sweeper": 1, "guard": 2}],
 	"row": [Vector3(-22, 6, -34), {"stroller": 4, "idler": 3, "porter": 1}],
 	"west": [Vector3(-282, 9, -130), {"stroller": 4, "idler": 4, "sweeper": 1, "child": 2}],
 }
-## [middle, which way the counter faces]
-const STALLS := [[-56, 17], [-56, 23], [-56, 47], [-56, 65], [-40, 17], [-40, 47], [-40, 65]]
+## Everyone who sells something, from data/world/market.json: {"at", "seller": [[x, z, yaw]], "buyers": [[x, z, yaw]], ...}
+static var STALLS: Array = TownDressing.market().filter(func(q: Dictionary) -> bool: return q.has("sells"))
 ## Places where people stop to talk: [quarter, x, z, how many fit]
 const RINGS := [["market", -51.8, 13.4, 4], ["market", -44.4, 13.2, 3], ["market", -46.2, 25.4, 4], ["market", -52.8, 22.0, 3], ["market", -53.0, 34.4, 3], ["market", -44.6, 38.6, 4], ["market", -51.2, 42.6, 3], ["market", -45.2, 49.0, 3], ["market", -51.4, 54.4, 4], ["market", -44.8, 59.8, 3], ["market", -51.8, 62.0, 3], ["market", -45.2, 69.0, 4], ["market", -51.0, 72.8, 3], ["market", -45.4, 78.6, 3], ["market", -34.0, 22.6, 3],
 	["high", 19.6, -61.0, 4], ["high", 25.0, -40.0, 3], ["high", 19.0, -14.0, 3], ["high", 30.4, -70.8, 3], ["row", -23.6, -50.0, 3], ["row", -20.4, -24.0, 3], ["west", -288.0, -127.6, 4], ["west", -272.0, -132.4, 3]]
@@ -89,6 +89,8 @@ class Member:
 	var t := 0.0                          ## metres walked, or seconds spent on the clip
 	var pace := PACE
 	var speed := 0.0
+	var mark := Vector3.INF               ## where they were when they last got anywhere
+	var held_up := 0.0                    ## seconds since then
 	var goal := Vector3.INF
 	var face := INF
 	var seat := Vector3.INF
@@ -101,7 +103,9 @@ class Member:
 	var leader: Member
 	var asks: Asker
 	var event := ""
-	var bounce := 0.0
+	var tie: Node3D                       ## goes where this goes: the carter at his donkey, a child on shoulders
+	var place := Transform3D.IDENTITY     ## and where on it
+	var friend: Member                    ## who they stand next to, among onlookers
 
 
 ## Somebody the story has put in the street.
@@ -144,6 +148,11 @@ var _hour := -1.0
 var _rng := RandomNumberGenerator.new()
 var _town: Node
 var spent := 0                            ## microseconds, for tests
+var fresh := false                        ## the market has just been filled: nobody saw it empty
+var cart: DonkeyCart
+var strays: Strays
+var seats: Array[WindowSeat] = []
+var _placed := false
 
 
 func _enter_tree() -> void:
@@ -172,6 +181,10 @@ func _ready() -> void:
 	_bubble.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_bubble.visible = false
 	add_child(_bubble)
+	cart = DonkeyCart.new()
+	add_child(cart)
+	strays = Strays.new()
+	add_child(strays)
 	var n := 0
 	for q: String in QUARTERS:
 		for role: String in QUARTERS[q][1]:
@@ -256,11 +269,13 @@ func _process(delta: float) -> void:
 	var jumped := _hour >= 0.0 and absf(angle_difference(h / 24.0 * TAU, _hour / 24.0 * TAU)) > TAU / 24.0
 	_hour = h
 	level = _busy()
+	fresh = false
 	for q: String in QUARTERS:
 		var near: bool = QUARTERS[q][0].distance_to(me) < (WAKE if not _awake.get(q, false) else WAKE + 12.0) and me.y < Game.height_at(me.x, me.z) + 30.0
 		if near and (not _awake.get(q, false) or (jumped and QUARTERS[q][0].distance_to(me) > 0.0)):
 			_awake[q] = true
 			_fill(q)
+			fresh = fresh or q == "market"
 		elif not near and _awake.get(q, false):
 			_awake[q] = false
 			for m in members:
@@ -275,6 +290,12 @@ func _process(delta: float) -> void:
 		Ways.here.dread = .85 * clampf((5.0 - chapter()) / 4.0, 0.0, 1.0) if Game.mode == "novel" else 0.0
 	_talk(delta)
 	_speech(delta, me)
+	if not _placed:
+		_placed = true
+		seats = WindowSeat.all(self)
+	cart.tick(delta, me)
+	strays.tick(delta, me)
+	for s in seats: s.tick(delta, me)
 	far.begin()
 	for m in members:
 		if m.out: _tick(m, delta, me)
@@ -341,7 +362,7 @@ func _wanted(m: Member) -> bool:
 	var h := Sim.world.clock.hour_f()
 	var wet := WeatherSystem.raining(Sim.world)
 	match m.role:
-		"seller": return h >= 6.4 and h < 18.6 and _nth(m) < ceili(7.0 * minf(1.0, _grown() + .3))
+		"seller": return h >= 6.4 and h < 18.6 and _nth(m) < ceili(13.0 * minf(1.0, _grown() + .3))
 		"child": return h >= 7.5 and h < 19.0 and not wet and _nth(m) < ceili(5.0 * _grown())
 		"guard": return true
 		"elder": return h >= 8.0 and h < 18.0 and not wet
@@ -407,19 +428,21 @@ func _plan(m: Member) -> Array:
 	match m.role:
 		"seller":
 			var i := _nth(m) % STALLS.size()
-			var s: Array = STALLS[i]
+			var s: Dictionary = STALLS[i]
 			m.stall = i
-			var at := Vector3(s[0] + (_rng.randi() % 3 - 1) * .8, 6, s[1] - 1.12)
-			return [["go", at], ["do", ["Idle", "IdleFolded", "Talk", "Idle", "Wave", "IdleCrossed"][_rng.randi() % 6], _rng.randf_range(6, 16), 0.0]]
+			var at: Array = s.seller[_rng.randi() % s.seller.size()]
+			var does: Array = s.get("doing", ["Idle", "IdleFolded", "Talk", "Idle", "Wave", "IdleCrossed"])
+			return [["go", Vector3(at[0], 6, at[1])], ["do", does[_rng.randi() % does.size()], _rng.randf_range(6, 16), float(at[2])]]
 		"shopper":
 			if wet and _rng.randf() < .6: return _walk_somewhere(m)
 			var out := []
 			for k in 2 + _rng.randi() % 2:
-				var s: Array = _pick(STALLS, func(x: Array) -> Vector3: return Vector3(x[0], 6, x[1]))
-				out.append(["go", Vector3(s[0] + [-1.15, 0.0, 1.15][_rng.randi() % 3], 6, s[1] + 1.18)])
-				out.append(["do", "Idle", _rng.randf_range(3, 8), PI])
-				out.append(["do", ["Talk", "Think", "Point", "Nod"][_rng.randi() % 4], _rng.randf_range(3, 6), PI])
-				out.append(["do", ["Give", "PickUp"][_rng.randi() % 2], 2.0, PI])
+				var s: Dictionary = _pick(STALLS, func(x: Dictionary) -> Vector3: return Vector3(x.at[0], 6, x.at[1]))
+				var at: Array = s.buyers[_rng.randi() % s.buyers.size()]
+				out.append(["go", Vector3(at[0], 6, at[1])])
+				out.append(["do", "Idle", _rng.randf_range(3, 8), float(at[2])])
+				out.append(["do", ["Talk", "Think", "Point", "Nod"][_rng.randi() % 4], _rng.randf_range(3, 6), float(at[2])])
+				out.append(["do", ["Give", "PickUp"][_rng.randi() % 2], 2.0, float(at[2])])
 			if _rng.randf() < .5: out.append_array(_chat(m))
 			else: out.append_array(_walk_somewhere(m))
 			return out
@@ -520,7 +543,7 @@ func _play(m: Member) -> Array:
 
 func _next(m: Member) -> void:
 	if m.steps.is_empty():
-		if m.event != "": m.steps = [["do", _watching(m), _rng.randf_range(4, 12), _events[m.event][0]]]
+		if m.event != "": m.steps = _watch(m)
 		elif m.asks: m.steps = [["do", m.asks.get_meta("doing"), 30.0, m.asks.get_meta("yaw")]]
 		else: m.steps = _plan(m)
 	if m.steps.is_empty(): return
@@ -536,6 +559,8 @@ func _next(m: Member) -> void:
 				_next(m)
 				return
 			m.feet.claim = m.goal
+			m.held_up = 0.0
+			m.mark = m.root.global_position
 			m.pace = float(s[2]) if s.size() > 2 else PACE * (.62 if m.kind in ["oldman", "oldwoman"] else 1.0)
 			m.left = 90.0
 		"after":
@@ -607,6 +632,12 @@ func _ground(p: Vector3) -> Vector3:
 func _tick(m: Member, delta: float, me: Vector3) -> void:
 	m.left -= delta
 	var clip := m.clip
+	if m.tie:
+		if not is_instance_valid(m.tie): m.out = false; return
+		m.root.global_transform = m.tie.global_transform * m.place
+		m.t += delta * (m.speed if clip == "Walk" else 1.0)
+		_draw(m, clip)
+		return
 	if m.leader and m.goal != Vector3.INF:
 		if not m.leader.out or m.left <= 0.0: m.leader = null; m.goal = Vector3.INF; m.left = 0.0
 		else:
@@ -621,11 +652,16 @@ func _tick(m: Member, delta: float, me: Vector3) -> void:
 		m.speed = lerpf(m.speed, Vector2(at.x - was.x, at.z - was.z).length() / maxf(delta, .001), 1.0 - exp(-7.0 * delta))
 		m.t += Vector2(at.x - was.x, at.z - was.z).length()
 		if fast > .12: m.root.rotation.y = lerp_angle(m.root.rotation.y, atan2(v.x, v.z), minf(1.0, delta * 7.0))
-		var moving := m.speed > (.24 if m.clip in ["Walk", "Run", "CarryWalk"] else .4)
+		# Shuffling to and fro is not getting anywhere: stand still, then think of something else to do.
+		if m.mark.distance_squared_to(at) > .2:
+			m.mark = at
+			m.held_up = 0.0
+		else: m.held_up += delta
+		var moving := m.speed > (.24 if m.clip in ["Walk", "Run", "CarryWalk"] else .4) and m.held_up < .9
 		if m.load_ != "" and not m.load_ in ["Broom", "Shovel"]: clip = "CarryWalk" if moving else "Carry"
 		else: clip = ("Run" if fast > 2.1 else "Walk") if moving else "Idle"
 		m.clip = clip
-		if not m.leader and (m.feet.there or m.left <= 0.0): _next(m)
+		if not m.leader and (m.feet.there or m.left <= 0.0 or (m.held_up > 2.4 and m.held_up < 60.0)): _next(m)
 	else:
 		if not m.feet.stands: m.feet.halt()
 		m.t += delta
@@ -636,13 +672,18 @@ func _tick(m: Member, delta: float, me: Vector3) -> void:
 		if m.asks and m.asks.beckoning and m.root.global_position.distance_to(me) < 12.0:
 			m.root.rotation.y = lerp_angle(m.root.rotation.y, atan2(me.x - m.root.global_position.x, me.z - m.root.global_position.z), 1.0 - exp(-4.0 * delta))
 		if m.left <= 0.0: _next(m)
-	if not m.out: return
+	if m.out: _draw(m, clip)
+
+
+func _draw(m: Member, clip: String) -> void:
 	if m.whole and m.model:
 		if m.model.has_anim(clip): m.model.play([clip, "Idle"])
 	else:
 		var tall := float(People.cast()[m.who].height) / float(People.parts()["body_" + m.body].height)
 		var place := Transform3D(m.root.global_basis.scaled(Vector3.ONE * tall), m.root.global_position)
-		far.show_one(m.body, place, _afar(clip), m.t, _shade(m))
+		var plain := _afar(clip)
+		if plain == "Talk" and m.role == "onlooker" and absi(hash(m.who)) % 3: plain = "Idle"      # one in three talks with the hands
+		far.show_one(m.body, place, plain, m.t, _shade(m))
 		if m.load_ != "" and not m.load_ in ["Broom", "Shovel"]: far.show_load(m.load_, place * Transform3D(Basis.IDENTITY, Vector3(0, .845, .40)))
 
 
@@ -656,7 +697,7 @@ func _afar(clip: String) -> String:
 		"Walk", "Run", "CarryWalk", "Talk", "Sweep", "Work", "IdleCrossed": return clip
 		"Sit", "SitTalk": return "Sit"
 		"Carry": return "CarryWalk"
-		"Laugh", "Cheer", "Wave", "Point", "Give", "Talk_2", "Talk_3": return "Talk"
+		"Laugh", "Cheer", "Wave", "Give", "Talk_2", "Talk_3": return "Talk"
 		"PickUp", "Hammer": return "Work"
 	return "Idle"
 
@@ -674,6 +715,7 @@ func _choose_whole(me: Vector3) -> void:
 	near.sort_custom(func(a, b): return a[0] < b[0])
 	var made := 0
 	for i in near.size():
+		if i == WHOLE - 1 and near.slice(0, WHOLE).any(func(r): return r[1].model == null): _beat = .3      # still arriving: the rest soon
 		var m: Member = near[i][1]
 		var whole := i < WHOLE
 		if whole and m.model == null:
@@ -691,7 +733,7 @@ func _show(m: Member, whole: bool) -> void:
 	if m.model:
 		m.model.visible = whole
 		m.model.process_mode = Node.PROCESS_MODE_INHERIT if whole else Node.PROCESS_MODE_DISABLED
-	if m.feet.body: m.feet.body.collision_layer = Ways.PEOPLE if whole else 0
+	if m.feet.body: m.feet.body.collision_layer = Ways.PEOPLE if whole and (m.tie == null or m.role == "carter") else 0
 
 
 # --- talk ------------------------------------------------------------------------------------------
@@ -743,7 +785,7 @@ func _speech(delta: float, me: Vector3) -> void:
 		for row in TALK:
 			if int(row[0]) <= chapter(): lines = row[1]
 	if lines.is_empty(): return
-	var near: Array = members.filter(func(m: Member) -> bool: return m.out and m.whole and m.asks == null and m.role != "child" and m.root.global_position.distance_to(me) < 6.5)
+	var near: Array = members.filter(func(m: Member) -> bool: return m.out and m.whole and m.asks == null and m.tie == null and m.role != "child" and m.root.global_position.distance_to(me) < 6.5)
 	if near.is_empty(): return
 	_hush = SPEECH + _rng.randf() * 9.0
 	_say(near[_rng.randi() % near.size()], lines[_rng.randi() % lines.size()])
@@ -824,6 +866,7 @@ func _call(a: Asker, delta: float, me: Vector3) -> void:
 func gather(id: String, middle: Vector3, count: int, inner := 4.0, yaw := 0.0, arc := TAU) -> void:
 	if _events.has(id): disperse(id)
 	_events[id] = [middle, []]
+	if cart.out and middle.distance_to(Vector3(-48, 6, 24)) < 34.0: cart.stop()      # no room for a cart in a crowd
 	var made := 0
 	var r := inner
 	while made < count and r < inner + 14.0:
@@ -839,7 +882,7 @@ func gather(id: String, middle: Vector3, count: int, inner := 4.0, yaw := 0.0, a
 			m.quarter = ""
 			m.event = id
 			var n := absi(hash(id)) % 1000 + made * 3
-			m.kind = ["man", "woman", "man", "woman", "stout", "oldman", "woman", "oldwoman", "child"][n % 9]
+			m.kind = ["man", "woman", "man", "woman", "stout", "oldman", "woman", "oldwoman", "child"][(n + made * 4) % 9]
 			_dress(m, People.passerby(3000 + n, m.kind, {"height": 1.12 + .05 * (n % 5)} if m.kind == "child" else {}))
 			_join(m)
 			m.out = true
@@ -848,9 +891,20 @@ func gather(id: String, middle: Vector3, count: int, inner := 4.0, yaw := 0.0, a
 			m.face = atan2(middle.x - at.x, middle.z - at.z)
 			m.root.rotation.y = m.face
 			members.append(m)
+			if k and _events[id][1].size(): m.friend = _events[id][1][-1]
 			_events[id][1].append(m)
 			made += 1
+			if m.kind == "man" and _rng.randf() < .24: _shoulders(id, m, n)
 		r += .92
+
+
+## A child up on its father's shoulders, holding on to his head.
+func _shoulders(id: String, m: Member, n: int) -> void:
+	var tall := float(People.cast()[m.who].height)
+	var up := tied("up%d" % n, {"kind": "child", "n": 5000 + n, "height": 1.04}, m.root, Transform3D(Basis.IDENTITY, Vector3(0, tall * .82 - .13, .05)), "Sit")
+	up.event = id
+	m.friend = null
+	_events[id][1].append(up)
 
 
 func disperse(id: String) -> void:
@@ -873,5 +927,83 @@ func _story() -> void:
 		elif id != quest and _events.has(id): disperse(id)
 
 
-func _watching(m: Member) -> String:
-	return ["Idle", "Idle", "Talk", "IdleCrossed", "Listen", "Point", "Idle", "Nod", "ShakeHead", "Talk_3"][_rng.randi() % 10]
+## What onlookers do: mostly look, each in their own way; whisper to whoever is next to them, point, crane.
+func _watch(m: Member) -> Array:
+	var mid: Vector3 = _events[m.event][0]
+	var to := mid - m.root.global_position
+	var ahead := atan2(to.x, to.z)
+	var n := absi(hash(m.who))
+	if m.whole and m.model and m.model.figure: m.model.figure.gaze.target = null
+	var luck := _rng.randf()
+	if luck < .24 and m.friend and m.friend.out and m.friend.clip != "Talk_2":
+		var o := m.friend
+		var secs := _rng.randf_range(3.0, 6.5)
+		if m.whole and m.model.figure: m.model.figure.gaze.target = o.root
+		if m.whole and m.model.figure: m.model.figure.face.speak("x".repeat(int(secs * 13.0)))
+		if o.whole and o.model.figure: o.model.figure.gaze.target = m.root
+		var d := o.root.global_position - m.root.global_position
+		o.steps = [["do", ["Listen", "Nod", "Laugh", "ShakeHead"][_rng.randi() % 4], secs * .8, atan2(-d.x, -d.z) + angle_difference(atan2(-d.x, -d.z), ahead) * .35]]
+		o.left = minf(o.left, .3)
+		return [["do", ["Talk_2", "Talk", "Talk_3"][n % 3], secs, atan2(d.x, d.z) + angle_difference(atan2(d.x, d.z), ahead) * .3]]
+	if luck < .30: return [["do", "Point", 1.9, ahead]]
+	if luck < .40:
+		var one: Array = [["Laugh", 3.1], ["ShakeHead", 1.7], ["Nod", 1.3], ["TouchFace", 3.2], ["Shrug", 1.7], ["Clap", 2.4], ["Think", 4.0]][_rng.randi() % 7]
+		return [["do", one[0], one[1], ahead + _rng.randf_range(-.2, .2)]]
+	if luck < .52: return [["do", _stance(m, n), _rng.randf_range(2.0, 4.5), ahead + _rng.randf_range(.5, 1.1) * (1.0 if _rng.randf() < .5 else -1.0)]]
+	return [["do", _stance(m, n), _rng.randf_range(4.0, 11.0), ahead + sin(n) * .28]]
+
+
+## How somebody stands when they have nothing to do with their hands.
+func _stance(m: Member, n: int) -> String:
+	if m.kind in ["oldman", "oldwoman"]: return ["IdleOld", "Idle", "IdleFolded"][n % 3]
+	if m.kind == "child": return ["Idle", "Idle_2", "IdleBehind"][n % 3]
+	return ["Idle", "IdleCrossed", "Idle_2", "IdleBehind", "Idle", "TouchFace", "Idle_2", "IdleFolded"][n % 8]
+
+
+# --- people tied to something ----------------------------------------------------------------------------
+
+## Somebody who goes along with `to`, at `place` on it. They are drawn, and talk, like everyone else.
+func tied(id: String, look: Variant, to: Node3D, place: Variant, clip := "Idle", yaw := 0.0) -> Member:
+	var m := Member.new()
+	m.role = id if id == "carter" else "tied"
+	m.event = "tied"
+	m.tie = to
+	m.place = place if place is Transform3D else Transform3D(Basis(Vector3.UP, yaw), place)
+	m.clip = clip
+	if look is String: m.who = look
+	else:
+		m.kind = str(look.get("kind", "man"))
+		var fix: Dictionary = look.duplicate()
+		fix.erase("kind"); fix.erase("n")
+		m.who = People.passerby(int(look.get("n", absi(hash(id)) % 900 + 4000)), m.kind, fix)
+	_dress(m, m.who)
+	_join(m)
+	m.out = true
+	m.root.visible = true
+	members.append(m)
+	return m
+
+
+func away(m: Member) -> void:
+	if m.whole: _show(m, false)
+	m.out = false
+
+
+## Is there one of the book's gatherings within `reach` of here?
+func gathered(at: Vector3, reach: float) -> bool:
+	for id in _events:
+		if (_events[id][0] as Vector3).distance_to(at) < reach: return true
+	return false
+
+
+## The cart is coming: whoever this is, if they are standing about, steps out of its way.
+func shoo(who: Node3D, from: Vector3, side: Vector3) -> void:
+	for m in members:
+		if m.root != who or m.asks or m.event != "" or m.goal != Vector3.INF: continue
+		var s := signf((who.global_position - from).dot(side))
+		if s == 0.0: s = 1.0
+		var to := Ways.room(_ground(who.global_position + side * s * 1.9), 2.0, who)
+		_free_of(m)
+		m.steps = [["go", to, 1.7], ["do", "Idle", 2.0, INF]]
+		m.left = 0.0
+		return

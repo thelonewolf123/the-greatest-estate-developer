@@ -92,6 +92,7 @@ class Walker:
 	var _goal := Vector3.INF
 	var _path := PackedVector3Array()
 	var _i := 0
+	var _end := Vector3.INF                   ## where the way really ends: as near to the goal as a person can get
 	var _aim := Vector3.INF
 	var _look := 0.0                          ## seconds until they look where they are going again
 	var _best := INF                          ## nearest they have been to the goal
@@ -124,6 +125,7 @@ class Walker:
 		vel = Vector3.ZERO
 		there = true
 		_goal = Vector3.INF
+		_end = Vector3.INF
 		_path = PackedVector3Array()
 		if not stands: Ways.here._settle(self)
 
@@ -412,7 +414,7 @@ func _process(_delta: float) -> void:
 	_keep_up()
 	spent[0] += Time.get_ticks_usec() - from
 	_push = Vector3.ZERO
-	var p := Game.player as Player
+	var p: Player = Game.player if is_instance_valid(Game.player) else null
 	if p and not p.input_locked and p.camera_rig:
 		var v := Inputs.move_vector()
 		if v.length() > .2: _push = (p.camera_rig.right_flat() * v.x - p.camera_rig.forward_flat() * v.y).normalized()
@@ -486,10 +488,12 @@ func _step(w: Walker, goal: Vector3, pace: float, delta: float) -> Vector3:
 	var left := Vector2(goal.x - at.x, goal.z - at.z).length()
 	if w._goal == Vector3.INF or w._goal.distance_to(goal) > .3:
 		w._goal = goal
+		w._end = Vector3.INF
 		w._path = PackedVector3Array()
 		w._best = INF
 		w._stall = 0.0
 		w._tries = 0
+	if w._end != Vector3.INF: left = minf(left, Vector2(w._end.x - at.x, w._end.z - at.z).length())
 	if left < .12 or (w._tries >= 1 and left < 2.0) or (w._tries >= 3 and left < 4.0):
 		w.halt()
 		return at
@@ -500,6 +504,7 @@ func _step(w: Walker, goal: Vector3, pace: float, delta: float) -> Vector3:
 		_asked += 1
 		var from := Time.get_ticks_usec()
 		w._path = _route(at, goal)
+		if w._path.size(): w._end = w._path[-1]
 		spent[1] += Time.get_ticks_usec() - from
 		w._i = 0
 		w._look = 0.0
@@ -528,7 +533,7 @@ func _step(w: Walker, goal: Vector3, pace: float, delta: float) -> Vector3:
 			w._tries += 1
 			w._side = -w._side
 			w._path = PackedVector3Array()
-			if w._tries > 5:
+			if w._tries > 3:
 				w.halt()
 				return at
 	var move := w.vel * delta
