@@ -34,7 +34,7 @@ func _ready() -> void:
 				for b in [-.5, 0, .5]:
 					var p: Vector3 = col.global_transform * Vector3(size.x * a, 0, size.z * b)
 					near = minf(near, roads.get_pixel(clampi(roundi(p.x) + 600, 0, 1200), clampi(roundi(p.z) + 600, 0, 1200)).r * 7.97)
-			if near < 2.7: _tell("on the road", col.global_position, size)
+			if near < 2.4: _tell("on the road", col.global_position, size)
 			for id in spots:
 				var q: Vector3 = col.global_transform.affine_inverse() * (spots[id] + Vector3.UP * .8)
 				if Vector2(maxf(absf(q.x) - size.x * .5, 0), maxf(absf(q.z) - size.z * .5, 0)).length() < .7 and absf(q.y) < size.y * .5 + 1: _tell("at work point " + id, col.global_position, size)
