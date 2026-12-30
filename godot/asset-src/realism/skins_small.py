@@ -4,7 +4,7 @@ from skins_base import *
 
 def linen():
     metres = .4; n = 150; X, Y = coords(); wx = noise(6, octaves=3, seed=1000) * .0022; wy = noise(6, octaves=3, seed=1001) * .0022; x = (X + wx) * n; y = (Y + wy) * n; r = np.random.default_rng(1002)
-    tx, ty = r.uniform(.72, 1.18, n), r.uniform(.72, 1.18, n); i = np.floor(x).astype(int) % n; j = np.floor(y).astype(int) % n; slub_x = 1 + .30 * noise(n, 9, octaves=2, seed=1003); slub_y = 1 + .30 * noise(9, n, octaves=2, seed=1004)
+    tx, ty = r.uniform(.94, 1.24, n), r.uniform(.94, 1.24, n); i = np.floor(x).astype(int) % n; j = np.floor(y).astype(int) % n; slub_x = 1 + .30 * noise(n, 9, octaves=2, seed=1003); slub_y = 1 + .30 * noise(9, n, octaves=2, seed=1004)
     a = (x % 1 - .5) * 2 / (tx[i] * slub_x * .92); b = (y % 1 - .5) * 2 / (ty[j] * slub_y * .92); over = ((i + j) % 2) * 2 - 1; bow = np.cos((y % 1 - .5) * np.pi) * over; bow2 = -np.cos((x % 1 - .5) * np.pi) * over
     warp = np.where(np.abs(a) < 1, np.sqrt(np.clip(1 - a * a, 0, 1)) + bow * .55, -1.2); weft = np.where(np.abs(b) < 1, np.sqrt(np.clip(1 - b * b, 0, 1)) + bow2 * .55, -1.2); H = np.maximum(warp, weft); twist = np.sin((np.where(warp > weft, y * 2.6 + x * 1.2, x * 2.6 + y * 1.2)) * 6.283)
     fuzz = white(1005, 1.0); th = np.where(warp > weft, tx[i], ty[j]); c = mix(hexc("#8f8672"), hexc("#e2dac6"), ss(-1.1, 1.1, H)) * (.93 + .07 * th)[..., None]; c *= (1 + .035 * twist + .04 * fuzz + .05 * noise(5, octaves=4, seed=1006))[..., None]; c = mix(c, hexc("#b8a98b"), ss(.1, .7, noise(4, octaves=5, seed=1007, gain=.6)) * .30)
@@ -13,13 +13,13 @@ def linen():
 
 def iron():
     metres = .8; P, R = scatter(420, metres, 1100, (1, 1.8)); ids, d = cells(P, R ** 2 * .3, metres, .006, (noise(14, octaves=2, seed=1101) * .008, noise(14, octaves=2, seed=1102) * .008)); r = np.random.default_rng(1103); u, v = offsets(ids, P, metres)
-    H = blur(-np.minimum(d, .012) * .06 + (u * per(ids, r.normal(0, .035, len(P))) + v * per(ids, r.normal(0, .035, len(P)))), 6) + noise(6, octaves=3, seed=1104) * .0010; scale = noise(30, octaves=5, seed=1105, gain=.62); pit = ss(1.6, 3.0, white(1106, 1.8)) * ss(-.2, .4, noise(8, octaves=3, seed=1107)); H += scale * .00022 - pit * .0005
-    c = ramp(.5 + .5 * scale, [(0, "#2e2d2d"), (.5, "#454443"), (1, "#5d5b59")]); rub = ss(.0002, .0016, H - blur(H, 24)); c = mix(c, hexc("#8c8984"), rub * .45); rust = ss(.02, .42, noise(9, octaves=6, seed=1108, gain=.66) + pit * .4 - rub * .3); rc = ramp(.5 + .5 * noise(40, octaves=5, seed=1109, gain=.65), [(0, "#3e2519"), (.5, "#6b4028"), (1, "#8f5b36")]); c = mix(c, rc, rust * .72); H += rust * .00012 * white(1110, 1.0); c *= (1 + .05 * white(1111, .8))[..., None]
+    H = blur(-np.minimum(d, .012) * .045 + (u * per(ids, r.normal(0, .020, len(P))) + v * per(ids, r.normal(0, .020, len(P)))), 13) + noise(6, octaves=3, seed=1104) * .0010; scale = noise(30, octaves=5, seed=1105, gain=.62); pit = ss(1.6, 3.0, white(1106, 1.8)) * ss(-.2, .4, noise(8, octaves=3, seed=1107)); H += scale * .00022 - pit * .0005
+    c = ramp(.5 + .5 * scale, [(0, "#2e2d2d"), (.5, "#454443"), (1, "#5d5b59")]); rub = ss(.0002, .0016, H - blur(H, 24)); c = mix(c, hexc("#8c8984"), rub * .45); rust = ss(.02, .42, noise(9, octaves=6, seed=1108, gain=.66) + pit * .4 - rub * .3); rc = ramp(.5 + .5 * noise(40, octaves=5, seed=1109, gain=.65), [(0, "#3a271d"), (.5, "#5e402e"), (1, "#7c563c")]); c = mix(c, rc, rust * .62); H += rust * .00012 * white(1110, 1.0); c *= (1 + .05 * white(1111, .8))[..., None]
     save(35, "iron", c, H, np.clip(.50 + .10 * scale + .38 * rust - .16 * rub, .2, 1), metres, bump=1.6, reach=.012, shade=.3)
 
 
 def brass():
-    metres = .8; H = noise(5, octaves=3, seed=1200) * .0012; P, R = scatter(260, metres, 1201, (1, 1.5)); ids, d = cells(P, R ** 2 * .3, metres, .01); H += blur(np.minimum(d, .018) * -.022, 9); scr = brush(noise(4, octaves=2, seed=1202) * 2.4, 110, 1203, .5); s2 = brush(noise(3, octaves=2, seed=1204) * 2.4 + 1.3, 70, 1205, .5); H += (np.minimum(scr, 0) + np.minimum(s2, 0)) * .00003
+    metres = .8; H = noise(5, octaves=3, seed=1200) * .0012; P, R = scatter(260, metres, 1201, (1, 1.5)); ids, d = cells(P, R ** 2 * .3, metres, .01); H += blur(np.minimum(d, .018) * -.022, 14); scr = brush(noise(4, octaves=2, seed=1202) * 2.4, 110, 1203, .5); s2 = brush(noise(3, octaves=2, seed=1204) * 2.4 + 1.3, 70, 1205, .5); H += (np.minimum(scr, 0) + np.minimum(s2, 0)) * .00003
     dull = ss(-.2, .6, noise(6, octaves=6, seed=1206, gain=.62)); c = ramp(.5 + .25 * noise(8, octaves=4, seed=1207), [(0, "#c9c5bb"), (1, "#ece9e0")]); c = mix(c, hexc("#8a8372"), dull * .52); spot = ss(1.9, 3.1, white(1208, 2.4)); c = mix(c, hexc("#57503f"), spot * .5); c *= (1 + .022 * scr + .02 * s2)[..., None]; low = ss(.0, -.0010, H - blur(H, 20)); c = mix(c, hexc("#6b6250"), low * .5)
     save(36, "brass", c, H, np.clip(.26 + .26 * dull + .25 * spot + .04 * np.abs(scr), .12, .9), metres, bump=1.3, reach=.01, shade=.25)
 

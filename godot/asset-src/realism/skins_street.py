@@ -22,7 +22,7 @@ def cobble():
     H = h + m * (rock * .0022 + white(522, .8) * .00012 - pit * .0010) + per(ids, r.normal(0, .0035, n)) * m
     fill = .55 + .45 * ss(-.3, .5, noise(4, octaves=3, seed=523)); dirt = .0015 + .0085 * fill + .0030 * noise(20, octaves=4, seed=524) + .0007 * white(525, 1.2)
     hard = ss(-.0008, .0022, H - dirt); H = np.maximum(H, dirt)
-    pal = np.array([hexc(x) for x in ["#7d7a74", "#6c6a67", "#8b857a", "#75706a", "#94897a", "#5f6063", "#827a6e", "#8a8886", "#7a6e62", "#6d7072"]])
+    pal = np.array([hexc(x) for x in ["#7d7870", "#6c6862", "#8a8275", "#756e65", "#928675", "#605e5b", "#807668", "#88847c", "#796c5e", "#6d6b66"]])
     c = (pal[r.integers(0, len(pal), n)] * r.uniform(.80, 1.10, (n, 1)))[ids].astype(np.float32); c = c * (1 + .16 * rock + .05 * white(526, .7))[..., None]
     c = mix(c, hexc("#a29b8f"), ss(.62, 1.0, t) * .22); c = mix(c, hexc("#8a7258"), ss(.2, .7, noise(18, octaves=4, seed=527)) * .20)
     c = mix(c, hexc("#5a4c3b"), (1 - ss(.15, .85, t)) * .55); c = mix(c, hexc("#6a5a45"), ss(.0, .6, noise(5, octaves=5, seed=528, gain=.6)) * .32)       # trodden dirt over the tops
@@ -55,11 +55,11 @@ def mud():
             s = 1 if k % 2 else -1; _press(H, x - math.sin(a) * s * .10 / metres, y + math.cos(a) * s * .10 / metres, a + r.normal(0, .15), [BOOT, HOOF, SPLIT][kind], r.uniform(.006, .017), metres)
             x += math.cos(a) * step / metres; y += math.sin(a) * step / metres; a += r.normal(0, .12)
     for _ in range(26): _press(H, *r.random(2), r.uniform(0, 6.28), [BOOT, HOOF, SPLIT][r.integers(0, 3)], r.uniform(.003, .009), metres)
-    H = blur(H, 3.4) + noise(60, octaves=5, seed=603, gain=.62) * .0044 + white(604, 1.4) * .0005 + white(605, .8) * .0002
+    H = blur(H, 2.2) + noise(34, octaves=5, seed=603, gain=.66) * .0085 + noise(22, octaves=4, seed=620, ridged=True, gain=.55) * .0045 + white(604, 1.4) * .0005 + white(605, .8) * .0002
     P, R = scatter(110, metres, 606, (1, 2.2)); ids, d = cells(P, R ** 2 * .3, metres, .004, (noise(20, octaves=3, seed=607) * .06, noise(20, octaves=3, seed=608) * .06)); dry = ss(.012, .035, H) * ss(-.1, .3, noise(3, octaves=2, seed=609))
     ck = (1 - ss(.0008, .0035, d)) * dry; H -= ck * .006
     level = np.quantile(H, .11) + noise(3, octaves=2, seed=610) * .003 - .03 * ss(-.004, .004, sag); pool = ss(.0, .0022, level - H); damp = 1 - ss(.0, .020, H - level)
-    c = ramp(.5 + .5 * noise(9, octaves=6, seed=611, gain=.62), [(0, "#4a3d32"), (.4, "#61513f"), (.7, "#76644f"), (1, "#8d7b63")]); c *= (1 + 5 * np.clip(blur(H, 3) - blur(H, 60), -.02, .02) + .07 * white(612, .9))[..., None]
+    c = ramp(.5 + .5 * noise(9, octaves=6, seed=611, gain=.62), [(0, "#42372d"), (.4, "#584a3b"), (.7, "#6b5c4a"), (1, "#83735f")]); c *= (1 + 14 * np.clip(blur(H, 2) - blur(H, 40), -.02, .02) + .07 * white(612, .9))[..., None]
     c = mix(c, hexc("#33271c"), damp * .70); c = mix(c, hexc("#2a1f16"), ck * .8); stone = ss(2.7, 3.1, white(613, 4.2)); c = mix(c, mix(hexc("#8b8272"), hexc("#5f5a52"), ss(-.5, .5, noise(60, seed=614))), stone * .85); H += stone * .004
     S = np.column_stack([r.uniform(0, N, 700), r.uniform(0, N, 700), *(lambda a, L: (np.cos(a) * L, np.sin(a) * L))(r.uniform(0, 6.28, 700), r.uniform(10, 46, 700)), r.uniform(.8, 1.5, 700), np.zeros(700), np.zeros(700), r.uniform(-5, 5, 700), np.full(700, .0011)])
     zz, i, _, _ = straws(S, np.zeros((N, N))); st = (i >= 0) & (noise(5, octaves=2, seed=615) > -.05); H += np.where(st, zz, 0); c = np.where(st[..., None], mix(c, hexc("#a18a5c"), .30 + .55 * per(np.maximum(i, 0), r.random(700))), c)

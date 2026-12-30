@@ -3,7 +3,8 @@ separate solids, thousands of straws, and the light that a height throws into it
 Heights are in metres, pictures are square arrays, row 0 at the top, everything wraps."""
 import math, os
 import numpy as np
-from numba import njit, prange
+from numba import njit, prange, set_num_threads
+set_num_threads(int(os.environ.get('SKIN_THREADS', os.cpu_count())))
 from scipy import ndimage as nd
 from PIL import Image
 

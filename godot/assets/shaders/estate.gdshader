@@ -14,6 +14,7 @@ varying flat float layer;
 varying vec4 light0;
 varying vec3 at;
 varying vec3 tint;
+varying flat float home;            // one number per house or thing, so no two light their lamps alike
 
 float speck(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float cloud(vec2 p) {
@@ -25,6 +26,7 @@ void vertex() {
 	layer = floor(COLOR.a * 255.0 + 0.5);
 	light0 = CUSTOM0;
 	tint = COLOR.rgb;
+	home = speck(floor(MODEL_MATRIX[3].xz * 3.0 + 0.5));
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -49,10 +51,10 @@ void fragment() {
 			float dust = cloud(UV * 5.0 + cell * 0.31) * 0.5 + 0.3 * odd2;
 			albedo = mix(mix(vec3(0.012, 0.015, 0.013), vec3(0.075, 0.07, 0.055), dust * 0.45), vec3(0.045, 0.044, 0.042), came);
 			rough = mix(0.16 + 0.2 * dust, 0.6, came);
-			float who = speck(floor(at.xz * 0.21) + floor(at.y / 3.2));      // not every room is awake
+			float who = fract(tint.r * 7.13 + home);      // the builder gives each window its own tint; not every room is awake
 			float lit = lamps * step(0.35, who) * (0.5 + 0.7 * who) * fire;
 			float hearth = 0.45 + 0.75 * cloud(UV * 2.3 + who * 17.0) - 0.25 * cloud(UV * 7.0 + 3.0);     // light pools behind the glass
-			glow = (sky_mirror(r, 0.12) * sees * mix(0.35, 1.0, sky) + vec3(1.0, 0.46, 0.13) * lit * hearth * (0.62 + 0.34 * odd)) * (1.0 - came);
+			glow = (sky_mirror(r, 0.12) * sees * mix(0.35, 1.0, sky) + vec3(1.0, 0.40, 0.095) * lit * hearth * (0.50 + 0.30 * odd)) * (1.0 - came);
 			glow += vec3(0.05, 0.022, 0.008) * lit * came;
 			n = bent;
 			ao = max(sky, 0.35);
@@ -81,10 +83,13 @@ void fragment() {
 		float big = cloud(wide * 0.45) * 0.6 + cloud(wide * 1.7 + 9.0) * 0.4;
 		albedo *= 0.82 + 0.36 * big;
 		// Rain-splash, soot and moss where they gather.
-		float dirt = light0.a * worn * smoothstep(0.15, 0.75, light0.a * 0.9 + big * 0.55 + (relief.w < 0.5 ? 0.12 : 0.0) - 0.25);
-		vec3 moss = mix(vec3(0.050, 0.040, 0.026), vec3(0.055, 0.075, 0.020), smoothstep(0.35, 0.7, cloud(wide * 0.9 + 31.0)) * step(0.02, sky));
-		albedo = mix(albedo, moss * (0.6 + big), dirt * 0.72);
-		rough = mix(rough, 0.97, dirt);
+		if (light0.a * worn > 0.03) {
+			float dirt = light0.a * worn * smoothstep(0.15, 0.75, light0.a * 0.9 + big * 0.6 + (0.62 - relief.w) * 0.45 - 0.22);
+			float green = smoothstep(0.42, 0.72, cloud(wide * 0.9 + 31.0) + 0.12 * up.y) * smoothstep(0.02, 0.3, sky);
+			vec3 moss = mix(vec3(0.062, 0.050, 0.036), vec3(0.050, 0.064, 0.022), green);
+			albedo = mix(albedo, moss * (0.5 + big), dirt * 0.66);
+			rough = mix(rough, 0.97, dirt);
+		}
 		ao *= mix(1.0, relief.w * 1.25, 0.65);
 		// Rain on whatever faces the sky.
 		float wet = air_more.y * smoothstep(0.25, 0.7, sky) * (0.35 + 0.65 * smoothstep(0.1, 0.7, up.y));
