@@ -10,7 +10,7 @@ const HIGH := 1.45
 const CELL := .2
 const SKIP := ["_far", "_shade", "dark_door", "win_", "tile_"]
 ## Soft or slight things people brush past.
-const SOFT := ["washing_line", "ivy", "banner", "sign_", "bunting", "rope", "street_", "crop_", "flower", "reed", "tuft", "gate_leaf", "smoke", "pennant", "wheat", "leaf", "vine", "flags_line", "prayer"]
+const SOFT := ["washing_line", "ivy", "banner", "sign_", "bunting", "rope", "street_", "crop_", "flower_pot", "flower_box", "reed", "tuft", "gate_leaf", "smoke", "pennant", "wheat", "leaf", "vine", "flags_line", "prayer", "litter", "wash", "sill_", "posters"]
 var _cells := {}
 
 
@@ -62,6 +62,7 @@ func _ready() -> void:
 				var top := span.y if span.y < 1.3 else 2.3
 				if not open.has(k): open[k] = [p.y, top, id]
 				else: open[k] = [minf(open[k][0], p.y), maxf(open[k][1], top), id]
+	_standing(space)
 	var list := by.keys().filter(func(id: String) -> bool: return by[id][0] > 2)
 	list.sort_custom(func(a: String, b: String) -> bool: return by[a][0] > by[b][0])
 	for id: String in list: print("S %-22s open %5d of %5d   near %.1f, %.1f, %.1f" % [id, by[id][0], by[id][1], by[id][2].x, by[id][2].y, by[id][2].z])
@@ -76,6 +77,30 @@ func _ready() -> void:
 		f.store_string(JSON.stringify({"hits": hits, "open": open.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, open[k][2]])}))
 	if write: _write(open)
 	get_tree().quit()
+
+
+## Can the people of data/world/market.json stand where it says?
+func _standing(space: PhysicsDirectSpaceState3D) -> void:
+	var body := CapsuleShape3D.new()
+	body.radius = .33
+	body.height = 1.3
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = body
+	q.collision_mask = 1
+	var bad := 0
+	for m: Dictionary in TownDressing.market():
+		for who: String in ["seller", "buyers"]:
+			for p: Array in m.get(who, []):
+				q.transform.origin = Vector3(p[0], Game.height_at(p[0], p[1]) + 1.05, p[1])
+				if space.intersect_shape(q, 1).is_empty(): continue
+				bad += 1
+				var free := []
+				for i in 200:
+					var o := Vector2.from_angle(i * 2.4) * (.02 + i * .004)
+					q.transform.origin = Vector3(p[0] + o.x, Game.height_at(p[0], p[1]) + 1.05, p[1] + o.y)
+					if space.intersect_shape(q, 1).is_empty(): free = [snappedf(p[0] + o.x, .01), snappedf(p[1] + o.y, .01)]; break
+				print("S no room for %s of %s at %s, free: %s" % [who, m.id, p, free])
+	print("S standing places in the way: ", bad)
 
 
 ## Cells of .2 m (x, z) that a model fills between knee and chest, with how low and how high.

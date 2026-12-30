@@ -20,13 +20,13 @@ const SPEECH := 11.0
 
 ## Quarters of the town: middle, and how many people belong there.
 const QUARTERS := {
-	"market": [Vector3(-48, 6, 45), {"seller": 7, "shopper": 22, "idler": 30, "porter": 6, "sweeper": 2, "child": 7, "elder": 4, "stroller": 22, "guard": 2}],
+	"market": [Vector3(-48, 6, 45), {"seller": 13, "shopper": 22, "idler": 30, "porter": 6, "sweeper": 2, "child": 7, "elder": 4, "stroller": 22, "guard": 2}],
 	"high": [Vector3(22, 6, -34), {"stroller": 6, "idler": 5, "porter": 2, "sweeper": 1, "guard": 2}],
 	"row": [Vector3(-22, 6, -34), {"stroller": 4, "idler": 3, "porter": 1}],
 	"west": [Vector3(-282, 9, -130), {"stroller": 4, "idler": 4, "sweeper": 1, "child": 2}],
 }
-## [middle, which way the counter faces]
-const STALLS := [[-56, 17], [-56, 23], [-56, 47], [-56, 65], [-40, 17], [-40, 47], [-40, 65]]
+## Everyone who sells something, from data/world/market.json: {"at", "seller": [[x, z, yaw]], "buyers": [[x, z, yaw]], ...}
+static var STALLS: Array = TownDressing.market().filter(func(q: Dictionary) -> bool: return q.has("sells"))
 ## Places where people stop to talk: [quarter, x, z, how many fit]
 const RINGS := [["market", -51.8, 13.4, 4], ["market", -44.4, 13.2, 3], ["market", -46.2, 25.4, 4], ["market", -52.8, 22.0, 3], ["market", -53.0, 34.4, 3], ["market", -44.6, 38.6, 4], ["market", -51.2, 42.6, 3], ["market", -45.2, 49.0, 3], ["market", -51.4, 54.4, 4], ["market", -44.8, 59.8, 3], ["market", -51.8, 62.0, 3], ["market", -45.2, 69.0, 4], ["market", -51.0, 72.8, 3], ["market", -45.4, 78.6, 3], ["market", -34.0, 22.6, 3],
 	["high", 19.6, -61.0, 4], ["high", 25.0, -40.0, 3], ["high", 19.0, -14.0, 3], ["high", 30.4, -70.8, 3], ["row", -23.6, -50.0, 3], ["row", -20.4, -24.0, 3], ["west", -288.0, -127.6, 4], ["west", -272.0, -132.4, 3]]
@@ -341,7 +341,7 @@ func _wanted(m: Member) -> bool:
 	var h := Sim.world.clock.hour_f()
 	var wet := WeatherSystem.raining(Sim.world)
 	match m.role:
-		"seller": return h >= 6.4 and h < 18.6 and _nth(m) < ceili(7.0 * minf(1.0, _grown() + .3))
+		"seller": return h >= 6.4 and h < 18.6 and _nth(m) < ceili(13.0 * minf(1.0, _grown() + .3))
 		"child": return h >= 7.5 and h < 19.0 and not wet and _nth(m) < ceili(5.0 * _grown())
 		"guard": return true
 		"elder": return h >= 8.0 and h < 18.0 and not wet
@@ -407,19 +407,21 @@ func _plan(m: Member) -> Array:
 	match m.role:
 		"seller":
 			var i := _nth(m) % STALLS.size()
-			var s: Array = STALLS[i]
+			var s: Dictionary = STALLS[i]
 			m.stall = i
-			var at := Vector3(s[0] + (_rng.randi() % 3 - 1) * .8, 6, s[1] - 1.12)
-			return [["go", at], ["do", ["Idle", "IdleFolded", "Talk", "Idle", "Wave", "IdleCrossed"][_rng.randi() % 6], _rng.randf_range(6, 16), 0.0]]
+			var at: Array = s.seller[_rng.randi() % s.seller.size()]
+			var does: Array = s.get("doing", ["Idle", "IdleFolded", "Talk", "Idle", "Wave", "IdleCrossed"])
+			return [["go", Vector3(at[0], 6, at[1])], ["do", does[_rng.randi() % does.size()], _rng.randf_range(6, 16), float(at[2])]]
 		"shopper":
 			if wet and _rng.randf() < .6: return _walk_somewhere(m)
 			var out := []
 			for k in 2 + _rng.randi() % 2:
-				var s: Array = _pick(STALLS, func(x: Array) -> Vector3: return Vector3(x[0], 6, x[1]))
-				out.append(["go", Vector3(s[0] + [-1.15, 0.0, 1.15][_rng.randi() % 3], 6, s[1] + 1.18)])
-				out.append(["do", "Idle", _rng.randf_range(3, 8), PI])
-				out.append(["do", ["Talk", "Think", "Point", "Nod"][_rng.randi() % 4], _rng.randf_range(3, 6), PI])
-				out.append(["do", ["Give", "PickUp"][_rng.randi() % 2], 2.0, PI])
+				var s: Dictionary = _pick(STALLS, func(x: Dictionary) -> Vector3: return Vector3(x.at[0], 6, x.at[1]))
+				var at: Array = s.buyers[_rng.randi() % s.buyers.size()]
+				out.append(["go", Vector3(at[0], 6, at[1])])
+				out.append(["do", "Idle", _rng.randf_range(3, 8), float(at[2])])
+				out.append(["do", ["Talk", "Think", "Point", "Nod"][_rng.randi() % 4], _rng.randf_range(3, 6), float(at[2])])
+				out.append(["do", ["Give", "PickUp"][_rng.randi() % 2], 2.0, float(at[2])])
 			if _rng.randf() < .5: out.append_array(_chat(m))
 			else: out.append_array(_walk_somewhere(m))
 			return out
@@ -730,7 +732,7 @@ func _speech(delta: float, me: Vector3) -> void:
 	_hush -= delta
 	if _bubble_left > 0.0:
 		_bubble_left -= delta
-		if _bubble_left <= 0.0 or not _bubble_of.out: _bubble.visible = false; _bubble_left = 0.0
+		if _bubble_left <= 0.0 or not _bubble_of.out or not is_instance_valid(_bubble_of.root): _bubble.visible = false; _bubble_left = 0.0
 		else:
 			_bubble.global_position = _bubble_of.root.global_position + Vector3.UP * (float(People.cast()[_bubble_of.who].height) + .34)
 			_bubble.modulate.a = clampf(_bubble_left / .4, 0.0, 1.0)
