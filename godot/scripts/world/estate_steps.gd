@@ -92,6 +92,7 @@ static func _model_room(root: Node3D, n: int) -> void:
 	if n == 0: _put(root, "ord_cover", show, 60)
 	else:
 		_lamp(root, show * Vector3(-1.35, .75, .1), .7, 2.4)
+		_fire(root, show * _at(-1.13, .53, 0, -PI / 2), Vector2(.30, .20), 25)
 		var smoke := _smoke(show * Vector3(1.0, 1.36, -.36), 7, .09, 2.6, .22)
 		root.add_child(smoke)
 	if n == 1: _ghost(root, "ord_desk", desk, 45)
@@ -183,7 +184,7 @@ static func _quarry(root: Node3D, n: int) -> void:
 	_put(root, "crag", _at(0, 0, -6.6), 260)
 	_put(root, "crag", _at(.4, 0, 6.4, PI), 260)
 	_put(root, "quarry_bench", _at(-1.6, 0, -5.2), 200)
-	var spots := [_at(5.7, 0, -2.45, .16, 1.04), _at(6.1, 0, .05, -.10, .92), _at(5.6, 0, 2.45, .30)]
+	var spots := [_at(5.7, 0, -2.45, .16, 1.04), _at(6.3, 0, .15, -.16).scaled_local(Vector3(1.2, 1.24, .96)), _at(5.4, 0, 2.6, .36).scaled_local(Vector3(.95, .78, 1.02))]
 	var split := 0 if n < 0 else clampi(n - 2, 0, 3)
 	_many(root, "outcrop_split", spots.slice(0, split), 200, true)
 	_many(root, "outcrop", spots.slice(split), 200, true)

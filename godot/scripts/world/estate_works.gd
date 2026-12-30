@@ -27,6 +27,7 @@ const BARE := {
 }
 
 static var _waters := {}
+static var _burning: ShaderMaterial
 static var _gold := {}                                      ## height it starts at -> material
 static var _frozen: ShaderMaterial
 static var _pit: ShaderMaterial
@@ -179,6 +180,7 @@ static func _water(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("body", WATER[kind][1])
 		m.set_shader_parameter("roughen", WATER[kind][2])
 		m.set_shader_parameter("drift", WATER[kind][3])
+		m.set_shader_parameter("scum", 0.0 if kind in ["swamp", "silt"] else 1.0)
 		_waters[kind] = m
 	return _waters[kind]
 
@@ -278,6 +280,7 @@ static func heating(root: Node3D, stage: int, count: int) -> void:
 	glow.omni_range = 4.5
 	glow.light_energy = 1.3
 	root.add_child(glow)
+	_fire(root, _at(1.175, .085, 1.4, -PI / 2), Vector2(.33, .34))
 	root.add_child(_smoke(Vector3(1.52, 1.36, .9), 12, .16, 3.2, .20))
 
 
@@ -315,6 +318,24 @@ static func _boards(root: Node3D, stage: int, laid: int) -> void:
 
 
 ## Soft smoke or steam rising from a point.
+## A small wood fire: two upright sheets a hand apart in a stove's mouth, looking along `at`'s z.
+static func _fire(root: Node3D, at: Transform3D, size: Vector2, far := 40.0) -> void:
+	if _burning == null:
+		_burning = ShaderMaterial.new()
+		_burning.shader = preload("res://assets/shaders/fire.gdshader")
+	var sheet := QuadMesh.new()
+	sheet.size = size
+	sheet.center_offset = Vector3(0, size.y / 2, 0)
+	sheet.material = _burning
+	for i in 2:
+		var node := MeshInstance3D.new()
+		node.mesh = sheet
+		node.transform = at * Transform3D(Basis.from_scale(Vector3(1.0 - .22 * i, 1.0 - .28 * i, 1)), Vector3(.03 * i, 0, .045 * i))
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = far
+		root.add_child(node)
+
+
 static func _smoke(at: Vector3, amount: int, size: float, life: float, thick: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.position = at
@@ -762,6 +783,7 @@ static func _banks(root: Node3D, z: float, half: float, off: float, seed_: int, 
 static func _wharf(root: Node3D, foul: bool) -> void:
 	_put(root, "reach", Transform3D.IDENTITY)
 	_put(root, "dye_works", Transform3D.IDENTITY)
+	_fire(root, _at(0, .15, -1.24), Vector2(.40, .30))
 	_put(root, "dye_rack", _at(0, 0, -3))
 	var red := []
 	var blue := []

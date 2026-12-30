@@ -12,6 +12,7 @@ from works import _shore
 
 PINE_RED = np.array([.62, .435, .335])           # red pine heartwood on the oak picture
 CLAY = dye("#b68c56", "plaster")                # the yellow clay of the heated floor
+CLAY_OUT = dye("#b68c56")                       # the same out of doors, where the plaster picture would fall off its laths
 STEEL = lambda m, v=1.5, s=.12: np.clip(vary(m, v, s) * [.97, 1.0, 1.05], 0, 1)
 STAY = {}                                       # finished meshes other things are measured against
 
@@ -60,15 +61,15 @@ def ord_sample():
             stones(m, [[(X[i] + .006 + sk[0], y0 - .012, Z[j + 1] - .006), (X[i + 1] - .006, y0 - .012, Z[j + 1] - .006), (X[i + 1] - .006, y0 + .022, Z[j + 1] - .006), (X[i] + .006 + sk[0], y0 + .022, Z[j + 1] - .006)]], 0, .004, tint=GREY, var=.3, toward=(0, 0, 1), grime=.1) if j == 2 or (i == 0 and j == 1) else None
             stones(m, [[(X[i] + .006 + sk[3], y0 - .012, Z[j] + .006), (X[i] + .006 + sk[0], y0 - .012, Z[j + 1] - .006), (X[i] + .006 + sk[0], y0 + .022, Z[j + 1] - .006), (X[i] + .006 + sk[3], y0 + .022, Z[j] + .006)]], 0, .004, tint=GREY, var=.3, toward=(-1, 0, 0), grime=.1) if i == 0 else None
     z = np.linspace(-.52, .52, 15); e = .20 + .05 * noise3(np.stack([z * 5, 0 * z, 0 * z], 1), 1.0, 4)
-    U = np.stack([e + (1.03 - e) * t for t in (0, 0, .03, .3, .65, 1.0)]); H = np.array([-.012, .018, .030, .031, .030, .030])[:, None] + .0018 * noise3(np.stack([U.ravel() * 6, 0 * U.ravel(), np.tile(z, 6) * 6], 1), 1.0, 5).reshape(6, 15); G = np.stack([U, y0 + .034 + H, np.tile(z, (6, 1))], 2); m.grid(G, G[..., [0, 2]], "plaster", CLAY, True, .04, flip=True); m.flat([(e[-1], y0 + .02, .52), (1.03, y0 + .02, .52), (1.03, y0 + .064, .52), (e[-1], y0 + .064, .52)], (0, 0, 1), "plaster", CLAY * .95)
+    U = np.stack([e + (1.03 - e) * t for t in (0, 0, .03, .3, .65, 1.0)]); H = np.array([-.012, .018, .030, .031, .030, .030])[:, None] + .0018 * noise3(np.stack([U.ravel() * 6, 0 * U.ravel(), np.tile(z, 6) * 6], 1), 1.0, 5).reshape(6, 15); G = np.stack([U, y0 + .034 + H, np.tile(z, (6, 1))], 2); m.grid(G, G[..., [0, 2]], "smooth", CLAY_OUT, True, .04, flip=True); m.flat([(e[-1], y0 + .02, .52), (1.03, y0 + .02, .52), (1.03, y0 + .064, .52), (e[-1], y0 + .064, .52)], (0, 0, 1), "smooth", CLAY_OUT * .95)
     e2 = .60 + .02 * noise3(np.stack([z * 9, 0 * z, 0 * z], 1), 1.0, 8); G = np.stack([np.stack([e2 + (1.03 - e2) * t, 0 * z + y0 + .067 + .002 * (t < .1), z], 1) for t in (0, .05, .5, 1.0)]); m.grid(G, G[..., [0, 2]], "smooth", dye("#a8662a", v=.95), True, 0, flip=True)
     with m.push((-1.02, .505, 0)):                                                  # the firebox: a clayed hood over a small bed of embers
         A = np.linspace(0, pi, 10); r = .20
         for x0, x1, k in ((-.20, .14, 1.0),):
-            P_ = np.stack([np.stack([0 * A + x, np.maximum(np.sin(A), 0) ** .7 * (r + .06) * 1.15, np.cos(A) * (r + .08)], 1) for x in (x0, x0 + .02, x1)]); m.grid(P_, np.stack([P_[..., 0], np.repeat((A * r)[None], 3, 0)], 2), "plaster", CLAY * .82, True, .1, flip=False); m.grid(P_ * [1, .86, .82], P_[..., :2], "smooth", dye("#1a1310"), True, 0, flip=True)
-            o, i_ = P_[0], P_[0] * [1, .86, .82]; m.grid(np.stack([o, i_]), np.stack([o, i_])[..., [2, 1]], "plaster", CLAY * .7, True, .3, flip=False); m.grid(np.stack([o, i_]), np.stack([o, i_])[..., [2, 1]], "plaster", CLAY * .7, True, .3, flip=True)
+            P_ = np.stack([np.stack([0 * A + x, np.maximum(np.sin(A), 0) ** .7 * (r + .06) * 1.15, np.cos(A) * (r + .08)], 1) for x in (x0, x0 + .02, x1)]); m.grid(P_, np.stack([P_[..., 0], np.repeat((A * r)[None], 3, 0)], 2), "smooth", CLAY_OUT * .82, True, .1, flip=False); m.grid(P_ * [1, .86, .82], P_[..., :2], "smooth", dye("#1a1310"), True, 0, flip=True)
+            o, i_ = P_[0], P_[0] * [1, .86, .82]; m.grid(np.stack([o, i_]), np.stack([o, i_])[..., [2, 1]], "smooth", CLAY_OUT * .7, True, .3, flip=False); m.grid(np.stack([o, i_]), np.stack([o, i_])[..., [2, 1]], "smooth", CLAY_OUT * .7, True, .3, flip=True)
         m.slab((-.03, .012, 0), (.30, .02, .32), "ember", tn(), open=("-y",)); [m.tube([(-.16 + .02 * i, .035 + .02 * (i % 2), -.10 + .07 * i), (.10, .04 + .015 * i, .08 - .05 * i)], .017, 6, "bark", tn(.5)) for i in range(4)]; m.box((-.27, -.005, 0), (.18, .02, .46), "cut", GREY * .9, None, .008, "z"); m.lamp((-.10, .10, 0), .5)
-    m.lathe([(.075, .60), (.065, .68), (.060, 1.25), (.078, 1.27), (.078, 1.32), (.050, 1.32), (.045, 1.2), (.0002, 1.2)], 12, "plaster", CLAY * .85, (1.0, 0, -.36), wobble=.03, grime=.2); return m
+    m.lathe([(.075, .60), (.065, .68), (.060, 1.25), (.078, 1.27), (.078, 1.32), (.050, 1.32), (.045, 1.2), (.0002, 1.2)], 12, "smooth", CLAY_OUT * .85, (1.0, 0, -.36), wobble=.03, grime=.2); return m
 
 def ord_cover():
     """Sailcloth thrown over the model floor until there is somebody to show it to."""
@@ -314,7 +315,7 @@ def outcrop():
     """A shoulder of granite standing out of the ground, 3.1 along z and 1.9 high, its face towards -x: worn beds, cracks, scree at its foot."""
     m = Mesh(361); L = 1.62; u = np.linspace(-1, 1, 25); X = np.sign(u) * np.abs(u) ** .9 * L; a = np.concatenate([np.linspace(-.04, .45, 17), np.linspace(.45, 1.04, 13)[1:]]); U, A = np.meshgrid(X, a, indexing="ij"); th = np.clip(A, 0, 1) * pi; c, s_ = np.cos(th), np.sin(th)
     top = np.interp(U, [-1.62, -1.35, -.7, -.1, .5, 1.1, 1.45, 1.62], [.25, 1.0, 1.62, 1.86, 1.50, 1.72, .95, .2]); D = np.interp(np.abs(U), [0, 1.1, 1.62], [1.05, .95, .35]); Z = np.sign(c) * np.abs(c) ** .62 * D; Y = np.abs(s_) ** .66 * top - .3 * (A < 0) - .3 * (A > 1); off, k, fix = beds(U * 1.6, Y * 1.5, Z, 71, .62); q = np.stack([U.ravel(), Y.ravel(), Z.ravel()], 1); fine = fbm3(q, 1.6, 72).reshape(U.shape) * .13 + noise3(q, 5.0, 73).reshape(U.shape) * .03
-    n = np.stack([.25 * U / L, .45 * s_, c], 2); n /= np.linalg.norm(n, axis=2, keepdims=True); d = (off * .46 + fine) * np.clip(Y / .2 + 1, .3, 1) * np.clip((L - np.abs(U)) / .3, .3, 1); G = np.stack([U + .10 * noise3(q, 1.4, 74).reshape(U.shape), Y + fine * .4 * (s_ > .85), Z], 2) + n * d[..., None]; T = GRANITE * (.86 + .26 * fix[..., None]) * (1 + .10 * noise3(q, 2.2, 75).reshape(U.shape))[..., None]; g = np.clip(.06 + .5 * noise3(q, .9, 76).reshape(U.shape) * (s_ > .6) + .25 * np.clip(1 - Y / .5, 0, 1), 0, .6); run = np.cumsum(np.concatenate([np.zeros((25, 1)), np.hypot(np.diff(Y, axis=1), np.diff(Z, axis=1))], 1), 1)
+    n = np.stack([.25 * U / L, .45 * s_, c], 2); n /= np.linalg.norm(n, axis=2, keepdims=True); d = (off * .46 + fine) * np.clip(Y / .2 + 1, .3, 1) * np.clip((L - np.abs(U)) / .3, .3, 1); G = np.stack([U + .10 * noise3(q, 1.4, 74).reshape(U.shape), Y + fine * .4 * (s_ > .85), Z], 2) + n * d[..., None]; crest = np.clip((s_ - .78) / .16, 0, 1); G = settle(G, .7 * crest, 2); G[..., 1] += (.20 * np.round(noise3(q * [1, .2, 1], 1.7, 78) * 2.5).reshape(U.shape) / 2.5 + .05 * noise3(q, 5.0, 79).reshape(U.shape)) * crest; T = GRANITE * (.86 + .26 * fix[..., None]) * (1 + .10 * noise3(q, 2.2, 75).reshape(U.shape))[..., None]; g = np.clip(.06 + .5 * noise3(q, .9, 76).reshape(U.shape) * (s_ > .6) + .22 * crest + .25 * np.clip(1 - Y / .5, 0, 1), 0, .6); run = np.cumsum(np.concatenate([np.zeros((25, 1)), np.hypot(np.diff(Y, axis=1), np.diff(Z, axis=1))], 1), 1)
     with m.push((0, 0, 0), -pi / 2): m.grid(G, np.stack([U, run], 2), "rock", np.clip(T, 0, 1), True, g, True)
     if (m.n[-1] * (m.p[-1] - [0, .4, 0])).sum(1).mean() < 0: m.n[-1] = -m.n[-1]; [arr.__setitem__(-1, arr[-1].reshape((-1, 3) + arr[-1].shape[1:])[:, ::-1].reshape(arr[-1].shape)) for arr in (m.p, m.n, m.uv, m.c, m.k)]
     hew(m, 0, 36); scree(m, [(m.rng.uniform(-1.3, 1.3), .02, m.rng.choice([-1, 1]) * m.rng.uniform(1.0, 1.8), m.rng.uniform(.08, .34)) for _ in range(12)] + [(-1.15 - abs(m.rng.normal(0, .25)), .02, m.rng.uniform(-1.4, 1.4), m.rng.uniform(.07, .26)) for _ in range(20)]); return m
@@ -400,14 +401,14 @@ def ice_course(k):
 
 def ice_daub():
     """One bay packed: husks, straw and sawdust in lime clay, trowelled between two ribs, 1.86 along z and 1.42 high, its face towards -x at x=0."""
-    m = Mesh(378); U, V = np.meshgrid(np.linspace(-.93, .93, 13), np.linspace(.0, 1.42, 10), indexing="ij"); q = np.stack([U.ravel(), V.ravel(), 0 * U.ravel()], 1); n = noise3(q, 2.6, 4).reshape(U.shape); f = noise3(q, 7.0, 5).reshape(U.shape); e = np.minimum(np.minimum(.93 - np.abs(U), 1.42 - V) / .10, 1); X = -.02 - .075 * np.sqrt(np.clip(e, 0, 1)) - .014 * n - .006 * f; m.grid(np.stack([X, V, U], 2), np.stack([U, V], 2), "plaster", np.clip(np.array([.60, .54, .42]) * (1 + .10 * n[..., None]), 0, 1), True, .06, flip=False)
+    m = Mesh(378); U, V = np.meshgrid(np.linspace(-.93, .93, 13), np.linspace(.0, 1.42, 10), indexing="ij"); q = np.stack([U.ravel(), V.ravel(), 0 * U.ravel()], 1); n = noise3(q, 2.6, 4).reshape(U.shape); f = noise3(q, 7.0, 5).reshape(U.shape); e = np.minimum(np.minimum(.93 - np.abs(U), 1.42 - V) / .10, 1); X = -.02 - .075 * np.sqrt(np.clip(e, 0, 1)) - .014 * n - .006 * f; m.grid(np.stack([X, V, U], 2), np.stack([U, V], 2), "smooth", np.clip(np.array([.60, .54, .42]) * (1 + .10 * n[..., None]), 0, 1), True, .06, flip=False)
     if (m.n[-1][:, 0]).mean() > 0: m.n[-1] = -m.n[-1]; [arr.__setitem__(-1, arr[-1].reshape((-1, 3) + arr[-1].shape[1:])[:, ::-1].reshape(arr[-1].shape)) for arr in (m.p, m.n, m.uv, m.c, m.k)]
     for i in range(70): a = m.rng.uniform(0, pi); c = np.array([-.106, m.rng.uniform(.08, 1.32), m.rng.uniform(-.84, .84)]); d = np.array([0, math.sin(a), math.cos(a)]) * m.rng.uniform(.03, .09); w = np.array([0, d[2], -d[1]]); w = w / np.linalg.norm(w) * .004; m.flat([c - d - w, c + d - w, c + d + w - [.006, 0, 0], c - d + w - [.006, 0, 0]], (-1, 0, 0), "straw", np.array([.62, .58, .42]) * m.rng.uniform(.8, 1.15))
     return m
 
 def ice_skin():
     """A third of the vault under its waterproof coat of lime clay, 4.1 along z, ragged where the trowel stopped."""
-    m = Mesh(379); A = np.linspace(VA + .03, pi - VA - .03, 23); Z = np.concatenate([[-2.06, -1.98], np.linspace(-1.6, 1.6, 7), [1.98, 2.06]]); U, V = np.meshgrid(A, Z, indexing="ij"); q = np.stack([U.ravel() * 5, V.ravel(), 0 * U.ravel()], 1); n = noise3(q, .9, 5).reshape(U.shape); f = noise3(q, 3.1, 8).reshape(U.shape); edge = np.abs(V) > 2.0; r = VR + .565 + .03 * n + .018 * f - .09 * edge; V2 = V + np.where(np.abs(V) > 1.9, .16 * noise3(q * [1.4, 0, 0] + [0, 3, 0], 1.0, 9).reshape(U.shape), 0); m.grid(np.stack([np.cos(U) * r, VC + np.sin(U) * r, V2], 2), np.stack([U * 5, V], 2), "plaster", np.clip(np.array([.58, .52, .43]) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=True); return m
+    m = Mesh(379); A = np.linspace(VA + .03, pi - VA - .03, 23); Z = np.concatenate([[-2.06, -1.98], np.linspace(-1.6, 1.6, 7), [1.98, 2.06]]); U, V = np.meshgrid(A, Z, indexing="ij"); q = np.stack([U.ravel() * 5, V.ravel(), 0 * U.ravel()], 1); n = noise3(q, .9, 5).reshape(U.shape); f = noise3(q, 3.1, 8).reshape(U.shape); edge = np.abs(V) > 2.0; r = VR + .565 + .03 * n + .018 * f - .09 * edge; V2 = V + np.where(np.abs(V) > 1.9, .16 * noise3(q * [1.4, 0, 0] + [0, 3, 0], 1.0, 9).reshape(U.shape), 0); m.grid(np.stack([np.cos(U) * r, VC + np.sin(U) * r, V2], 2), np.stack([U * 5, V], 2), "smooth", np.clip(np.array([.58, .52, .43]) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=True); return m
 
 def ice_tray():
     """A mould for ice cut from left-over granite, like a very large ice tray: two cells, bedded with straw."""
@@ -688,22 +689,32 @@ def reg_desk():
 
 
 # --- the Prona: sheep that will not drink, and what comes down from the dye works -------------------------------------------
+def fleece(m, at, size, rows, segs, curls, tint, skew=lambda P_: P_, deep=.052):
+    """Wool: a body grown over with curls, each a small round cushion, dark and dirty down between them."""
+    from scipy.spatial import cKDTree
+    K = m.rng.normal(size=(curls, 3)); K /= np.linalg.norm(K, axis=1)[:, None]; size = np.array(size); k_ = K * size / 2
+    for _ in range(12): d, q = cKDTree(k_).query(k_, k=7); away = (k_[:, None] - k_[q[:, 1:]]) / np.maximum(d[:, 1:, None], 1e-3) ** 2; K = K + away.mean(1) * .0016 / size; K /= np.linalg.norm(K, axis=1)[:, None]; k_ = K * size / 2      # spread them evenly
+    T = cKDTree(k_); reach = float(np.median(T.query(k_, k=2)[0][:, 1]))
+    def round_(D): d = T.query((D * size / 2).reshape(-1, 3))[0].reshape(D.shape[:-1]); return np.sqrt(np.clip(1 - (d / (reach * .78)) ** 2, 0, 1))
+    blob(m, at, tuple(size), "linen", lambda D: tint * ((.66 + .34 * round_(D)) * (.86 + .16 * D[..., 1]))[..., None], rows, segs, lambda D, P_: skew(P_ + D * (deep * (round_(D) - .5))[..., None]), .05, 1.6)
+
 def sheep(down=False):
     """A ewe in full wool, .85 at the shoulder, front +z, head up and turned away; or with her nose down in the trough."""
-    m = Mesh(441 + down); wool, face = dye("#ddd2ba"), dye("#3a302a")
-    def fluff(D, P_): k = 1 + .075 * noise3(D.reshape(-1, 3), 5.0, 3).reshape(D.shape[:2]) + .060 * noise3(D.reshape(-1, 3), 10, 4).reshape(D.shape[:2]); return P_ * k[..., None] * np.array([1, 1.0, 1])
-    blob(m, (0, .60, 0), (.50, .50, .94), "linen", lambda D: wool * np.clip(.72 + .35 * D[..., 1:2] + .16 * noise3(D.reshape(-1, 3), 9, 5).reshape(D.shape[:2])[..., None], .45, 1.05), 17, 24, fluff, .03, 2.0)
-    nk = [(0, .72, .34), (.05, .86, .50), (.08, .94, .56)] if not down else [(0, .64, .36), (0, .50, .58), (0, .38, .70)]; m.tube(nk, [.17, .13, .10], 10, "linen", wool * .92, caps=False); hd = np.array(nk[-1]); yaw, pit = (.55, .35) if not down else (0, 1.05)
+    m = Mesh(441 + down); wool, face = dye("#d8ccb2"), dye("#3a302a")
+    barrel_ = lambda P_: P_ * np.stack([1 + .10 * np.sin(P_[..., 2] * 5 + 2.4), 1 + .10 * np.clip(-P_[..., 1] * 4, 0, 1) * (P_[..., 2] < .25), 0 * P_[..., 0] + 1], -1) + np.stack([0 * P_[..., 0], .035 * np.cos(P_[..., 2] * 6.5), 0 * P_[..., 0]], -1)
+    fleece(m, (0, .60, 0), (.50, .47, .90), 27, 38, 230, wool, barrel_); nk = [(0, .70, .30), (.05, .84, .46), (.08, .93, .54)] if not down else [(0, .64, .34), (0, .50, .56), (0, .39, .68)]; hd = np.array(nk[-1]); yaw, pit = (.55, .35) if not down else (0, 1.05)
+    a, b = np.array(nk[0]), np.array(nk[2]); mid = (a + b) / 2; way = b - a; L = np.linalg.norm(way); way /= L
+    with m.push(mid, rot_y(math.atan2(way[0], way[2])) @ rot_x(-math.asin(way[1]))): fleece(m, (0, 0, 0), (.28, .30, L + .20), 12, 18, 60, wool * .96, lambda P_: P_ * (1 - .55 * np.clip(P_[..., 2:3] + .1, 0, .3) / .3 * .8), .040)
     with m.push(hd, rot_y(yaw) @ rot_x(pit)):
-        blob(m, (0, .0, .08), (.155, .17, .27), "smooth", lambda D: face * (1 + .10 * D[..., 1:2]), 9, 11, lambda D, P_: P_ * np.stack([1 - .35 * np.clip(D[..., 2], 0, 1), 1 - .30 * np.clip(D[..., 2], 0, 1), 0 * D[..., 0] + 1], 2), .02); blob(m, (0, .085, -.01), (.15, .10, .15), "linen", wool, 6, 9, fluff, .05, 3.0)
-        for s_ in (-1, 1): leaf(m, (s_ * .065, .03, .0), (s_, -.12, -.1), .13, .055, .3, face * 1.1, .3, 3); m.lathe([(.013, 0), (.009, .006), (.0002, .008)], 6, "smooth", dye("#c79a3a"), (s_ * .066, .035, .10), rot_y(s_ * 1.3) @ rot_x(pi / 2))
+        blob(m, (0, .0, .085), (.15, .175, .29), "smooth", lambda D: face * (1 + .10 * D[..., 1:2]), 9, 11, lambda D, P_: P_ * np.stack([1 - .42 * np.clip(D[..., 2], 0, 1), 1 - .36 * np.clip(D[..., 2], 0, 1), 0 * D[..., 0] + 1], 2), .02); fleece(m, (0, .085, -.015), (.155, .11, .15), 7, 10, 14, wool, deep=.03)
+        for s_ in (-1, 1): leaf(m, (s_ * .065, .03, .0), (s_, -.12, -.1), .13, .055, .3, face * 1.1, .3, 3); m.lathe([(.013, 0), (.009, .006), (.0002, .008)], 6, "smooth", dye("#c79a3a"), (s_ * .064, .035, .10), rot_y(s_ * 1.3) @ rot_x(pi / 2))
     for x in (-.12, .12):
-        for z in (-.30, .27): m.tube([(x * .9, .42, z), (x, .24, z + .01), (x, .05, z)], [.062, .032, .028], 7, "smooth", face, caps=False); m.lathe([(.034, 0), (.032, .05), (.0002, .055)], 7, "smooth", dye("#1c1714"), (x, 0, z))
-    blob(m, (0, .58, -.47), (.10, .22, .09), "linen", wool * .9, 5, 7, fluff, .05); return m
+        for z in (-.29, .26): back = z < 0; m.tube([(x, .46, z), (x, .33, z + .02 * back), (x, .22, z - .025 * back), (x, .05, z + .008)], [.088, .050, .027, .023], 7, "smooth", [wool * .72, face * 1.3, face, face][1], caps=False); m.lathe([(.032, 0), (.029, .05), (.0002, .055)], 7, "smooth", dye("#1c1714"), (x, 0, z + .006))
+    fleece(m, (0, .56, -.47), (.10, .24, .09), 6, 8, 12, wool * .85, deep=.03); return m
 
 def pulp():
     """What the dye works throws away: skins and stones of Radona fruit in a raft of violet froth."""
-    m = Mesh(443); n = 30; A = np.linspace(0, tau, n + 1); R = np.array([0, .5, .85, 1.0]); U, B = np.meshgrid(R, A, indexing="ij"); w = 1 + .35 * noise3(np.stack([np.cos(B).ravel() * 1.6, np.sin(B).ravel() * 1.6, 0 * B.ravel()], 1), 1.0, 17).reshape(B.shape) + .22 * noise3(np.stack([np.cos(B).ravel() * 6, np.sin(B).ravel() * 6, 0 * B.ravel()], 1), 1.0, 18).reshape(B.shape) * U; w[:, -1] = w[:, 0]; X, Z = U * w * np.cos(B) * .8, U * w * np.sin(B) * .42; q = np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1); f = noise3(q, 6, 3).reshape(X.shape); m.grid(np.stack([X, .012 * (1 - U ** 6) + .008 * f, Z], 2), np.stack([X, Z], 2) * 3, "plaster", np.clip(dye("#9a6a96", "plaster") * (1 + .15 * f[..., None] - .25 * U[..., None]), 0, 1), True, 0, flip=True)
+    m = Mesh(443); n = 30; A = np.linspace(0, tau, n + 1); R = np.array([0, .5, .85, 1.0]); U, B = np.meshgrid(R, A, indexing="ij"); w = 1 + .35 * noise3(np.stack([np.cos(B).ravel() * 1.6, np.sin(B).ravel() * 1.6, 0 * B.ravel()], 1), 1.0, 17).reshape(B.shape) + .22 * noise3(np.stack([np.cos(B).ravel() * 6, np.sin(B).ravel() * 6, 0 * B.ravel()], 1), 1.0, 18).reshape(B.shape) * U; w[:, -1] = w[:, 0]; X, Z = U * w * np.cos(B) * .8, U * w * np.sin(B) * .42; q = np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1); f = noise3(q, 6, 3).reshape(X.shape); m.grid(np.stack([X, .012 * (1 - U ** 6) + .008 * f, Z], 2), np.stack([X, Z], 2) * 3, "smooth", np.clip(dye("#9a6a96", "smooth") * (1 + .15 * f[..., None] - .25 * U[..., None]), 0, 1), True, 0, flip=True)
     for i in range(24): a, d = m.rng.uniform(0, tau), math.sqrt(m.rng.random()) * 1.15; r = m.rng.uniform(.030, .052); c = np.clip(dye(["#5a1a4a", "#7a2a58", "#3f1238"][i % 3]) * m.rng.uniform(.9, 1.2), 0, 1); m.lathe([(r * .5, -.01), (r, .006), (r * .8, r * .55), (.0002, r * .75)], 7, "smooth", c, (math.cos(a) * d * .8, .008, math.sin(a) * d * .42), wobble=.12)
     return m
 
