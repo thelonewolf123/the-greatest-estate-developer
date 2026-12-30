@@ -152,6 +152,17 @@ func _novel_sites(e: Dictionary, active: String) -> void:
 		ground.add_child(root)
 		root.position = at
 		EstateSteps.site(id,state,root,e,active)
+	var traces := EstateTraces.now(e, active)
+	var lying := ground.get_node_or_null(^"novel_traces")
+	if lying == null or lying.get_meta("look") != str(traces):
+		if lying:
+			ground.remove_child(lying)
+			lying.queue_free()
+		lying = Node3D.new()
+		lying.name = "novel_traces"
+		lying.set_meta("look",str(traces))
+		ground.add_child(lying)
+		for left: Array in traces: EstateTraces.lay(lying,left[0],left[1],left[2])
 	if str(holes) != dug:
 		dug = str(holes)
 		EstateSteps.open_ground(holes)

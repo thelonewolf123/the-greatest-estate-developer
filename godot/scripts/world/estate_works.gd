@@ -15,7 +15,7 @@ const FAR_ARCHES := 620.0         ## the aqueduct is seen from the whole valley
 ## Trees and bushes (numbers in data/world/props.json) that stand where a site is built.
 const FELLED := {
 	"arches": [59, 296, 1115, 1673, 2444, 5333, 7217, 10793, 11866],
-	"ditch": [4543], "farm": [2396, 3359], "radona": [5457, 5516], "cave": [2924, 4154, 12014],
+	"ditch": [4543], "farm": [2396, 3359, 321, 656, 812, 2426, 3515, 4239, 4643, 4904, 6800, 7160, 7684, 8092], "radona": [5457, 5516], "cave": [2924, 4154, 12014],
 }
 
 ## Where the grass gives way, from the site's own middle: [x0, z0, x1, z1].
@@ -496,22 +496,19 @@ static func _arches(root: Node3D, span: int, flow: int) -> void:
 		var sunk: float = [0.0, 0.0, -2.30, -1.10][span] if span < 4 else 0.0          # what isn't built yet is still in the ground
 		var piers := []
 		for i in range(-4, 5): piers.append(_at(i * 6.0, sunk, Z, PI if i % 2 else 0.0))
-		_runs(root, "aq_pier", piers, 3, FAR_ARCHES)
+		if not full: _runs(root, "aq_pier", piers, 3, FAR_ARCHES)
 		_many(root, "aq_pier_deep", [_at(-30, sunk, Z), _at(30, sunk, Z, PI)], FAR_ARCHES)
-	if span >= 4: _many(root, "aq_tower_low", ends, FAR_ARCHES)
-	else: _ghost(root, "aq_pier", _at(0, 0, Z), 90, .5 if span == 1 else 1.1 if span == 2 else 2.3)
+	if span >= 4 and not full: _many(root, "aq_tower_low", ends, FAR_ARCHES)
+	elif not full: _ghost(root, "aq_pier", _at(0, 0, Z), 90, .5 if span == 1 else 1.1 if span == 2 else 2.3)
 	# which of the twelve bays are closed, tier by tier
 	const SIDES := [-6, -5, -4, 3, 4, 5]
-	var one: Array = range(-6, 6) if span >= 6 else (SIDES if span == 5 else [])
-	var two: Array = range(-6, 6) if full else (SIDES if span == 6 else [])
+	var one: Array = [] if full else (range(-6, 6) if span == 6 else (SIDES if span == 5 else []))
+	var two: Array = SIDES if span == 6 else []
+	if full: _whole(root, Z, flow)
 	_runs(root, "aq_arch", one.map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, PI if i % 2 else 0.0)), 3, FAR_ARCHES)
 	_runs(root, "aq_arch2", two.map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, 0.0 if i % 2 else PI)), 4, FAR_ARCHES)
-	if span >= 6: _runs(root, "aq_pier2", range(-5, 6).map(func(i: int) -> Transform3D: return _at(i * 6.0, 0, Z, PI if i % 2 else 0.0)), 4, FAR_ARCHES)
+	if span == 6: _runs(root, "aq_pier2", range(-5, 6).map(func(i: int) -> Transform3D: return _at(i * 6.0, 0, Z, PI if i % 2 else 0.0)), 4, FAR_ARCHES)
 	if full:
-		_runs(root, "aq_top", range(-6, 6).map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, PI if i % 3 else 0.0)), 3, FAR_ARCHES)
-		_runs(root, "aq_pipe", range(-6, 6 if flow >= 0 else -1).map(func(i: int) -> Transform3D: return _at(i * 6.0 + 3, 0, Z, PI if i % 2 else 0.0)), 4, FAR_ARCHES)
-		_many(root, "aq_tower_up", ends, FAR_ARCHES)
-		_put(root, "aq_foot", ends[0], FAR_ARCHES)
 		_put(root, "aq_outlet", ends[1], 300)
 		if flow < 0: _ghost(root, "aq_pipe", _at(-3, 0, Z), 120)
 	if flow >= 1:
@@ -548,6 +545,33 @@ static func _arches(root: Node3D, span: int, flow: int) -> void:
 	if span >= 2 and not full: _put(root, "crane", _at(-9, 0, .75), 260)
 	if span >= 2 and not full: _put(root, "crane", _at(15, 0, .75, .12), 260)
 	_strew(root, [["ashlar_pile", 10, 1.2, .3], ["ashlar_pile", -14.2, 2.6, -.2], ["stone_pile", -5.6, 1.2, .5], ["timber_pile", 19, 2.2, .1], ["plank_pile", 21.5, 1.4, 1.2], ["wheelbarrow", 6.4, .8, .8], ["carry_stone", 7.6, 0, 1.0], ["carry_stone", -4.8, -.4, .2], ["barrel_water", -12, -.6, 0], ["bucket", -11.3, -.4, 0]], 110)
+
+
+## The finished aqueduct, three bays at a time. From SWAP metres on a plain likeness stands in for the
+## modelled stones; it is their visibility parent, so only one of the two is ever drawn.
+const SWAP := 48.0
+
+static func _whole(root: Node3D, z: float, flow: int) -> void:
+	for g in 4:
+		var bays := []                                # the middles of its three bays, and the piers they stand on
+		var piers := []
+		for i in range(g * 3 - 6, g * 3 - 2):
+			if i < g * 3 - 3: bays.append(_at(i * 6.0 + 3, 0, z, PI if i % 2 else 0.0))
+			if absi(i) < 6: piers.append(_at(i * 6.0, 0, z, PI if i % 2 else 0.0))
+		var near := [_many(root, "aq_pier", piers.filter(func(t: Transform3D) -> bool: return absf(t.origin.x) < 29), 0), _many(root, "aq_pier2", piers, 0)]
+		for id in ["aq_arch", "aq_arch2", "aq_top"]: near.append(_many(root, id, bays, 0))
+		if flow >= 0 or g < 3: near.append(_many(root, "aq_pipe", bays, 0))
+		_instead(_many(root, "aq_far", bays, FAR_ARCHES), near)
+	for e in [-1, 1]:
+		var at := _at(38.05 * e, 0, z)
+		var near := [_put(root, "aq_tower_low", at, 0), _put(root, "aq_tower_up", at, 0)]
+		if e < 0: near.append(_put(root, "aq_foot", at, 0))
+		_instead(_put(root, "aq_far_tower", at, FAR_ARCHES), near)
+
+
+static func _instead(plain: GeometryInstance3D, near: Array, from := SWAP) -> void:
+	plain.visibility_range_begin = from
+	for node: GeometryInstance3D in near: node.visibility_parent = node.get_path_to(plain)
 
 
 ## The cold store: 10 by 12 metres, its door towards +z. Dug and thrown up; levelled and flagged in

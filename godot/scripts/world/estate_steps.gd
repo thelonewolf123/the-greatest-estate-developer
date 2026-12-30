@@ -34,7 +34,7 @@ static func holes(id: String, estate: Dictionary, job: String, at: Vector3) -> A
 	match id:
 		"works":
 			var stage := int(estate.stage) if job == "avenue" else 0
-			if stage in [2, 3]: list.append([12.5, -2.5, 17.72, 2.5])
+			if stage in [2, 3]: list.append([12.5, -2.6, 17.88, 2.6])
 		"cistern":
 			var dug := strokes(estate, job, "reservoir")
 			if dug >= 4: list.append([-6.65, 1.5, 6.65, 6.5])
@@ -314,7 +314,10 @@ static func _beds(root: Node3D, from: int, sown: bool, skip := Vector2i(99, 99))
 		_many(root, "field_tile", beds.filter(side), 110)
 		_many(root, "field_end", ends.filter(side), 110)
 	if not sown: return
-	for i in range(-5, 6, 2): Plants.scatter(root, "crop_row", green.filter(func(t: Transform3D) -> bool: return absf(t.origin.x - (i * 2.0 + 1.0)) < 1.5), 75, false)
+	for i in range(-5, 6, 2):                     # four beds at a time, in full near the eye and with two leaves a plant beyond
+		for half in 2:
+			var few := green.filter(func(t: Transform3D) -> bool: return absf(t.origin.x - (i * 2.0 + 1.0)) < 1.5 and (t.origin.z < 0) == (half == 0))
+			if few.size(): _instead(Plants.scatter(root, "crop_far", few, 85, false), [Plants.scatter(root, "crop_row", few, 0, false)], 15.0)
 
 
 ## Wet black ground with rushes in it: how the ditch and the farm lie until the drains work.

@@ -66,8 +66,49 @@ func _ready() -> void:
 		var file := "%s/%s.png" % [out, v.name]
 		get_viewport().get_texture().get_image().save_png(file)
 		var info := func(what: int) -> int: return RenderingServer.get_rendering_info(what)
-		print("SHOT %s  %d ms  draws %d  prims %d" % [file, Time.get_ticks_msec() - t0, info.call(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), info.call(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+		var cost := _seen()
+		print("SHOT %s  %d ms  draws %d  prims %d  of these the works: %d draws  %d triangles  heaviest %s" % [file, Time.get_ticks_msec() - t0, info.call(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), info.call(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), cost[0], cost[1], cost[2]])
 	get_tree().quit()
+
+
+## Draws and triangles of the works from where the camera stands, repeats counted, each at the LOD Godot
+## picks for it (an error under one pixel, by the distance to its box): [draws, triangles, the heaviest five].
+func _seen() -> Array:
+	var draws := 0
+	var total := 0
+	var each := {}
+	var pixel := 2.0 * tan(deg_to_rad(cam.fov) / 2) / get_viewport().get_visible_rect().size.y
+	var frustum := cam.get_frustum()
+	for g: GeometryInstance3D in works.find_children("*", "GeometryInstance3D", true, false):
+		var shape: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null
+		if shape == null: continue
+		var box: AABB = g.global_transform * g.get_aabb()
+		if not g.visibility_parent.is_empty() and _far_enough(g.get_node(g.visibility_parent)): continue
+		if g.visibility_range_begin > 0 and not _far_enough(g): continue
+		if g.visibility_range_end > 0 and box.get_center().distance_to(cam.position) > g.visibility_range_end: continue
+		if frustum.any(func(p: Plane) -> bool: return p.is_point_over(box.get_support(-p.normal))): continue
+		var away := cam.position.distance_to(cam.position.clamp(box.position, box.end))
+		var tris := 0
+		if shape is ArrayMesh:
+			for s: Dictionary in shape.get("_surfaces"):
+				var here := int(s.index_count) / 3
+				var lods: Array = s.get("lods", [])
+				for i in range(0, lods.size(), 2):
+					if lods[i] * g.global_transform.basis.get_scale().x < away * pixel: here = lods[i + 1].size() / (6 if s.vertex_count <= 65536 else 12)
+				tris += here
+		else: tris = shape.get_faces().size() / 3
+		if g is MultiMeshInstance3D: tris *= g.multimesh.instance_count
+		draws += 1
+		total += tris
+		var id := shape.resource_path.get_file().get_basename()
+		each[id] = each.get(id, 0) + tris
+	var ids := each.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return each[a] > each[b])
+	return [draws, total, " ".join(ids.slice(0, 5).map(func(id: String) -> String: return "%s %d" % [id, each[id]]))]
+
+
+func _far_enough(g: GeometryInstance3D) -> bool:
+	return (g.global_transform * g.get_aabb()).get_center().distance_to(cam.position) >= g.visibility_range_begin
 
 
 func _spot(p: Array, o: Vector3, from_place: bool) -> Vector3:
@@ -150,6 +191,9 @@ func _story(v: Dictionary) -> void:
 			"avenue": EstateWorks.road(root, stage)
 			"shield": EstateWorks.tunnel(root, stage)
 	EstateSteps.open_ground(holes)
+	var lying := Node3D.new()
+	works.add_child(lying)
+	for left: Array in EstateTraces.now(e, active): EstateTraces.lay(lying, left[0], left[1], left[2])
 	grass.set_clear_rects(bare, "works")
 	_cost(key)
 

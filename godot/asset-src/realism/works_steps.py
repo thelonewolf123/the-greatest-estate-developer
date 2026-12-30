@@ -154,12 +154,12 @@ def road_walls(m, L, depth=1.28, ramp=0.0):
     """The trench's earth sides and far end: cut clean by a hamster the size of a house, drying in bands."""
     band = lambda Y: np.stack([np.interp(Y, [-1.4, -.9, -.45, -.12, .05], c) for c in ((.60, .66, .56, .44, .38), (.49, .53, .45, .35, .32), (.37, .40, .36, .29, .24))], -1)
     for e in (-1, 1):
-        X = np.linspace(0, L, 23); y = np.linspace(-depth, .10, 9); U, V = np.meshgrid(X, y, indexing="ij"); lo = -np.clip(X / ramp, 0, 1) * depth if ramp else np.full(23, -depth); V = lo[:, None] + (V + depth) / (depth + .10) * (.10 + rise(X)[:, None] - lo[:, None]); q = np.stack([U.ravel(), V.ravel() * 2, 0 * U.ravel() + e], 1); n = noise3(q, 1.6, 3).reshape(U.shape); Zz = e * (2.46 + .10 * (V + depth) + .05 * n); G = np.stack([U, V, Zz], 2); m.grid(G, np.stack([U, V], 2), "soil", np.clip(band(V) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=e > 0)
+        X = np.linspace(0, L + .25, 24); y = np.linspace(-depth, .10, 9); U, V = np.meshgrid(X, y, indexing="ij"); lo = -np.clip(X / ramp, 0, 1) * depth if ramp else np.full(24, -depth); V = lo[:, None] + (V + depth) / (depth + .10) * (.10 + rise(X)[:, None] - lo[:, None]); q = np.stack([U.ravel(), V.ravel() * 2, 0 * U.ravel() + e], 1); n = noise3(q, 1.6, 3).reshape(U.shape); Zz = e * (2.46 + .10 * (V + depth) + .05 * n); G = np.stack([U, V, Zz], 2); m.grid(G, np.stack([U, V], 2), "soil", np.clip(band(V) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=e > 0)
         for i in range(9): r = m.rng.uniform(.05, .14); x = m.rng.uniform(.6, L - .3); m.stone((x, m.rng.uniform(-.9, -.1) * (1 if not ramp else np.clip(x / ramp, .2, 1)), e * 2.50), (r * 1.4, r, r), "rock", tn(m.rng.uniform(.7, 1.2)), None, 1, .25, .4)
         for i in range(9): x = m.rng.uniform(.4, L - .2); y0 = m.rng.uniform(-.28, -.05); m.tube([(x, y0, e * 2.50), (x + m.rng.uniform(-.06, .06), y0 - .08, e * 2.44), (x + m.rng.uniform(-.1, .1), y0 - m.rng.uniform(.12, .3), e * 2.42)], [.007, .004, .001], 3, "bark", tn(.7), caps=False)
-    U, V = np.meshgrid(np.linspace(-2.52, 2.52, 15), np.linspace(-depth, .52, 9), indexing="ij"); n = noise3(np.stack([U.ravel(), V.ravel() * 2, 0 * U.ravel()], 1), 1.6, 9).reshape(U.shape); m.grid(np.stack([L + .10 * (V + depth) + .05 * n, V, U], 2), np.stack([U, V], 2), "soil", np.clip(band(V) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=False)
+    U, V = np.meshgrid(np.linspace(-2.80, 2.80, 15), np.linspace(-depth, .52, 9), indexing="ij"); n = noise3(np.stack([U.ravel(), V.ravel() * 2, 0 * U.ravel()], 1), 1.6, 9).reshape(U.shape); m.grid(np.stack([L + .10 * (V + depth) + .05 * n, V, U], 2), np.stack([U, V], 2), "soil", np.clip(band(V) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=False)
     for e in (-1, 1):                                                                # what came out, thrown to both sides
-        X = np.linspace(-.1, L + .3, 21); Z = np.array([2.50, 2.62, 2.85, 3.15, 3.5, 3.8, 4.0]); prof = np.array([.06, .16, .40, .52, .34, .10, -.05]); U, W_ = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W_.ravel() * e], 1); n = noise3(q, 1.1, 8).reshape(U.shape) * .5 + noise3(q, 3.4, 9).reshape(U.shape) * .25; m.grid(np.stack([U, prof[None] * (1 + .5 * n) + .02 * n + rise(U), W_ * e], 2), np.stack([U, W_], 2), "soil", np.array([.56, .46, .38]) * (1 + .15 * n[..., None]), True, .12, flip=e > 0)
+        X = np.linspace(-.1, L + .3, 21); Z = np.array([2.50, 2.62, 2.85, 3.15, 3.5, 3.8, 4.0]); prof = np.array([.06, .16, .40, .52, .34, .10, -.05]); U, W_ = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W_.ravel() * e], 1); n = noise3(q, 1.1, 8).reshape(U.shape) * .5 + noise3(q, 3.4, 9).reshape(U.shape) * .25; low = np.clip((U + .1) / .9, 0, 1) ** .7 if not ramp else 1.0; m.grid(np.stack([U, (prof[None] * (1 + .5 * n) + .02 * n) * low - .06 * (1 - low) + rise(U), W_ * e], 2), np.stack([U, W_], 2), "soil", np.array([.56, .46, .38]) * (1 + .15 * n[..., None]), True, .12, flip=e > 0)
         for i in range(14): r = m.rng.uniform(.05, .16); xx = m.rng.uniform(0, L); m.stone((xx, .30 + float(rise(xx)) + r * .2, e * m.rng.normal(3.15, .28)), (r * 1.5, r, r * 1.1), "rock" if i % 3 else "soil", tn(m.rng.uniform(.6, 1.2)), rot_y(m.rng.uniform(0, 6)), 2 if i % 4 == 0 else 1, .25, .4, .2)
 
 def road_ramp():
@@ -172,11 +172,11 @@ def road_cut():
     """The working end of the avenue in section: each layer runs a step further out than the one on top of it. Paving ends at x=0; 5.2 long."""
     m = Mesh(322); road_walls(m, 5.2); prev = 0.0
     for i, (x1, y, skin, t) in enumerate(LAYERS[::-1]):                              # from the top down: tops and risers
-        x0 = prev - .12; prev = x1; below = LAYERS[::-1][i + 1][1] if i < 5 else y; Z = np.linspace(-2.50, 2.50, 19)
+        x0 = prev - .12; prev = x1; below = LAYERS[::-1][i + 1][1] if i < 5 else y; Z = np.linspace(-2.50, 2.50, 15)
         edge = lambda W_, k=i: .05 * noise3(np.stack([W_.ravel() * 1.4, 0 * W_.ravel() + k, 0 * W_.ravel()], 1), 1.0, 4).reshape(W_.shape)
         if skin != "stones":
             U, W_ = np.meshgrid(np.array([x0, (x0 + x1) / 2, x1 - .10, x1, x1 + .10, x1 + .16]), Z, indexing="ij"); n = noise3(np.stack([U.ravel(), 0 * U.ravel() + i, W_.ravel()], 1), 3.0, 6).reshape(U.shape); fall = np.array([0, 0, 0, -.03, (below - y) * .8, below - y])[:, None]; m.grid(np.stack([U + edge(W_) * (U > x0 + .01), y + fall + .012 * n, W_], 2), np.stack([U - fall, W_], 2), skin, np.array(t), True, .06, flip=True)
-        for k in range({"gravel": 46, "stones": 0, "sand": 0, "soil": 12}[skin]): r = m.rng.uniform(.035, .07) if y < -.5 else m.rng.uniform(.025, .045); x = m.rng.uniform(x0 + .15, x1 + .10); m.stone((x, y + r * .15 + (below - y) * .8 * np.clip((x - x1 + .02) / .12, 0, 1), m.rng.uniform(-2.45, 2.45)), (r * 1.4, r, r * 1.15), "cut" if k % 2 else "rock", GREY * m.rng.uniform(.75, 1.15) if k % 2 else tn(m.rng.uniform(.8, 1.4)), rot_y(m.rng.uniform(0, 6)), 1, .2, .25)
+        for k in range({"gravel": 34, "stones": 0, "sand": 0, "soil": 9}[skin]): r = m.rng.uniform(.035, .07) if y < -.5 else m.rng.uniform(.025, .045); x = m.rng.uniform(x0 + .15, x1 + .10); m.stone((x, y + r * .15 + (below - y) * .8 * np.clip((x - x1 + .02) / .12, 0, 1), m.rng.uniform(-2.45, 2.45)), (r * 1.4, r, r * 1.15), "cut" if k % 2 else "rock", GREY * m.rng.uniform(.75, 1.15) if k % 2 else tn(m.rng.uniform(.8, 1.4)), rot_y(m.rng.uniform(0, 6)), 1, .2, .25)
         if skin == "stones":                                                         # fist stones laid by hand, and their face
             m.flat([(x0, y - .05, -2.5), (x1 + .05, y - .05, -2.5), (x1 + .05, y - .05, 2.5), (x0, y - .05, 2.5)], (0, 1, 0), "soil", np.array([.34, .30, .26]), grime=.3); m.flat([(x1 + .05, y - .05, -2.5), (x1 + .05, y - .05, 2.5), (x1 + .05, below, 2.5), (x1 + .05, below, -2.5)], (1, 0, 0), "soil", np.array([.30, .27, .24]))
             for gx in range(4):
@@ -342,11 +342,11 @@ def outcrop_split():
         x, y, z = np.asarray(size, float) / 2
         with m.push(at, rot_y(yaw) @ rot_z(tip)):
             for f, (O, A_, B_) in enumerate((((-x, 0, 0), (0, 0, z), (0, y, 0)), ((0, 0, z), (x, 0, 0), (0, y, 0)), ((0, 0, -z), (-x, 0, 0), (0, y, 0)), ((x, 0, 0), (0, 0, -z), (0, y, 0)), ((0, y, 0), (x, 0, 0), (0, 0, -z)))):
-                rough = f in (3, 4); U, V = np.meshgrid(np.linspace(-1, 1, 6), np.linspace(-1, 1, 6), indexing="ij"); n_ = np.cross(np.asarray(A_, float), np.asarray(B_, float)); n_ = unit(n_); G = np.asarray(O, float) + U[..., None] * np.asarray(A_, float) + V[..., None] * np.asarray(B_, float); w = G.reshape(-1, 3) + np.asarray(at, float) * 3; e = np.minimum(1 - np.abs(U), 1 - np.abs(V)); h_ = noise3(w, 2.6, 5).reshape(U.shape) * (.11 if rough else .022) + noise3(w, 7.0, 6).reshape(U.shape) * (.03 if rough else .008) - .035 * (e < .01); G = G + n_ * h_[..., None]; m.grid(G, np.stack([(G * unit(A_)).sum(2), (G * unit(B_)).sum(2)], 2), "rock" if rough else "cut", GRANITE * .9 if rough else fresh(), True, .25 if rough else .03, flip=False)
+                rough = f in (3, 4); U, V = np.meshgrid(np.linspace(-1, 1, 6 if rough else 4), np.linspace(-1, 1, 6 if rough else 4), indexing="ij"); n_ = np.cross(np.asarray(A_, float), np.asarray(B_, float)); n_ = unit(n_); G = np.asarray(O, float) + U[..., None] * np.asarray(A_, float) + V[..., None] * np.asarray(B_, float); w = G.reshape(-1, 3) + np.asarray(at, float) * 3; e = np.minimum(1 - np.abs(U), 1 - np.abs(V)); h_ = noise3(w, 2.6, 5).reshape(U.shape) * (.11 if rough else .022) + noise3(w, 7.0, 6).reshape(U.shape) * (.03 if rough else .008) - .035 * (e < .01); G = G + n_ * h_[..., None]; m.grid(G, np.stack([(G * unit(A_)).sum(2), (G * unit(B_)).sum(2)], 2), "rock" if rough else "cut", GRANITE * .9 if rough else fresh(), True, .25 if rough else .03, flip=False)
             for q in np.linspace(-z + .18, z - .18, bores) if bores else (): m.slab((-x + .010, y * .30, q), (.03, y * 1.3, .036), "cut", GRANITE * .72)
     for a in (((.52, .55, -.66), (1.15, 1.10, 1.22), .10, 0, 4), ((.60, .46, .74), (1.02, .92, 1.15), -.16, 0, 3), ((-.62, .36, -.40), (.92, .72, 1.0), .42, .07, 3), ((-.75, .30, .85), (.78, .60, .70), -.62, -.12, 0), ((.40, 1.36, -.42), (.80, .56, .95), .34, .06, 3)): lump(*a)
     for x, z, r, a in ((-1.25, .15, .42, .3), (1.25, -.1, .7, 1.0), (.1, 1.5, .40, 2.0), (-1.1, -1.2, .34, .8)): m.stone((x, r * .3, z), (r * 1.5, r, r * 1.2), "cut" if r < .5 else "rock", fresh() if r < .5 else GRANITE, rot_y(a) @ rot_x(.3), 3, .35, .5)
-    for i in range(80): a = m.rng.uniform(0, tau); d = m.rng.uniform(.5, 2.1); r = m.rng.uniform(.03, .15) * (1.5 - d * .4); m.stone((-.35 + math.cos(a) * d, r * .25, math.sin(a) * d), (r * 1.6, r * .8, r * 1.2), "cut" if i % 3 else "rock", fresh(.98) if i % 3 else GRANITE, rot_y(m.rng.uniform(0, 6)), 1, .35, .5)
+    for i in range(80): a = m.rng.uniform(0, tau); d = m.rng.uniform(.5, 2.1); r = m.rng.uniform(.03, .15) * (1.5 - d * .4); r > .05 and m.stone((-.35 + math.cos(a) * d, r * .25, math.sin(a) * d), (r * 1.6, r * .8, r * 1.2), "cut" if i % 3 else "rock", fresh(.98) if i % 3 else GRANITE, rot_y(m.rng.uniform(0, 6)), 1, .35, .5)
     return m
 
 def paint_pot():
@@ -562,13 +562,13 @@ def drain_hole():
 
 def peat(flat=False):
     """5.5 by 4.25 of drained marsh: heaved black peat with water standing in its hollows; or the same after Ppodong has rolled over it."""
-    m = Mesh(415 + flat); X, Z = (np.linspace(-2.75, 2.75, 17), np.linspace(-2.125, 2.125, 14)) if not flat else (np.linspace(-2.75, 2.75, 13), np.linspace(-2.125, 2.125, 7)); near = lambda U, V: np.clip(np.minimum(2.75 - np.abs(U), 2.125 - np.abs(V)) / .5, 0, 1)
+    m = Mesh(415 + flat); X, Z = (np.linspace(-2.75, 2.75, 14), np.linspace(-2.125, 2.125, 11)) if not flat else (np.linspace(-2.75, 2.75, 13), np.linspace(-2.125, 2.125, 7)); near = lambda U, V: np.clip(np.minimum(2.75 - np.abs(U), 2.125 - np.abs(V)) / .5, 0, 1)
     if flat: ground_grid(m, X, Z, lambda U, V: .045 + .012 * np.cos(U * tau / .92) * near(U, V), "soil", lambda U, V, n: BLACK * (1.05 + .10 * n[..., None] + .08 * np.cos(U * tau / .92)[..., None]), .004, 7, .05); return m
     U, V = np.meshgrid(X, Z, indexing="ij"); n = 0; wu, wv = (U + 2.75) / 5.5, (V + 2.125) / 4.25                      # runs on into the next tile without a seam
     for a, b, k in ((0, 0, (1 - wu) * (1 - wv)), (5.5, 0, wu * (1 - wv)), (0, 4.25, (1 - wu) * wv), (5.5, 4.25, wu * wv)): q = np.stack([(U - a).ravel(), 0 * U.ravel(), (V - b).ravel()], 1); n = n + k * (noise3(q, 1.0, 8).reshape(U.shape) + .5 * noise3(q, 3.4, 9).reshape(U.shape))
     n = n / np.sqrt((1 - wu) ** 2 + wu ** 2) / np.sqrt((1 - wv) ** 2 + wv ** 2) * .9; Y = .115 + .15 * n; m.grid(np.stack([U, Y, V], 2), np.stack([U, V], 2), "soil", BLACK * (1.0 + .25 * n[..., None]) * np.clip(.6 + Y[..., None] * 4, .5, 1), True, np.clip(.5 - Y * 3, 0, .5), flip=True)
-    for i in range(16): r = m.rng.uniform(.06, .20); m.stone((m.rng.uniform(-2.5, 2.5), .13 + r * .2, m.rng.uniform(-1.9, 1.9)), (r * 1.5, r, r * 1.2), "soil", BLACK * m.rng.uniform(.9, 1.4), rot_y(m.rng.uniform(0, 6)), 2, .3, .35)
-    for i in range(10): x, z, a = m.rng.uniform(-2.5, 2.5), m.rng.uniform(-1.9, 1.9), m.rng.uniform(0, tau); m.tube([(x, .08, z), (x + math.cos(a) * .2, .20, z + math.sin(a) * .2), (x + math.cos(a) * .45, .10, z + math.sin(a) * .45)], [.012, .010, .004], 4, "bark", (.40, .33, .25), caps=False)
+    for i in range(16): r = m.rng.uniform(.06, .20); m.stone((m.rng.uniform(-2.5, 2.5), .13 + r * .2, m.rng.uniform(-1.9, 1.9)), (r * 1.5, r, r * 1.2), "soil", BLACK * m.rng.uniform(.9, 1.4), rot_y(m.rng.uniform(0, 6)), 2 if r > .16 else 1, .3, .35)
+    for i in range(8): x, z, a = m.rng.uniform(-2.5, 2.5), m.rng.uniform(-1.9, 1.9), m.rng.uniform(0, tau); m.tube([(x, .08, z), (x + math.cos(a) * .2, .20, z + math.sin(a) * .2), (x + math.cos(a) * .45, .10, z + math.sin(a) * .45)], [.012, .010, .004], 3, "bark", (.40, .33, .25), caps=False)
     return m
 
 WA, WB = np.array([0, -.62, -3.25]), np.array([0, 1.98, -7.25])          # foot and head of a screw's shaft, in the site's frame
@@ -698,6 +698,15 @@ def fleece(m, at, size, rows, segs, curls, tint, skew=lambda P_: P_, deep=.052):
     def round_(D): d = T.query((D * size / 2).reshape(-1, 3))[0].reshape(D.shape[:-1]); return np.sqrt(np.clip(1 - (d / (reach * .78)) ** 2, 0, 1))
     blob(m, at, tuple(size), "linen", lambda D: tint * ((.66 + .34 * round_(D)) * (.86 + .16 * D[..., 1]))[..., None], rows, segs, lambda D, P_: skew(P_ + D * (deep * (round_(D) - .5))[..., None]), .05, 1.6)
 
+def dirt_circle():
+    """Three rings round a heart and the paths between them, scratched in the yard with a stick."""
+    m = Mesh(446); dark = np.array([.27, .235, .20])
+    def scratch(pts, w=.045):
+        pts = np.asarray(pts, float); g = np.gradient(pts, axis=0); g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9); side = np.stack([-g[:, 1], g[:, 0]], 1); k = w * (1 + .5 * noise3(np.column_stack([pts * 5, 0 * pts[:, 0]]), 1.0, 4)); G = np.stack([np.column_stack([q[:, 0], np.full(len(q), y), q[:, 1]]) for q, y in ((pts - side * k[:, None] * 1.5, 0), (pts - side * k[:, None] * .7, .014), (pts + side * k[:, None] * .7, .002), (pts + side * k[:, None] * 1.4, 0))]); T = np.array([1.5, 1.75, .8, 1.2])[:, None, None] * dark; m.grid(G, G[..., [0, 2]], "soil", np.broadcast_to(T, G.shape), True, .1, flip=True)
+    for r, n in ((.16, 12), (.50, 24), (.82, 34), (1.14, 44)): A = np.linspace(.1, tau + .02, n + 1); scratch(np.stack([np.cos(A), np.sin(A)], 1) * r * (1 + .02 * np.sin(A * 3 + r * 9))[:, None])
+    for i in range(6): a = i * tau / 6 + .3; scratch([(math.cos(a + .25 * t) * (.2 + .9 * t), math.sin(a + .25 * t) * (.2 + .9 * t)) for t in np.linspace(0, 1, 5)], .03)
+    return m
+
 def sheep(down=False):
     """A ewe in full wool, .85 at the shoulder, front +z, head up and turned away; or with her nose down in the trough."""
     m = Mesh(441 + down); wool, face = dye("#d8ccb2"), dye("#3a302a")
@@ -772,8 +781,8 @@ def tin_cup():
 
 def aq_pipe():
     """The line itself, six metres of it on top of the aqueduct: giant bamboo .8 across, bound with steel rings, strapped down on stone cradles that ride the channel's walls."""
-    m = Mesh(456); Y = 17.10; mainpipe(m, [(-3.0, Y, 0), (-1, Y, 0), (1, Y, 0), (3.0, Y, 0)], .40, 13, 1.0)
-    for x in (-2.0, 0, 2.0): t = np.clip(LIME * m.rng.uniform(.9, 1.02), 0, 1); m.box((x, 16.66, 0), (.42, .24, 1.62), "cut", t, None, .03, "z", .008, 2, .2); [m.box((x, 16.88, e * .52), (.36, .24, .34), "cut", t, rot_x(-e * .35), .03, "x", .008, 1, .15) for e in (-1, 1)]; m.tube([(x, 16.80, -.66), (x, 17.20, -.43), (x, 17.53, 0), (x, 17.20, .43), (x, 16.80, .66)], .020, 5, "iron", STEEL(m, 1.4), caps=False)
+    m = Mesh(456); Y = 17.10; mainpipe(m, [(-3.0, Y, 0), (-1, Y, 0), (1, Y, 0), (3.0, Y, 0)], .40, 9, 1.5)
+    for x in (-2.0, 0, 2.0): t = np.clip(LIME * m.rng.uniform(.9, 1.02), 0, 1); m.box((x, 16.66, 0), (.42, .24, 1.62), "cut", t, None, .03, "z", .008, 2, .2); [m.box((x, 16.88, e * .52), (.36, .24, .34), "cut", t, rot_x(-e * .35), .03, "x", .008, 1, .15) for e in (-1, 1)]; m.tube([(x, 16.80, -.66), (x, 17.20, -.43), (x, 17.53, 0), (x, 17.20, .43), (x, 16.80, .66)], .020, 3, "iron", STEEL(m, 1.4), caps=False)
     return m
 
 def bamboo_stack():
@@ -812,8 +821,8 @@ STEPS = {
     "shore_peg": (shore_peg, dict(ground=0, meta_=shore_ring)), "depth_staff": (depth_staff, dict(ground=0)), "bamboo_drain": (bamboo_drain, dict(ground=0)), "drain_hole": (drain_hole, dict(ground=0)), "peat_rough": (peat, {}), "peat_flat": (lambda: peat(True), {}),
     "ww_screw": (ww_screw, {}), "ww_trough": (ww_trough, {}), "ww_frame": (ww_frame, dict(ground=1.3)), "ww_shaft": (ww_shaft, {}), "ww_wheel": (ww_wheel, {}), "ww_race": (ww_race, dict(ground=0)), "ww_ditch": (ww_ditch, {}), "ww_levee": (ww_levee, dict(ground=0)),
     "level_staff": (level_staff, dict(ground=0)), "border_stone": (border_stone, dict(ground=0)), "border_pole": (border_pole, dict(ground=0)), "onions": (onions, dict(ground=.1)), "reg_desk": (reg_desk, dict(ground=0)),
-    "sheep": (sheep, dict(ground=0)), "sheep_down": (lambda: sheep(True), dict(ground=0)), "pulp": (pulp, dict(light=False)), "cask_leak": (cask_leak, dict(ground=0)),
-    "cist_dig": (cist_dig, {}), "cist_basin": (lambda: W.basin(1.1), {}), "valve_gate": (valve_gate, dict(ground=0)), "valve_paddle": (valve_paddle, {}), "drink_spout": (drink_spout, dict(ground=0)), "tin_cup": (tin_cup, {}), "aq_pipe": (aq_pipe, dict(ground=16.4)),
+    "dirt_circle": (dirt_circle, dict(ground=0)), "sheep": (sheep, dict(ground=0)), "sheep_down": (lambda: sheep(True), dict(ground=0)), "pulp": (pulp, dict(light=False)), "cask_leak": (cask_leak, dict(ground=0)),
+    "cist_dig": (cist_dig, {}), "cist_basin": (lambda: W.eased(1, lambda: W.basin(1.1)), {}), "valve_gate": (valve_gate, dict(ground=0)), "valve_paddle": (valve_paddle, {}), "drink_spout": (drink_spout, dict(ground=0)), "tin_cup": (tin_cup, {}), "aq_pipe": (aq_pipe, dict(ground=16.4)),
     "bamboo_stack": (bamboo_stack, dict(ground=0)), "peat_core": (peat_core, dict(ground=-.4)), "ghost_water": (ghost_water, dict(light=False)), "heap_peat": (lambda: loose_heap("peat"), dict(ground=0)),
 #STEPS
 }

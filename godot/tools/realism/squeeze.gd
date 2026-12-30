@@ -28,7 +28,7 @@ func _init() -> void:
 		var out := ArrayMesh.new()
 		var table: Array = mesh.get("_surfaces")
 		for i in table.size():
-			if table[i].format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES and not table[i].format & Mesh.ARRAY_FORMAT_BONES and table[i].has("index_data"): table[i] = tidy(table[i])
+			if table[i].format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES and not table[i].format & Mesh.ARRAY_FORMAT_BONES and table[i].has("index_data"): table[i] = tidy(table[i], .0003 if args[0].contains("plants") else .004)
 		out.set("_surfaces", table)
 		out.resource_name = mesh.resource_name
 		for k in mesh.get_meta_list(): out.set_meta(k, mesh.get_meta(k))
@@ -50,7 +50,8 @@ static func again(args: PackedStringArray) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://override.cfg"))
 	print("\n".join(said))
 
-static func tidy(s: Dictionary) -> Dictionary:
+## cloth: how far a picture may shift, in its own measure: metres for the estate's skins, but plants are cut from one sheet.
+static func tidy(s: Dictionary, cloth: float) -> Dictionary:
 	var n: int = s.vertex_count
 	var wide := n > 65536
 	var index: PackedByteArray = s.index_data
@@ -86,7 +87,7 @@ static func tidy(s: Dictionary) -> Dictionary:
 	var steps := [step(box.x, fine), step(box.y, fine), step(box.z, fine)]
 	var spread: Vector4 = s.get("uv_scale", Vector4.ZERO)
 	var woven := 4 if s.format & Mesh.ARRAY_FORMAT_COLOR else 0
-	var weave := [step(spread.x * 2, .004), step(spread.y * 2, .004)]
+	var weave := [step(spread.x * 2, cloth), step(spread.y * 2, cloth)]
 	for to in n:
 		var i := order[to]
 		for k in 3: w.encode_u16(to * 8 + k * 2, near(v.decode_u16(i * 8 + k * 2), steps[k]))
