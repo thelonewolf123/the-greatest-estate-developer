@@ -10,6 +10,3 @@ __pycache__/
 
 # Private audio continuation files
 /soundtrack/*.dat
-
-# Local reading copies
-/source-library/
