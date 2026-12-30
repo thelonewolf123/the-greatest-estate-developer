@@ -17,6 +17,12 @@ const KINDS := {
 		"hide": {"bleed": Color(.40, .17, .13), "spec": .5, "wet": .14}, "claw": Color("c79a8c"), "whisker": Color("7a5a50"), "shape": Vector3(1.13, 1.05, .84)},
 	"gravelback": {"tex": "gravelback", "eye": {"iris": Color("d08a1e"), "iris_rim": Color("3a1a06"), "white": Color("1c120a"), "iris_size": .90, "pupil": Vector2(.78, .20), "glow": .25},
 		"hide": {"bleed": Color(.10, .06, .04), "spec": .3, "drift": .10}, "claw": Color("8f8064"), "fur": {"tiles": 16.0, "comb": .25, "gloss": .3}, "tufts": 0},
+	"donkey": {"tex": "donkey", "eye": {"iris": Color("3a2412"), "iris_rim": Color("120a06"), "white": Color("1c1410"), "iris_size": .92, "pupil": Vector2(.80, .34)},
+		"hide": {"bleed": Color(.13, .09, .07), "spec": .3, "drift": .10}},
+	"hen": {"tex": "hen", "eye": {"iris": Color("d07a1c"), "iris_rim": Color("4a1c08"), "white": Color("3a1c10"), "iris_size": .92, "pupil": Vector2(.50, .50)},
+		"hide": {"bleed": Color(.16, .07, .04), "spec": .35, "drift": .16}, "claw": Color("8a6a3a")},
+	"dog": {"tex": "dog", "eye": {"iris": Color("5a3216"), "iris_rim": Color("180c06"), "white": Color("2a1d16"), "iris_size": .92, "pupil": Vector2(.52, .52)},
+		"hide": {"bleed": Color(.16, .10, .07), "spec": .35}, "claw": Color("3a2e26"), "fur": {"tiles": 11.0, "comb": .95, "gloss": .7}, "tufts": 420},
 	"beast_ant": {"tex": "beast_ant", "hide": {"bleed": Color(.10, .03, .02), "spec": .75, "sheen": Color(.07, .10, .13), "drift": .08}},
 }
 
@@ -35,7 +41,7 @@ var _lift := 0.0
 
 
 ## Half the width and length of the dark each kind keeps under itself, in its own metres.
-const FOOT := {"hamster": Vector2(.95, 1.05), "ore_serpent": Vector2(1.0, 1.0), "pool_hippo": Vector2(.62, 1.05), "gravelback": Vector2(1.25, 1.9), "beast_ant": Vector2(1.1, 1.6)}
+const FOOT := {"hamster": Vector2(.95, 1.05), "ore_serpent": Vector2(1.0, 1.0), "pool_hippo": Vector2(.62, 1.05), "gravelback": Vector2(1.25, 1.9), "beast_ant": Vector2(1.1, 1.6), "donkey": Vector2(.42, .85), "hen": Vector2(.15, .2), "dog": Vector2(.2, .45)}
 
 ## Where that dark lies, when the middle of the animal is not over its own origin: Bangul's coil is behind her head.
 const MIDDLE := {"ore_serpent": Vector2(0, -.40)}
@@ -266,10 +272,10 @@ static func material(id: String, part: String) -> Material:
 			m.shader = load(DIR + "beast_eye.gdshader")
 			for k: String in kind.eye: m.set_shader_parameter(k, kind.eye[k])
 			made = m
-		"Mouth", "Tongue", "Whisker", "Bristle", "Claw", "Bell", "Ribbon":
+		"Mouth", "Tongue", "Whisker", "Bristle", "Claw", "Bell", "Ribbon", "Strap", "Pad", "Mane", "Quill":
 			var m := ShaderMaterial.new()
 			m.shader = load(DIR + "plain.gdshader")
-			var look: Array = {"Mouth": ["a3625a", .28], "Tongue": ["5a2230", .28], "Whisker": ["efe6d6", .4], "Bristle": ["efe6d6", .5], "Claw": ["d9b79c", .34], "Bell": ["c08a2c", .22], "Ribbon": ["a5202c", .6]}[part]
+			var look: Array = {"Mouth": ["a3625a", .28], "Tongue": ["5a2230", .28], "Whisker": ["efe6d6", .4], "Bristle": ["efe6d6", .5], "Claw": ["d9b79c", .34], "Bell": ["c08a2c", .22], "Ribbon": ["a5202c", .6], "Strap": ["4a2c1a", .55], "Pad": ["7d3b2c", .9], "Mane": ["2c2420", .7], "Quill": ["4a2616", .5]}[part]
 			m.set_shader_parameter("tint", kind.get("claw" if part == "Claw" else "whisker" if part in ["Whisker", "Bristle"] else "", Color(look[0])))
 			m.set_shader_parameter("rough", look[1])
 			m.set_shader_parameter("metal", .75 if part == "Bell" else 0.0)

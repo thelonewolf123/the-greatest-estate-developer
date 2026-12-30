@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb import Glb
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/people/")
-LATER = ("hamster", "pool_hippo", "ore_serpent", "beast_ant")                         # met in later chapters: the web build fetches these in its second pack
+LATER = ("hamster", "pool_hippo", "ore_serpent", "beast_ant", "donkey", "hen", "dog")                         # met in later chapters: the web build fetches these in its second pack
 def out(name): return OUT + ("later/" if name.startswith(LATER) else "") + name
 F = np.float32
 
