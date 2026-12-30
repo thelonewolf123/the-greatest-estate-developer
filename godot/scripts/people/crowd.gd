@@ -44,6 +44,7 @@ const BENCHES := [[-52.4, 29.6, PI], [-43.6, 29.6, PI]]
 const HOURS := [.03, .02, .02, .02, .05, .16, .42, .72, .94, 1.0, 1.0, .98, .92, .88, .92, .95, .95, .90, .74, .50, .34, .22, .12, .06]
 
 ## Things people say as Lloyd goes by, by how far the novel has come: [from chapter, lines].
+const HEARD_AFTER := {3:"contract",4:"ondol",8:"safety",14:"duel",20:"avenue",26:"escape",33:"friends",44:"hamang",50:"ceremony"}
 const TALK := [
 	[1, ["Eyes down. He's sober. That's worse.", "Get the children in.", "Is he walking straight? He's walking straight!", "Not my stall, not my stall, not my stall...", "Three tables, five chairs. I counted what was left."]],
 	[3, ["He's digging. Behind the tavern. With a shovel!", "They say he's burying the drink.", "It's a tunnel. He's leaving. Let him dig, I say.", "He was laying flat stones and talking to them.", "The master's son has mud on him. By choice."]],
@@ -90,6 +91,8 @@ class Member:
 	var pace := PACE
 	var speed := 0.0
 	var mark := Vector3.INF               ## where they were when they last got anywhere
+	var trail: Array[Vector3] = []
+	var sample_in := 0.0
 	var held_up := 0.0                    ## seconds since then
 	var goal := Vector3.INF
 	var face := INF
@@ -157,6 +160,7 @@ var _placed := false
 
 func _enter_tree() -> void:
 	here = self
+	if Game.mode == "novel": Events.project_worked.connect(_on_work)
 
 
 func _exit_tree() -> void:
@@ -256,8 +260,76 @@ func _grown() -> float:
 ## The chapter of the book Lloyd is in.
 func chapter() -> int:
 	if Game.mode != "novel" or Game.story == null or not Game.story.has_method("current"): return 6
+	if Game.story.current().is_empty() and Sim.world.flags.estate.done.has("devil"): return 56
 	return int(Game.story.current().get("source_chapter", 1))
 
+
+var following_until := 0.0
+
+func _on_work(id: String, stage: int, count: int, at: Vector3) -> void:
+	var steps: Array = Game.Estate.plan(id)
+	if stage >= steps.size(): return
+	if steps[stage][0] == "attack" and count == 0: react("dig",at)
+	elif id == "ondol" and stage == 2: react("sword",at)
+	elif stage == steps.size()-1 and count == Game.Estate.step_count(steps[stage])-1:
+		if id in ["orders","avenue","ondol","span","escape","flow"]:
+			react("complain" if Sim.world.flags.estate.get("sale",{}).get("price",1) == 2 and id == "orders" else "cheer",at)
+
+func react(event: String, at: Vector3) -> void:
+	if Game.mode != "novel" or not Ways.here: return
+	if event == "summon": following_until = 9.0
+	var spoken := false
+	var n := 0
+	for m in members:
+		if not m.out or m.asks or m.tie or not m.feet or m.load_ != "": continue
+		var d := m.root.global_position-at
+		if d.length() > (6.0 if event == "dig" else 16.0): continue
+		var pose := "Clap"
+		var line := "He pulled it off!"
+		var steps := []
+		match event:
+			"summon":
+				if m.role == "seller":
+					line = "Keep that enormous tail out of the cart lane!"
+					pose = "ShakeHead"
+				else:
+					if m.event == "" and d.length() > 5.0: steps.append(["go",at+d.normalized()*4.5,2.1])
+					line = "Look at those cheeks!"
+					pose = "Point"
+			"dig":
+				if m.event == "": steps.append(["go",at+d.normalized()*6.5,3.5])
+				pose = "ShakeHead"
+				line = "Mind the edge!"
+			"sword":
+				pose = "Laugh"
+				line = "The most expensive saw in the kingdom!"
+			"complain":
+				pose = "ShakeHead"
+				line = "At that price I’ll sleep in the oven." if Game.story.current().get("id","") == "orders" else "Is that meant to wobble?"
+		if not spoken and m.whole:
+			_say(m,line)
+			spoken = true
+		if m.role != "seller": _free_of(m)
+		steps.append(["do",pose,2.8,at])
+		m.steps = steps
+		_next(m)
+		n += 1
+		if n >= 24: break
+
+func _follow(me: Vector3) -> void:
+	for m in members:
+		if not m.out or m.role != "child" or m.tie or not m.feet: continue
+		var d := m.root.global_position-me
+		if d.length() < 3.5 or d.length() > 14: continue
+		_free_of(m)
+		m.steps = [["go",me+d.normalized()*2.8,2.7],["do","Point",1.2,me]]
+		_next(m)
+
+static func gossip(done: Dictionary) -> Array:
+	var lines: Array = TALK[0][1]
+	for row in TALK:
+		if done.has(HEARD_AFTER.get(row[0],"")): lines = row[1]
+	return lines
 
 func _process(delta: float) -> void:
 	if Sim.world == null or Game.player == null or not is_instance_valid(Game.player) or Ways.here == null: return
@@ -280,14 +352,15 @@ func _process(delta: float) -> void:
 			_awake[q] = false
 			for m in members:
 				if m.quarter == q and m.event == "" and m.asks == null: _gone(m)
+	following_until -= delta
 	_beat -= delta
 	if _beat <= 0.0:
 		_beat = .7
 		_adjust()
 		_choose_whole(me)
 		_story()
-		# Early on nobody wants to be near him (chapter 1).
-		Ways.here.dread = .85 * clampf((5.0 - chapter()) / 4.0, 0.0, 1.0) if Game.mode == "novel" else 0.0
+		if following_until > 0: _follow(me)
+		Ways.here.dread = clampf(.85 - float(Sim.world.flags.estate.get("trust",0))*.055,0.0,1.0) if Game.mode == "novel" else 0.0
 	_talk(delta)
 	_speech(delta, me)
 	if not _placed:
@@ -559,8 +632,8 @@ func _next(m: Member) -> void:
 				_next(m)
 				return
 			m.feet.claim = m.goal
-			m.held_up = 0.0
-			m.mark = m.root.global_position
+			# Keep the movement sample when a blocked walker changes goals.
+			if m.mark == Vector3.INF: m.mark = m.root.global_position
 			m.pace = float(s[2]) if s.size() > 2 else PACE * (.62 if m.kind in ["oldman", "oldwoman"] else 1.0)
 			m.left = 90.0
 		"after":
@@ -661,8 +734,26 @@ func _tick(m: Member, delta: float, me: Vector3) -> void:
 		if m.load_ != "" and not m.load_ in ["Broom", "Shovel"]: clip = "CarryWalk" if moving else "Carry"
 		else: clip = ("Run" if fast > 2.1 else "Walk") if moving else "Idle"
 		m.clip = clip
-		if not m.leader and (m.feet.there or m.left <= 0.0 or (m.held_up > 2.4 and m.held_up < 60.0)): _next(m)
+		# Catch walkers oscillating between two clear points around the same obstacle.
+		m.sample_in -= delta
+		if m.sample_in <= 0:
+			m.sample_in = .4
+			m.trail.append(at)
+			if m.trail.size() > 6: m.trail.pop_front()
+		if m.held_up > 1.7 or (m.trail.size() == 6 and m.trail.front().distance_to(at) < .85):
+			# Let cross traffic through, then find a clear spot beside the route.
+			var side := (m.goal-at).cross(Vector3.UP).normalized()
+			var clear := Ways.room(_ground(at+side*1.6),2.0,m.root)
+			m.leader = null
+			m.steps.push_front(["go",clear,1.45])
+			clip = "Idle"
+			m.steps.push_front(["do","Idle",.65,INF])
+			_next(m)
+		elif not m.leader and (m.feet.there or m.left <= 0.0): _next(m)
 	else:
+		m.held_up = 0.0
+		m.mark = Vector3.INF
+		m.trail.clear()
 		if not m.feet.stands: m.feet.halt()
 		m.t += delta
 		if m.seat != Vector3.INF: m.root.global_position = m.root.global_position.lerp(_ground(m.seat), 1.0 - exp(-4.0 * delta))
@@ -781,7 +872,13 @@ func _speech(delta: float, me: Vector3) -> void:
 	var sub := get_tree().get_first_node_in_group("subtitles")
 	if sub and sub.has_method("is_busy") and sub.is_busy(): return
 	var lines: Array = []
-	if not Game.open_mode():
+	if Game.mode == "novel":
+		var e: Dictionary = Sim.world.flags.estate
+		lines = gossip(e.done)
+		if e.get("trust",0) < 0: lines = ["Get the price in writing first.", "Don’t let him promise you the moon."]
+		if not e.get("history",{}).is_empty() and _rng.randf() < .45:
+			lines = [e.history.values().back().line]
+	elif not Game.open_mode():
 		for row in TALK:
 			if int(row[0]) <= chapter(): lines = row[1]
 	if lines.is_empty(): return

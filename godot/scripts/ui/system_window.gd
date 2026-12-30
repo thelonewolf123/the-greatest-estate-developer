@@ -664,6 +664,8 @@ func _build_rows(box: VBoxContainer) -> void:
 			i += 1
 	if not _rows.is_empty():
 		box.add_child(list)
+	else:
+		list.free()
 
 
 func _value_color(value: String) -> Color:

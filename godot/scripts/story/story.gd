@@ -132,6 +132,11 @@ var _react: Array = []
 func _on_choice_made(id: String) -> void:
 	# Choices are written into Game.state.flags by DialogueUI; following quests
 	# read them through skip_if. A quest can also answer each choice at once.
+	if Game.mode == "novel":
+		var e: Dictionary = Sim.world.flags.estate
+		var prior := int(e.trust)
+		EstateLife.decision(e,str(current().get("id","")),id)
+		if e.trust != prior: Events.toast.emit("%+d town trust" % (e.trust-prior))
 	var answers: Dictionary = current().get("react", {})
 	if answers.has(id):
 		_react = answers[id]
@@ -513,7 +518,10 @@ func _finish_complete(quest: Dictionary) -> void:
 		_completing_id = ""
 		return
 
+	var before := int(Sim.world.flags.estate.get("trust",0))
 	Game.Estate.finish(Sim.world.flags.estate,str(quest.id))
+	var gain := int(Sim.world.flags.estate.get("trust",0))-before
+	if gain: Events.toast.emit("%+d town trust · See Estate in the journal" % gain)
 	Powers.complete(str(quest.id))
 	_apply_rewards(quest)
 	var after: Array = quest.get("after", [])
@@ -839,6 +847,9 @@ func work(action: String) -> bool:
 	if not can_work(action): return false
 	var q := current()
 	var e: Dictionary = Sim.world.flags.estate
+	if Game.mode == "novel" and action == "stake":
+		var board := get_tree().get_first_node_in_group("site_board") as SiteBoard
+		if board and board.offer(q.id,e): return true
 	if Game.Estate.COST.has(q.id) and e.stage == 0:
 		Game.Estate.deliver(e,q.id)
 		Events.toast.emit(e.delivery + " delivered on site")
