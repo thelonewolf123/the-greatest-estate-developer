@@ -64,7 +64,7 @@ const BINDINGS := {
 # 6 Start, 8 R3, 9 LB, 10 RB, 11 D-pad up.
 
 const LABELS := {
-	"keyboard": {"move_forward": "WASD", "look": "Mouse", "jump": "Space", "dash": "Alt",
+	"keyboard": {"move_forward": "WASD", "look": "Mouse", "jump": "Space", "dash": "Alt", "sprint": "Shift", "view_mode": "H",
 		"attack": "LMB", "interact": "F", "skill": "E", "burst": "Q", "lock_on": "RMB",
 		"rotate_site": "R", "menu": "Esc", "journal": "Tab", "advance": "Space",
 		"build_mode": "G", "drop": "X", "stake": "B", "mark": "M", "lens": "L", "knowledge": "N",

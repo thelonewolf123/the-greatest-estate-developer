@@ -36,6 +36,8 @@ var _right: Node3D
 var _left: Node3D
 var _arms: Array = []
 var _land := 0.0
+var _blade: Node3D            ## shown instead of the shovel while Lloyd has his sword out
+var _prop: Node3D
 var _was_air := false
 
 ## Rest pose, tunable from tools/shot_hands.
@@ -64,6 +66,7 @@ func build() -> void:
 	add_child(wrist)
 	var prop := PROP.instantiate()
 	wrist.add_child(prop)
+	_prop = prop
 	_shorten(prop)
 	_right = _hand(true, Vector3(0, RIGHT_GRIP_Y, 0), true)
 	# The crossbar runs across the shaft: turn the right hand's wrap axis onto it.
@@ -252,7 +255,24 @@ func pose_raw(phase: float, speed: float, delta: float, air := false) -> void:
 	_place_arms()
 
 
+## Swap the shovel for the sword in Lloyd's hands (open world, first person).
+func _arm_with(sword: bool) -> void:
+	if sword and _blade == null:
+		_blade = SwordArm.make_sword()
+		wrist.add_child(_blade)
+		_blade.rotation = Vector3(-PI / 2, 0, 0)          # the blade runs up the shaft's line
+		_blade.position = Vector3(0, RIGHT_GRIP_Y, 0)
+	if _blade: _blade.visible = sword
+	_prop.visible = not sword
+	_left.visible = not sword
+	for part in ["arm", "cuff", "band", "sleeve"]: _arms[1][part].visible = not sword
+
+
 func pose(actor: Player, phase: float, delta: float) -> void:
+	if actor.fight:
+		_arm_with(actor.fight.armed())
+		if actor.fight.busy(): phase = actor.fight.arm.at
+		elif actor.fight.guard: phase = .2
 	var first := actor.camera_rig.in_eyes()
 	visible = first and not actor.input_locked
 	carried.visible = not first and not actor._dead
@@ -260,7 +280,7 @@ func pose(actor: Player, phase: float, delta: float) -> void:
 	pose_raw(phase, speed, delta, not actor.is_on_floor())
 	var lift := smoothstep(0,.28,phase) - smoothstep(.28,.46,phase)
 	var arc := smoothstep(.28,.46,phase) - smoothstep(.58,1,phase)
-	if phase > 0 and forearm >= 0:
+	if phase > 0 and forearm >= 0 and not (actor.fight and actor.fight.armed()):
 		var bone := skeleton.global_transform * skeleton.get_bone_global_pose(forearm)
 		carried.global_position = bone * Vector3(0,.25,0)
 		carried.rotation = Vector3(-.86+.99*lift-1.18*arc,-.18+.54*arc,.15)

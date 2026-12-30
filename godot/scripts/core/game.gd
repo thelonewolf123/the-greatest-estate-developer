@@ -6,6 +6,17 @@ var save_path := "user://save.json"
 const SAVE_VERSION := 1
 const Estate = preload("res://scripts/sim/estate.gd")
 const SLOT := "main"
+const OPEN_SLOT := "open"        ## the open-world slice keeps its own save
+var mode := "season"             ## which of the two is being played: "season" | "open"
+
+
+func open_mode() -> bool:
+	return mode == "open"
+
+
+func slot() -> String:
+	return OPEN_SLOT if mode == "open" else SLOT
+
 
 var state := {}
 var player: Node3D = null        ## set by the player on _ready
@@ -68,6 +79,10 @@ func reset() -> void:
 	}
 	Sim.world = null
 	Sim.running = false
+
+
+func has_open_save() -> bool:
+	return Saves.has_slot(OPEN_SLOT)
 
 
 func has_save() -> bool:
@@ -143,18 +158,18 @@ func autosave() -> void:
 	if player:
 		var p := player.global_position
 		state.position = [p.x, p.y, p.z]
-	Saves.autosave({"legacy": state, "sim": Sim.save_data()}, {"quest_index": int(state.get("quest_index", 0)), "time": float(state.get("time", 9.0))})
+	Saves.autosave({"legacy": state, "sim": Sim.save_data()}, {"mode": mode, "quest_index": int(state.get("quest_index", 0)), "time": float(state.get("time", 9.0))})
 
 
 func save() -> void:
 	if player:
 		var p := player.global_position
 		state.position = [p.x, p.y, p.z]
-	Saves.save_slot(SLOT, {"legacy": state, "sim": Sim.save_data()}, {"quest_index": int(state.get("quest_index", 0)), "time": float(state.get("time", 9.0))})
+	Saves.save_slot(slot(), {"legacy": state, "sim": Sim.save_data()}, {"quest_index": int(state.get("quest_index", 0)), "time": float(state.get("time", 9.0))})
 
 
 func load_save() -> bool:
-	var result: Dictionary = Saves.load_slot(SLOT) if Saves.has_slot(SLOT) else Saves.load_legacy()
+	var result: Dictionary = Saves.load_slot(slot()) if open_mode() or Saves.has_slot(SLOT) else Saves.load_legacy()
 	if not bool(result.get("ok", false)):
 		push_warning("Save not loaded: " + str(result.get("error", "")))
 		return false
@@ -191,6 +206,16 @@ func begin_sim() -> void:
 	if Sim.world == null:
 		Sim.new_world(int(state.get("world_seed", 1)))
 		Sim.world.clock.set_hour(float(state.get("time", 9.0)))
+	if open_mode():
+		# The slice has its own books; WeatherSystem's daily roll is overridden by it.
+		if state.has("open"): OpenRules.migrate(state.open)
+		else: state.open = OpenRules.new_state()
+		Sim.clear_systems()
+		Sim.register_system(OpenEstate.new())
+		OpenEstate.set_weather(Sim.world, OpenEstate.day(Sim.world))
+		Sim.world.flags.estate = {"cash": 0, "debt": 0, "stage": 0, "count": 0, "remaining": 0, "done": {}, "active": "", "floors": 0, "workers": 0, "builders": 0, "shift": ""}
+		Sim.running = true
+		return
 	Estate.prepare(Sim.world,int(state.quest_index))
 	Sim.running = true
 

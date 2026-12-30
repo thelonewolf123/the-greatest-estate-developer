@@ -16,6 +16,11 @@ var solids := StaticBody3D.new()
 var detail := false
 var walkers: Array = []
 var elapsed := 0.0
+## The open-world slice starts with mud streets, dark lanterns and its own
+## townspeople; OpenTown switches these.
+var crowd := true
+var street_mats: Array[ShaderMaterial] = []   ## [Market Street and square, every other street]
+var street_lamps: Array[OmniLight3D] = []
 
 func _ready() -> void:
 	name = "Frontera"
@@ -48,7 +53,7 @@ func _block(p: Vector3, size: Vector3, color: Color) -> void:
 	_piece(p,size,color)
 	_solid(p,size)
 
-func _light(p: Vector3, radius: float, power: float) -> void:
+func _light(p: Vector3, radius: float, power: float) -> OmniLight3D:
 	var lamp := OmniLight3D.new()
 	lamp.position = frame*p
 	lamp.light_color = Color("#ffbd75")
@@ -59,6 +64,7 @@ func _light(p: Vector3, radius: float, power: float) -> void:
 	lamp.distance_fade_length = 10
 	lamp.shadow_enabled = false
 	add_child(lamp)
+	return lamp
 
 func _sign(p: Vector3, title: String, width: float) -> void:
 	_piece(p,Vector3(width,.69,.12),BRASS)
@@ -399,7 +405,12 @@ func _streets() -> void:
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
+uniform float mud = 0.0;
+uniform float wet = 0.0;
 varying vec2 road;
+float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.54); }
+float blot(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
 void vertex(){ road=(MODEL_MATRIX*vec4(VERTEX,1.)).xz; }
 void fragment(){
  vec2 uv=road*vec2(1.9,3.0);
@@ -411,9 +422,18 @@ void fragment(){
  float fade=1.-smoothstep(9.,36.,length(VERTEX));
  ALBEDO=mix(vec3(.42,.385,.34),mix(vec3(.22,.2,.18),vec3(.41,.38,.35)+.13*n,seam),fade);
  ROUGHNESS=.95;
+ // Mud over the old stones: ruts along the longer way, puddles in the blots.
+ float n1=blot(road*.55)*.6+blot(road*1.9)*.4;
+ float cover=smoothstep(1.02-mud*1.06,1.18-mud*1.06,n1+.02);
+ float puddle=smoothstep(.60,.68,blot(road*.34+7.))*cover*(.45+.55*wet);
+ vec3 dirt=mix(vec3(.19,.125,.075),vec3(.33,.235,.15),n1)*(1.-.3*wet);
+ ALBEDO=mix(ALBEDO,mix(dirt,vec3(.17,.17,.165),puddle),cover);
+ ROUGHNESS=mix(ROUGHNESS,mix(.93,.12,puddle),cover);
 }"""
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	for i in 2:
+		var each := ShaderMaterial.new()
+		each.shader = shader
+		street_mats.append(each)
 	var paths: Array = Game.world.meta.streets
 	for i in paths.size():
 		var rect: Array = paths[i]
@@ -421,7 +441,8 @@ void fragment(){
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(rect[2],rect[3])
 		road.mesh = plane
-		road.material_override = mat
+		road.name = "Street_%d" % i
+		road.material_override = street_mats[0 if i < 2 else 1]
 		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		road.position = Vector3(rect[0],(9 if rect[0]<-200 else 6)+.008+i*.00045,rect[1])
 		add_child(road)
@@ -440,7 +461,7 @@ void fragment(){
 			_piece(p+Vector3.UP*1.8,Vector3(.16,3.6,.16),TIMBER)
 			_piece(p+Vector3.UP*3.6,Vector3(.85,.2,.85),TIMBER)
 			_piece(p+Vector3.UP*3.15,Vector3(.48,.67,.48),GLASS)
-			_light(p+Vector3.UP*3,6,1.2)
+			street_lamps.append(_light(p+Vector3.UP*3,6,1.2))
 	for loc in [Vector3(-56,6,31),Vector3(33,6,-74),Vector3(-278,9,-127)]:
 		var well := preload("res://assets/models/village/well.glb").instantiate()
 		add_child(well)
@@ -509,7 +530,7 @@ func _process(delta: float) -> void:
 			var on_duty := (hour>=7 and hour<18) if i in [7,8] else (hour>=6 and hour<22)
 			if i==9: on_duty = hour>=6 or hour<2
 			if i==10: on_duty = true
-			actor.visible = on_duty and actor.position.distance_squared_to(cam.global_position)<3600
+			actor.visible = crowd and on_duty and actor.position.distance_squared_to(cam.global_position)<3600
 			actor.set_paused(not actor.visible)
 
 func _tunnel() -> void:

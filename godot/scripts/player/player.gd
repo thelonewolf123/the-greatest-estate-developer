@@ -40,6 +40,8 @@ var swing_time := 0.0
 var struck := false
 var connected := false
 var quiet := false
+var fight: OpenFight = null       ## the open world's swordplay; null in Season One
+var pace_scale := 1.0            ## mud, paving or a heavy load (set by OpenSite)
 var _dead := false
 var _coyote := 0.0
 var _jump_buffer := 0.0
@@ -164,11 +166,11 @@ func _physics_process(delta: float) -> void:
 		var horiz := Vector3(velocity.x, 0.0, velocity.z)
 		if wish.length_squared() > 0.001 and _dash_time <= 0.0:
 			var accel := ACCEL_GROUND if is_on_floor() else ACCEL_AIR
-			horiz = horiz.move_toward(wish * move_speed * (.32 if quiet else 1.48 if Input.is_action_pressed("sprint") else 1.0) * (1.3 if Powers.active("energy") else 1.0), accel * delta)
+			horiz = horiz.move_toward(wish * move_speed * (.32 if quiet else 1.48 if Input.is_action_pressed("sprint") else 1.0) * (1.3 if Powers.active("energy") else 1.0) * pace_scale * (fight.pace() if fight else 1.0), accel * delta)
 			if not _dead:
 				if camera_rig != null and camera_rig.in_eyes():
 					body.rotation.y = camera_rig.yaw
-				elif swing_length == 0:
+				elif swing_length == 0 and not (fight and (fight.guard or fight.busy())):
 					_face_move(wish, delta)
 		else:
 			var decel := FRICTION if (is_on_floor() or input_locked or _dead) else ACCEL_AIR * 0.5
@@ -203,6 +205,7 @@ func _physics_process(delta: float) -> void:
 		elif velocity.y < 0.0:
 			velocity.y = 0.0
 
+	_swim(delta)
 	move_and_slide()
 
 	if was_air and is_on_floor() and fall_speed > 6.0 and not _dead:
@@ -216,6 +219,21 @@ func _physics_process(delta: float) -> void:
 
 	if not _dead and global_position.y < -40.0:
 		teleport(respawn_point)
+
+
+## Deep water carries Lloyd at the surface instead of letting him walk the bed.
+func _swim(delta: float) -> void:
+	if Game.world == null or _dead: return
+	var depth: float = Game.world.water_level - global_position.y
+	if depth < 1.05: return
+	velocity.y = move_toward(velocity.y, clampf((depth - 1.2) * 4.0, -1.0, 3.2), 60.0 * delta)
+	velocity.x *= pow(.12, delta)
+	velocity.z *= pow(.12, delta)
+	var flat := Vector2(velocity.x, velocity.z).limit_length(3.4)
+	velocity.x = flat.x
+	velocity.z = flat.y
+	_coyote = 0.0
+	if Input.is_action_pressed("jump"): velocity.y = 3.4
 
 
 func _process(delta: float) -> void:
@@ -256,6 +274,9 @@ func _face_move(wish: Vector3, delta: float) -> void:
 
 
 func _handle_dash() -> void:
+	if fight:
+		fight.dodge()
+		return
 	var dash_id := "footwork" if _has_skill("footwork") else ""
 	if dash_id == "" or _dash_cool > 0.0 or not Input.is_action_just_pressed("dash"):
 		return
@@ -359,8 +380,8 @@ func cooldown_left(id: String) -> float:
 
 
 func _handle_powers() -> void:
-	if building():
-		return
+	if building() or Game.open_mode():
+		return                     # the open world has its own survey lens (OpenSite)
 	if Input.is_action_just_pressed("skill") and _has_skill("survey") and _skill_cool <= 0:
 		if Game.spend_mana(_skill_num("survey","mana",6)):
 			_skill_cool = _skill_num("survey","cooldown",4)
@@ -393,6 +414,9 @@ func _handle_attack() -> void:
 			return
 		swing_length = 0
 		lloyd.play("Idle",.04)
+	if fight and fight.armed():
+		if Input.is_action_just_pressed("attack"): fight.attack_pressed()
+		return
 	if _attack_cool > 0.0 or not Input.is_action_pressed("attack"):
 		return
 	var info := Data.skill("shovel")
@@ -507,8 +531,8 @@ func facing() -> Vector3:
 var _switch_cool := 0.0
 
 func _handle_lock_on() -> void:
-	if building():
-		return
+	if building() or fight:
+		return                     # the open world guards with this key (OpenFight)
 	_switch_cool = maxf(0.0, _switch_cool - get_physics_process_delta_time())
 	if camera_rig != null and is_instance_valid(camera_rig) and camera_rig.lock_target != null \
 			and not input_locked and not _dead and _switch_cool <= 0.0:
@@ -604,7 +628,7 @@ func _tick_lock_on() -> void:
 
 
 func _regen(delta: float) -> void:
-	if _dead or _since_attack < REGEN_DELAY:
+	if fight or _dead or _since_attack < REGEN_DELAY:
 		return
 	var mana_max: float = float(Game.state.get("mana_max", 60.0))
 	var mana: float = float(Game.state.get("mana", 0.0))
@@ -617,6 +641,12 @@ func _on_damaged(_amount: float) -> void:
 	Inputs.rumble(0.45, 0.7, 0.18)
 	if camera_rig != null and is_instance_valid(camera_rig):
 		camera_rig.shake(0.25)
+
+
+## Something swung at Lloyd: dodge, parry and guard get their say first.
+func take_blow(amount: float, who: Node3D) -> void:
+	if fight: fight.take_blow(amount, who)
+	else: Game.damage(amount)
 
 
 func _on_died() -> void:

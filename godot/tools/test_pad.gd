@@ -35,9 +35,11 @@ func _ready() -> void:
 	var second := focused()
 	await pad(JOY_BUTTON_DPAD_UP)
 	check(second != "New Game" and focused() == "New Game", "A D-pad moves through the title buttons")
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	check(focused() == "Season One", "A the linear campaign is one press down (%s)" % focused())
 	await pad(JOY_BUTTON_A)
 	await f(20)
-	check(not main.menus.is_open(), "A pad A starts a new game")
+	check(not main.menus.is_open() and G.mode == "season", "A pad A starts Season One")
 	check(Inputs.mode == "gamepad", "A input mode switched to gamepad")
 	for i in 900:
 		if main.dialogue.is_open(): break

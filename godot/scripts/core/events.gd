@@ -9,6 +9,7 @@ signal dialogue_line_shown(line: Dictionary)   ## for voice playback
 signal choice_made(id: String)
 signal collected(kind: String, at: Vector3)
 signal enemy_killed(kind: String, at: Vector3)
+signal enemy_blocked(enemy: Node)               ## a blow glanced off its armour
 signal player_damaged(amount: float)
 signal player_died
 signal player_respawned

@@ -2,7 +2,7 @@
 
 [City plan](city-journal.png) · [Market](city-market.png) · [Copper Stag](city-bar.png) · [Manor](city-manor.png) · [Great hall](city-hall.png)
 
-Run the Godot project with `godot --path godot` from the repository root and choose New Game. The React game and the prebuilt site are separate.
+Run the Godot project with `godot --path godot` from the repository root and choose Season One (New Game starts [The First Instalment](first-instalment.md)). The React game and the prebuilt site are separate.
 
 The 1,200 m square has north at the top and the commons at the origin. The eastern road follows the direction specified in the supplied Season 1 captions. Other bearings, distances, the western town and the landscape are level design choices. Travel is compressed. Roads, the mine and the settlement already exist when the game starts. The mine is a roofed passage with its entrance at the west end.
 

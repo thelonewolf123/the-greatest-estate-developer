@@ -1859,7 +1859,9 @@ func _hurt_target(amount: float) -> void:
 	if _prey_ok():
 		prey.call("take_hit", amount, "beast", self)
 		return
-	Game.damage(amount)
+	var p := _player()
+	if p != null and p.has_method("take_blow"): p.call("take_blow", amount, self)
+	else: Game.damage(amount)
 
 
 # --- projectiles ------------------------------------------------------------

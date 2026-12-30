@@ -13,6 +13,9 @@ const MAX_BLOCKS := 4000
 const MAX_LANTERN_LIGHTS := 12
 ## Each morning's delivery from the estate's woodlot, quarry and kilns.
 const DAILY := {"timber": 12, "stone": 8, "clay": 6, "straw": 6, "glass": 2}
+## The open world has no achievements, only Javier.
+const REMARKS := {1: [["Javier", "What is it, sir?"], ["Lloyd", "It's a start."]], 10: [["Javier", "Ten. The neighbours are asking whether it's art."]], 25: [["Javier", "It has a shape now. I'm not saying which."]],
+	50: [["Javier", "Your father asked if that's a second manor. I said I'd look into it."]], 100: [["Javier", "A hundred blocks, sir, and none of them have fallen on anyone. I've written home about it."]], 250: [["Lloyd (thought)", "Two hundred and fifty. Nobody asked for it, nobody's paying for it, and I haven't sat down since breakfast. I might be happy."]]}
 const MILESTONES := {
 	1: "Achievement • First Block. From hooligan to homeowner in one click.",
 	10: "Achievement • Ten Blocks. Javier has started calling it ‘the incident’.",
@@ -79,6 +82,7 @@ static func get_instance() -> Builder:
 
 
 func unlocked() -> bool:
+	if Game.open_mode(): return Game.state.open.works.floor.st == "done"
 	return Game.flag("ondol") or bool(_state().get("unlocked", false))
 
 
@@ -370,7 +374,7 @@ func dig(from: Vector3, dir: Vector3) -> bool:
 
 func toggle() -> void:
 	if not active and not unlocked():
-		Events.toast.emit("Estate Builder unlocks when the Copper Stag’s floor is warm. Finish the Ondol first.")
+		Events.toast.emit("The builders' yard opens once the Copper Stag's floor is warm" if Game.open_mode() else "Estate Builder unlocks when the Copper Stag’s floor is warm. Finish the Ondol first.")
 		return
 	active = not active
 	_ui.visible = active
@@ -381,7 +385,9 @@ func toggle() -> void:
 		_refresh_ui()
 		if not bool(_state().get("taught", false)):
 			_state().taught = true
-			Events.subtitles_requested.emit(Data.resolve_lines([
+			if Game.open_mode():
+				Events.subtitles_requested.emit(Data.resolve_lines([{"s": "Lloyd (thought)", "t": "Blocks. One metre each way, honest corners. %s sets one down, %s knocks it out again, and the wheel picks the stuff." % [Inputs.label("lock_on"), Inputs.label("attack")]}]))
+			else: Events.subtitles_requested.emit(Data.resolve_lines([
 				{"s": "System", "t": "Estate Builder • Look at the ground and press %s to place a block. %s knocks one out and refunds it." % [Inputs.label("lock_on"), Inputs.label("attack")]},
 				{"s": "Lloyd (thought)", "t": "One-metre blocks on a grid. Honestly, it’s the most sensible building code in this world."},
 			]))
@@ -517,7 +523,8 @@ func _place(cell: Vector3i, t: int) -> void:
 	_refresh_ui()
 	var placed := int(_state().placed)
 	if MILESTONES.has(placed):
-		Events.subtitles_requested.emit(Data.resolve_lines([{"s": "System", "t": MILESTONES[placed]}]))
+		var said: Array = REMARKS[placed].map(func(l): return {"s": l[0], "t": l[1]}) if Game.open_mode() else [{"s": "System", "t": MILESTONES[placed]}]
+		Events.subtitles_requested.emit(Data.resolve_lines(said))
 		Events.sfx.emit("unlock", Vector3.INF)
 	if Blocks.def(t).id == "glass" and not bool(_state().get("glass_joke", false)):
 		_state().glass_joke = true

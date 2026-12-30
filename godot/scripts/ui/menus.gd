@@ -57,6 +57,7 @@ var _journal_objective: Label
 var _rp_status: Label
 var _rp_status_title: Label
 var _rp_status_sep: HSeparator
+var _journal_done: Label
 var _journal_quests: VBoxContainer
 var _journal_people: ScrollContainer
 var _journal_people_list: VBoxContainer
@@ -107,6 +108,8 @@ func _process(_delta: float) -> void:
 
 
 func is_open() -> bool:
+	var book := get_tree().get_first_node_in_group("open_book") if is_inside_tree() else null
+	if book and book.is_open(): return true
 	return _vis(_title) or _vis(_pause) or _vis(_journal) \
 		or _vis(_settings_panel) or _vis(_credits) or _vis(_confirm)
 
@@ -320,7 +323,7 @@ func _rebuild_title_buttons() -> void:
 	_title_first = null
 	_title_new_button = null
 
-	if Game.has_save():
+	if Game.has_open_save():
 		var cont := _menu_button("Continue", _on_continue)
 		_title_buttons.add_child(cont)
 		_title_first = cont
@@ -330,6 +333,7 @@ func _rebuild_title_buttons() -> void:
 	_title_new_button = new_game
 	if _title_first == null:
 		_title_first = new_game
+	_title_buttons.add_child(_menu_button("Continue Season One" if Game.has_save() else "Season One", _on_season))
 
 	_title_buttons.add_child(_menu_button("Settings", _on_settings_from_title))
 	_title_buttons.add_child(_menu_button("Credits", _on_credits))
@@ -350,14 +354,22 @@ func show_title() -> void:
 
 
 func _on_continue() -> void:
+	Game.mode = "open"
 	_start(false)
 
 
 func _on_new_game() -> void:
-	if Game.has_save():
+	if Game.has_open_save():
 		_show_confirm()
 	else:
+		Game.mode = "open"
 		_start(true)
+
+
+## The earlier, linear campaign, in its own save slot.
+func _on_season() -> void:
+	Game.mode = "season"
+	_start(not Game.has_save())
 
 
 func _start(new_game: bool) -> void:
@@ -524,8 +536,8 @@ func _build_journal() -> void:
 	_rp_status_sep = HSeparator.new()
 	left.add_child(_rp_status_sep)
 
-	var done := _label("Completed quests", 18, ACCENT)
-	left.add_child(done)
+	_journal_done = _label("Completed quests", 18, ACCENT)
+	left.add_child(_journal_done)
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(340.0, 120.0)
@@ -660,9 +672,18 @@ func _map_icon(glyph: String, size: int, color: Color) -> Label:
 	return icon
 
 
-func open_journal(from_pause := false) -> void:
+func open_journal(from_pause := false, map_only := false) -> void:
 	if not _playing:
 		return
+	if Game.open_mode():
+		var book := get_tree().get_first_node_in_group("open_book")
+		if book and not map_only:
+			_hide_screens()
+			_pause_game()
+			book.open(self)
+			return
+		for extra in [_system_button, _story_button, _journal_people_button, _rp_status_title, _rp_status, _rp_status_sep, _journal_done, _journal_quests]:
+			extra.visible = false
 	_journal_return = "pause" if from_pause else "play"
 	_hide_screens()
 	_journal.visible = true
@@ -673,6 +694,12 @@ func open_journal(from_pause := false) -> void:
 
 func _on_journal_from_pause() -> void:
 	open_journal(true)
+
+
+## The open world's book hands the screen back here when it closes.
+func book_closed() -> void:
+	_hide_all()
+	_resume()
 
 
 func close_journal() -> void:
@@ -1386,6 +1413,7 @@ func _cancel_confirm() -> void:
 
 func _on_confirm_yes() -> void:
 	_confirm.visible = false
+	Game.mode = "open"
 	_start(true)
 
 
@@ -1426,6 +1454,14 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_menu() -> void:
+	var book := get_tree().get_first_node_in_group("open_book")
+	if book and book.is_open():
+		book.close()
+		return
+	var board := get_tree().get_first_node_in_group("open_board")
+	if board and board.is_open():
+		board.close()
+		return
 	if _vis(_confirm):
 		_cancel_confirm()
 		return
@@ -1448,6 +1484,12 @@ func _on_menu() -> void:
 
 
 func _on_journal_action() -> bool:
+	var book := get_tree().get_first_node_in_group("open_book")
+	if book and book.is_open():
+		book.close()
+		return true
+	var board := get_tree().get_first_node_in_group("open_board")
+	if board and board.is_open(): return true
 	if _vis(_journal):
 		close_journal()
 		return true
@@ -1462,6 +1504,10 @@ func _on_journal_action() -> bool:
 
 ## Returns true when something was dismissed.
 func _on_back() -> bool:
+	var book := get_tree().get_first_node_in_group("open_book")
+	if book and book.is_open():
+		book.close()
+		return true
 	if _vis(_confirm):
 		_cancel_confirm()
 		return true

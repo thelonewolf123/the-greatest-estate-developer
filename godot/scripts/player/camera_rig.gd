@@ -35,7 +35,7 @@ func _ready() -> void:
 	spring = SpringArm3D.new()
 	spring.name = "SpringArm"
 	spring.spring_length = 6.5
-	spring.collision_mask = 1
+	spring.collision_mask = 129    # the ground and walls, and open doors in the open world
 	spring.margin = 0.3
 	var sphere := SphereShape3D.new()
 	sphere.radius = 0.25
@@ -102,6 +102,12 @@ func _process(delta: float) -> void:
 		# interpolated transform the renderer draws.
 		var want := _follow_point() + Vector3.UP * (1.64-_lower if eyes else FOLLOW_HEIGHT)
 		var fov := 74.0 if eyes else 63.0
+		if not eyes and Game.open_mode() and is_instance_valid(focus) and not focus is Enemy:
+			# Conversations in the open world: move in on whoever is speaking.
+			var gap := Vector2(focus.global_position.x - want.x, focus.global_position.z - want.z).length()
+			var slide := clampf(1.0 - 1.9 / maxf(gap, .1), 0.0, .85)
+			want = want.lerp(focus.global_position + Vector3.UP * (FOLLOW_HEIGHT + .12), slide)
+			fov = 50.0
 		if eyes and Input.is_action_pressed("sprint") and (target as CharacterBody3D).velocity.length() > 6:
 			fov += 5
 		camera.fov = lerpf(camera.fov,fov,1-exp(-8*delta))
@@ -140,7 +146,13 @@ func _frame_scene(delta: float) -> void:
 		var dist := to.length()
 		if dist > 0.3:
 			var k := 1.0 - exp(-SCENE_RATE * delta)
-			yaw = lerp_angle(yaw, atan2(-to.x, -to.z) + SCENE_SIDE, k)
+			var side := SCENE_SIDE
+			if Game.open_mode() and not focus is Enemy:
+				if focus != _side_for:
+					_side_for = focus
+					_side = _clear_side(atan2(-to.x, -to.z))
+				side = _side
+			yaw = lerp_angle(yaw, atan2(-to.x, -to.z) + side, k)
 			# Look up at a creature that towers over Lloyd (the boss).
 			var tall := 0.0
 			if focus is Enemy:
@@ -149,8 +161,45 @@ func _frame_scene(delta: float) -> void:
 			length = clampf(dist * 0.8 + 2.4, 3.6, SCENE_LENGTH) if not (focus is Enemy) else 6.5
 	elif focus != null and not is_instance_valid(focus):
 		focus = null
+	if focus == null:
+		_side_for = null
 	if spring != null:
 		spring.spring_length = 0.0 if in_eyes() else lerpf(spring.spring_length, length, 1.0 - exp(-4.0 * delta))
+
+
+var _side_for: Node3D = null
+var _side := SCENE_SIDE
+
+
+## Which shoulder to look over: the first one with no post, wall or door between
+## the lens and the two people talking.
+func _clear_side(line: float) -> float:
+	var space := get_world_3d().direct_space_state
+	var them := focus.global_position + Vector3.UP * 1.5
+	var us := target.global_position + Vector3.UP * 1.3
+	var skip: Array[RID] = []
+	for node: Node in [target, focus]:
+		if node is CollisionObject3D: skip.append((node as CollisionObject3D).get_rid())
+	var best := SCENE_SIDE
+	var best_score := -1.0
+	for side: float in [SCENE_SIDE, -SCENE_SIDE, .95, -.95, 1.5, -1.5]:
+		var back := Basis(Vector3.UP, line + side) * Vector3(0, .14, 1).normalized()
+		var from := us.lerp(them, .4) + Vector3.UP * .25
+		var reach := 4.2
+		var wall := PhysicsRayQueryParameters3D.create(from, from + back * reach, 129, skip)
+		var hit := space.intersect_ray(wall)
+		if not hit.is_empty(): reach = maxf(.3, from.distance_to(hit.position) - .3)
+		var lens := from + back * reach
+		var score := reach / 4.2
+		for wide: float in [-.35, 0.0, .35]:
+			var at := them + Basis(Vector3.UP, line + side) * Vector3(wide, 0, 0)
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(lens, at, 129, skip)).is_empty(): score += .5
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(lens, us, 129, skip)).is_empty(): score += .4
+		score -= absf(side) * .12
+		if score > best_score + .05:
+			best_score = score
+			best = side
+	return best
 
 
 ## On a controller, when the player is running and has left the right stick
