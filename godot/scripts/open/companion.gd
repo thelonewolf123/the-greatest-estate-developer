@@ -15,6 +15,8 @@ var _path := PackedVector3Array()
 var _repath := 0.0
 var _stuck := 0.0
 var _settled := false
+var _heading := Vector3.ZERO    ## the way Lloyd last walked
+var _side := 1.0                ## which side of Lloyd Javier keeps to
 var _still := 0.0
 var _last := Vector3.ZERO
 var _strike := 0.0
@@ -158,14 +160,26 @@ func _physics_process(delta: float) -> void:
 		gap = .7
 		speed_cap = 7.5
 	elif post == Vector3.INF:
-		# At Lloyd's shoulder as the camera sees it, never in front of the lens.
-		var moving := Vector2(p.velocity.x, p.velocity.z).length() > .5
-		var right: Vector3 = p.camera_rig.right_flat() if p.camera_rig else p.facing().cross(Vector3.UP)
-		goal = p.global_position + right * 1.7 + (p.camera_rig.forward_flat() if p.camera_rig else p.facing()) * (.1 if moving else .5)
-		var settled := _settled and not moving and global_position.distance_to(p.global_position) < 3.4 and not OpenFolk.blocks_view(global_position)
-		gap = 9.0 if settled else .5 if not moving else 1.1
-		_settled = settled or (not moving and Vector2(goal.x - global_position.x, goal.z - global_position.z).length() < .6)
-		speed_cap = clampf(Vector2(p.velocity.x, p.velocity.z).length() * 1.05, 2.6, 12.0)
+		# A step behind Lloyd and to one side of the way he is walking. The goal follows
+		# where he walks, never where the camera looks, so turning on the spot doesn't
+		# send Javier round him in circles. When Lloyd stops, Javier stops, unless he is
+		# standing on top of him or has fallen behind.
+		var vel := Vector2(p.velocity.x, p.velocity.z)
+		var moving := vel.length() > .5
+		if moving: _heading = Vector3(vel.x, 0, vel.y).normalized()
+		elif _heading == Vector3.ZERO: _heading = p.facing()
+		var side_axis := _heading.cross(Vector3.UP)
+		var rel := global_position - p.global_position
+		var across := rel.dot(side_axis)
+		if absf(across) > .3: _side = signf(across)
+		goal = p.global_position - _heading * .8 + side_axis * _side * 1.2
+		var d := Vector2(rel.x, rel.z).length()
+		if not moving:
+			gap = 99.0 if d > 1.3 and d < 4.5 and not OpenFolk.blocks_view(global_position) else .4
+		else:
+			gap = .6
+		_settled = not moving and gap > 9.0
+		speed_cap = clampf(vel.length() * 1.1, 2.6, 12.0)
 	var to := goal - global_position
 	var flat := Vector3(to.x, 0, to.z)
 	var far := flat.length()
