@@ -16,7 +16,7 @@ UP = np.array([0, 1.0, 0])
 
 # --- colour -----------------------------------------------------------------------------
 # Average brightness (linear) of the pictures that are meant to be dyed.
-NEUTRAL = {"smooth": .62, "linen": .52, "brass": .45, "paint": .50, "crust": .50, "straw": .42, "wicker": .30, "clay": .24, "leather": .16}
+NEUTRAL = {"smooth": (.683, .655, .587), "linen": (.652, .600, .483), "brass": (.634, .608, .542), "paint": (.540, .519, .471), "plaster": (.679, .605, .452), "crust": (.438, .263, .112), "straw": (.214, .159, .067), "wicker": (.130, .089, .048), "clay": (.197, .097, .064), "leather": (.157, .078, .038)}
 
 def tn(v=1.0):
     """Tint that makes the picture v times as bright."""
@@ -30,7 +30,7 @@ def vary(m, v=1.0, s=.16, hue=.035):
 def dye(h, skin="smooth", v=1.0):
     """Tint that turns a neutral picture into the colour h ('#rrggbb')."""
     c = hexc(h) if isinstance(h, str) else np.asarray(h, float); c = np.where(c < .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
-    return np.clip(np.sqrt(c * v / NEUTRAL.get(skin, .5)) / 2, 0, 1)
+    return np.clip(np.sqrt(c * v / np.asarray(NEUTRAL.get(skin, .5))) / 2, 0, 1)
 
 BLUE, RED, GREEN, GOLD = "#2a5575", "#8a2f2b", "#3f5c40", "#c9973f"
 PEWTER, SILVER, COPPER, BRASS = "#9b9a94", "#c9c9c6", "#b5673a", "#c39a4e"
@@ -40,7 +40,10 @@ CREAM, UNDYED, BURLAP = "#e6dcc4", "#c4b594", "#9c8762"
 # How far each picture is dimmed for furniture. The oak picture is silvery outdoor timber;
 # indoors it is oiled and smoked.
 KEEP = {"oak": .62}
+CUT = np.sqrt(np.array([.262, .238, .196]) / np.array([.140, .106, .072]))
 LOW = 1.0                  # below 1, round things get fewer sides: see coarse()
+
+def few(n, least=1): return n if LOW >= .99 else max(least, round(n * LOW * .8))
 
 class coarse:
     """with coarse(.6): ...   for crockery on a far shelf."""
@@ -54,7 +57,8 @@ class coarse:
 
 class Mesh(KitMesh):
     def tris(self, p, n, uv, skin, tint=(.5, .5, .5), grime=0.0):
-        if skin in KEEP: tint = np.asarray(tint, float) * math.sqrt(KEEP[skin])
+        if skin == "cut": skin, tint = "gravel", np.clip(np.asarray(tint, float) * CUT, 0, 1)      # one dressed stone, no joints in the picture
+        if skin in KEEP: tint = np.asarray(tint, float) * np.sqrt(KEEP[skin])
         KitMesh.tris(self, p, n, uv, skin, tint, grime)
 
     def lathe(self, profile, segs=16, *a, **k):
@@ -69,7 +73,9 @@ class Mesh(KitMesh):
     def tube(self, path, radius=.02, segs=8, *a, **k): return KitMesh.tube(self, path, radius, max(3, round(segs * LOW)) if LOW < 1 else segs, *a, **k)
 
     def box(self, at, size, *a, **k):
-        q = sorted(size); return self.bar(at, size, *a, **k) if q[2] > 1.3 * q[1] or q[1] < .25 else KitMesh.box(self, at, size, *a, **k)
+        q = sorted(size)
+        if LOW < .8 and q[1] < .07 and q[2] < 1.2: return self.slab(at, size, a[0] if a else k.get("skin", "oak"), a[1] if len(a) > 1 else k.get("tint", (.5, .5, .5)), a[2] if len(a) > 2 else k.get("rot"), a[4] if len(a) > 4 else k.get("grain"), open=k.get("open", ()))
+        return self.bar(at, size, *a, **k) if q[2] > 1.3 * q[1] or q[1] < .25 else KitMesh.box(self, at, size, *a, **k)
 
 
 # --- shapes the props share --------------------------------------------------------------
@@ -94,7 +100,7 @@ def shades(D, base, spot, freq=2.0, seed=0, lo=.45, hi=.65):
     return np.asarray(base) * (1 - k) + np.asarray(spot) * k
 
 def disc(m, y, r, skin="oak", tint=(.5, .5, .5), segs=12, at=(0, 0, 0), grime=0.0):
-    m.lathe([(r, y), (0.0001, y)], segs, skin, tint, at, grime=grime)
+    segs = max(8, round(segs * LOW)); a = np.linspace(0, tau, segs + 1)[:-1]; m.flat(np.stack([at[0] + np.cos(a) * r, np.full(segs, at[1] + y), at[2] + np.sin(a) * r], 1), (0, 1, 0), skin, tint)
 
 def round_boards(m, y, r, n, skin="oak", v=1.0, thick=.02, at=(0, 0, 0), up=True):
     """A round lid made of n boards."""
@@ -130,9 +136,22 @@ def nails(m, spots, r=.008, way="z"):
         q = {"z": rot_x(pi / 2), "y": None, "x": rot_z(-pi / 2)}[way]
         m.lathe([(r, 0), (r * .8, r * .5), (.0001, r * .7)], 5, "iron", vary(m, .8), p, q)
 
+def tongue(m, at, h, w, lean=0.0, yaw=0.0, phase=0.0, core=True):
+    """One tongue of a fire: an orange sheet that licks to a point, with a bright heart before and behind it."""
+    t = np.linspace(0, 1, 7); wd = w * np.sin(pi * np.clip(t * .9 + .1, 0, 1)) ** .8 * (1 - t ** 3) ; cx = lean * t ** 1.5 + w * .28 * np.sin(t * 5.0 + phase) * t
+    for k, (sk, a, b, z) in enumerate((("ember", 1.0, 1.0, 0.0), ("flame", .42, .55, .008), ("flame", .42, .55, -.008)) if core else (("ember", 1.0, 1.0, 0.0),)):
+        P = np.stack([np.column_stack([cx * (.9 if k else 1) + s * wd * a / 2, t * h * b + (.01 if k else 0), np.full(7, z)]) for s in (-1, 1)])
+        with m.push(at, rot_y(yaw)): 
+            for f in ((False, True) if k == 0 else (k == 2,)): m.grid(P, P[..., :2] * .10 + phase, sk, flip=f)
+
 def flame(m, at, h=.05, power=None, fat=.34):
     m.lathe([(.0002, 0), (h * fat * .8, h * .14), (h * fat, h * .3), (h * fat * .55, h * .62), (.0002, h)], 6, "flame", at=at)
     if power: m.lamp((at[0], at[1] + h * .7, at[2]), power)
+
+def pane(m, at, w, h, skin="oak", tint=(.5, .5, .5), rot=None, n=2, k=3):
+    """A flat board facing +Z, cut into n by k so soft light has points to land on. Its edge may sit behind a frame."""
+    U, V = np.meshgrid(np.concatenate([[-w / 2], np.linspace(-w / 2 + .03, w / 2 - .03, n), [w / 2]]), np.concatenate([[-h / 2], np.linspace(-h / 2 + .03, h / 2 - .03, k), [h / 2]]), indexing="ij"); o = m.rng.random(2) * 7
+    with m.push(at, rot): m.grid(np.stack([U, V, 0 * U], 2), np.stack([V + o[0], U + o[1]], 2), skin, tint, flip=False)
 
 def turned(m, a, b, r, skin="oak", v=.9, segs=8, beads=True):
     """A lathe-turned leg from a up to b."""
@@ -145,19 +164,19 @@ def turned(m, a, b, r, skin="oak", v=.9, segs=8, beads=True):
 # --- barrels, boxes, sacks and baskets ------------------------------------------------------
 def barrel(seed=0, h=.9, r=.30, open_=False, fill=None, lying=False, v=1.0, staves=16):
     """fill: None, 'water', 'apples', 'ale', 'grain', 'fish'. lying: on its side along x."""
-    m = Mesh(seed + 11); n = staves; Y = np.linspace(0, h, 6); t = Y / h * 2 - 1
+    m = Mesh(seed + 11); low = LOW < .8; n = 11 if low else staves; k_ = 4 if low else 6; Y = np.linspace(0, h, k_); t = Y / h * 2 - 1
     R = r * (1 - .17 * t * t)
     for i in range(n):
         a0, a1 = i * tau / n + .006 / r, (i + 1) * tau / n - .006 / r; a = np.array([a0, a0 + .02, a1 - .02, a1]); d = np.array([-.006, 0, 0, -.006])
-        k = 1 + m.rng.uniform(-.006, .006); P = np.zeros((6, 4, 3)); o = m.rng.random(2) * 9
+        k = 1 + m.rng.uniform(-.006, .006); P = np.zeros((k_, 4, 3)); o = m.rng.random(2) * 9
         rr = R[:, None] * k + d; P[..., 0] = rr * np.cos(a); P[..., 2] = rr * np.sin(a); P[..., 1] = Y[:, None]
-        UV = np.stack([np.repeat(Y[:, None], 4, 1) + o[0], np.repeat((a * r)[None], 6, 0) + o[1]], 2)
+        UV = np.stack([np.repeat(Y[:, None], 4, 1) + o[0], np.repeat((a * r)[None], k_, 0) + o[1]], 2)
         g = np.clip(.5 - Y / h, 0, .4)[:, None].repeat(4, 1) + .1
         m.grid(P, UV, "oak", vary(m, v), True, g)
     top = R[-1]
     m.lathe([(top, h), (top - .018, h + .002), (top - .02, h - .05)], n, "oak", vary(m, v * 1.1), hard=80)
     m.lathe([(R[0] - .02, .04), (R[0] - .018, 0), (R[0], 0)], n, "oak", vary(m, v * .7), hard=80)
-    for y in (.045, .21, .30, h - .30, h - .21, h - .045):
+    for y in (.05, .25, h - .25, h - .05) if low else (.045, .21, .30, h - .30, h - .21, h - .045):
         q = np.interp(y, Y, R); hoop(m, q + .001, y, .034, .0045, slope=np.interp(y + .017, Y, R) - np.interp(y - .017, Y, R), segs=n)
     round_boards(m, .045, R[0] - .02, 5, "oak", v * .7, up=False)
     if not open_: round_boards(m, h - .04, top - .02, 6, "oak", v * 1.05); nails(m, [(.05, h - .028, .1)], .02, "y")
@@ -178,7 +197,7 @@ def _heap_(m, what, r, y0, y1, seed):
     size = {"apples": .085, "onions": .08, "cabbages": .2, "carrots": .1, "eggs": .055, "bread": .2, "leeks": .1, "pumpkins": .24, "turnips": .1, "fish": .12, "grain": .1, "pears": .09}[what]
     if what == "grain":
         blob(m, (0, y0, 0), (2.1 * r, (y1 - y0) * 1.6, 2.1 * r), "straw", dye("#c4a05c", "straw"), 6, 12, lump=.05); return
-    n = max(1, int((2 * r / size) ** 2 * .85)); rng = m.rng
+    n = max(1, int((2 * r / size) ** 2 * (.85 if LOW > .5 else .6))); rng = m.rng
     kinds = [_one(what, rng.integers(99)) for _ in range(4)]
     for layer in range(2):
         k = n if layer == 0 else int(n * .45); rr = r * (1 if layer == 0 else .62)
@@ -242,7 +261,7 @@ def _tray_(m, what, w, d, y0, y1):
 
 def sack(seed=0, h=.62, r=.24, state="tied", fill="grain", colour=BURLAP):
     """state: 'tied', 'open' (rolled down, showing what's in it), 'slumped' (tied, leaning)."""
-    m = Mesh(seed + 41); segs, sd = 18, int(m.rng.integers(1 << 20)); t = dye(colour, "linen", m.rng.uniform(.8, 1.1))
+    m = Mesh(seed + 41); segs, sd = 18 if LOW > .6 else 12, int(m.rng.integers(1 << 20)); t = dye(colour, "linen", m.rng.uniform(.8, 1.1))
     if state == "open": prof = [(.02, .004), (.82, 0), (1.0, .10), (1.08, .3), (1.05, .5), (1.0, .64)]
     else: prof = [(.02, .004), (.80, 0), (1.0, .10), (1.10, .28), (1.06, .48), (.88, .66), (.55, .79), (.24, .86), (.17, .885), (.26, .94), (.36, 1.0), (.20, .985)]
     prof = np.array(prof); ang = np.linspace(0, tau, segs + 1); lean = m.rng.uniform(.10, .3) if state == "slumped" else m.rng.uniform(0, .06); la = m.rng.uniform(0, tau)
@@ -268,7 +287,7 @@ def sack(seed=0, h=.62, r=.24, state="tied", fill="grain", colour=BURLAP):
     return m
 
 def basket(seed=0, r=.2, h=.2, fill=None, handle=True, oval=1.0, v=1.0):
-    m = Mesh(seed + 51); segs = 18; ang = np.linspace(0, tau, segs + 1)
+    m = Mesh(seed + 51); segs = 18 if LOW > .6 else 12; rim = 29 if LOW > .6 else 13; ang = np.linspace(0, tau, segs + 1)
     def wall(prof, flip=False):
         prof = np.asarray(prof, float); P = np.zeros((len(prof), segs + 1, 3))
         for i, (q, y) in enumerate(prof):
@@ -277,7 +296,7 @@ def basket(seed=0, r=.2, h=.2, fill=None, handle=True, oval=1.0, v=1.0):
         m.grid(P, np.stack([np.repeat((ang * r)[None], len(prof), 0), np.repeat(run[:, None], segs + 1, 1)], 2), "wicker", vary(m, v), True, .1, closed=True)
     wall([(.001, .004), (r * .74, .0), (r * .80, .01), (r * .92, h * .4), (r, h * .8), (r * 1.02, h)]); wall([(r * .99, h), (r * .96, h * .8), (r * .88, h * .4), (r * .76, .03), (.001, .03)])
     for k in range(2):                                     # a rim of two twisted withies
-        a = np.linspace(0, tau, 29); w = a * 9 + k * pi
+        a = np.linspace(0, tau, rim); w = a * 9 + k * pi
         m.tube(np.stack([np.cos(a) * (r * 1.005 + .009 * np.cos(w)) * oval, h + .009 * np.sin(w), np.sin(a) * (r * 1.005 + .009 * np.cos(w))], 1), .009, 5, "wicker", vary(m, v * .85), caps=False)
     if handle:
         a = np.linspace(0, pi, 11); H = np.stack([np.cos(a) * r * oval, h * .75 + np.sin(a) ** .8 * r * 1.35, 0 * a], 1)
@@ -498,8 +517,9 @@ def _haft(m, L, r=.016, v=1.5):
 def broom(seed=0):
     m = Mesh(seed + 201); 
     with m.push((0, .32, 0)): _haft(m, 1.05, .014)
-    for i in range(46):
-        a = i * 2.4; q = math.sqrt((i + .5) / 46); m.tube([(math.cos(a) * q * .028, .42, math.sin(a) * q * .028), (math.cos(a) * q * .05, .22, math.sin(a) * q * .05), (math.cos(a) * q * .11 + m.rng.uniform(-.01, .01), m.rng.uniform(0, .03), math.sin(a) * q * .07)], [.004, .003, .001], 3, "oak", vary(m, .9), caps=False)
+    nb = few(46)
+    for i in range(nb):
+        a = i * 2.4; q = math.sqrt((i + .5) / nb); m.tube([(math.cos(a) * q * .028, .42, math.sin(a) * q * .028), (math.cos(a) * q * .05, .22, math.sin(a) * q * .05), (math.cos(a) * q * .11 + m.rng.uniform(-.01, .01), m.rng.uniform(0, .03), math.sin(a) * q * .07)], [.004, .003, .001] if nb > 40 else [.007, .006, .002], 3, "oak", vary(m, .9), caps=False)
     for y in (.33, .39): hoop(m, .034, y, .014, .003, "linen", dye(BURLAP, "linen"), 8)
     return m
 
@@ -785,7 +805,7 @@ def bench(seed=0, L=2.0, h=.52, w=.36, v=1.0):
     return m
 
 def stool(seed=0, h=.46, r=.17, legs=3, v=1.0):
-    m = Mesh(seed + 431); m.lathe([(.0002, h - .045), (r * .95, h - .045), (r, h - .03), (r * .98, h - .004), (.0002, h - .010)], 14, "oak", vary(m, v * 1.2), wobble=.012, hard=50)
+    m = Mesh(seed + 431); m.lathe([(.0002, h - .045), (r * .95, h - .045), (r, h - .03), (r * .97, h - .004)], 14 if LOW > .7 else 22, "oak", vary(m, v * 1.2), hard=50); disc(m, h - .004, r * .975, "oak", vary(m, v * 1.25), 14 if LOW > .7 else 22)
     for i in range(legs):
         a = i * tau / legs + .5; turned(m, (math.cos(a) * r * 1.12, 0, math.sin(a) * r * 1.12), (math.cos(a) * r * .55, h - .035, math.sin(a) * r * .55), .024, v=v * .9, segs=7, beads=False)
     return m
@@ -867,10 +887,10 @@ def book(m, at, w, h, d, tint, rot=None, lean=0.0):
     """Upright, spine towards +Z. About 20 triangles."""
     x = w / 2; z = d / 2
     with m.push(at, (np.eye(3) if rot is None else rot) @ rot_z(lean)):
-        a = np.linspace(-1, 1, 4); P = np.stack([np.stack([a * x, np.full(4, y), z + .35 * x * (1 - a * a)], 1) for y in (0, h)], 1); m.grid(P, P[..., :2], "leather", tint)
+        a = np.linspace(-1, 1, 4); w_ = LOW > .6; P = np.stack([np.stack([a * x, np.full(4, y), z + .35 * x * (1 - a * a)], 1) for y in (0, h)], 1); m.grid(P, P[..., :2], "leather", tint)
         for s in (-1, 1): m.flat([(s * x, 0, -z), (s * x, 0, z), (s * x, h, z), (s * x, h, -z)], (s, 0, 0), "leather", tint)
         m.flat([(-x, h - .006, -z), (x, h - .006, -z), (x, h - .006, z), (-x, h - .006, z)], (0, 1, 0), "smooth", dye("#d6c7a0"))
-        if h > .26: 
+        if h > .26 and w_: 
             for y in (h * .22, h * .78): P2 = np.stack([np.stack([a * x * 1.02, np.full(4, y + e), z + .002 + .36 * x * (1 - a * a)], 1) for e in (-.004, .004)], 1); m.grid(P2, P2[..., :2], "brass", dye(GOLD, "brass"))
 
 BOOKS = ["#5f2a23", "#2c3f50", "#6b5330", "#3a4a33", "#4a2f45", "#73603f", "#2f2a27"]
@@ -878,7 +898,7 @@ def book_row(m, x0, x1, y, z, d=.17, seed=0, hmax=.36, full=.9):
     r = np.random.default_rng(seed); x = x0
     while x < x1 - .03:
         if r.random() > full: x += r.uniform(.05, .16); continue
-        w = r.uniform(.022, .055); h = min(hmax, r.uniform(.2, .33)); ln = 0 if r.random() < .85 else r.uniform(-.16, -.06)
+        w = r.uniform(.022, .055) if LOW > .6 else r.uniform(.034, .075); h = min(hmax, r.uniform(.2, .33)); ln = 0 if r.random() < .85 else r.uniform(-.16, -.06)
         book(m, (x + w / 2, y, z + r.uniform(-.015, .01)), w, h, d * r.uniform(.8, 1), dye(BOOKS[r.integers(7)], "leather", r.uniform(.8, 1.3)), None, ln); x += w + .002 + abs(ln) * .1
 
 def shelf(seed=0, w=2.9, h=2.36, d=.47, fill="books", v=.85):
@@ -892,7 +912,7 @@ def shelf(seed=0, w=2.9, h=2.36, d=.47, fill="books", v=.85):
     half = [(-w / 2 + .07, -.05), (.05, w / 2 - .07)] if w > 2.2 else [(-w / 2 + .07, w / 2 - .07)]
     for i, y in enumerate(ys):
         for j, (a, b) in enumerate(half):
-            with coarse(.6): _stock(m, fill if fill != "mixed" else ["books", "crockery", "jars", "cloth", "books", "pots", "jars", "bread"][(i * 2 + j + seed) % 8], a, b, y + .018, d, (h - .16) / n - .06, seed * 31 + i * 7 + j)
+            with coarse(min(LOW, .6)): _stock(m, fill if fill != "mixed" else ["books", "crockery", "jars", "cloth", "books", "pots", "jars", "bread"][(i * 2 + j + seed) % 8], a, b, y + .018, d, (h - .16) / n - .06, seed * 31 + i * 7 + j)
     return m
 
 def _stock(m, what, a, b, y, d, hmax, seed):
@@ -957,8 +977,9 @@ def door(m, at, w, h, v=1.0, side=1, ring=True):
         if ring: m.lathe([(.006, 0), (.006, .012), (.014, .018), (.012, .028), (.0002, .032)], 8, "iron", vary(m, .9), (-side * (w / 2 - .035), 0, .014), rot_x(pi / 2))
 
 def chest(seed=0, w=.95, h=.52, d=.5, open_=False, v=.9, fill="cloth"):
-    m = Mesh(seed + 501); H = h * .66
-    for i in range(3): 
+    m = Mesh(seed + 501); H = h * .66; nb = 3 if LOW > .6 else 0
+    if not nb: [m.bar((0, .05 + H / 2, s * (d / 2 - .012)), (w, H, .024), "oak", vary(m, v), None, .006, "x", .003, 2, .2, ("-y",)) for s in (-1, 1)]; [m.slab((s * (w / 2 - .012), .05 + H / 2, 0), (.024, H, d - .05), "oak", vary(m, v), None, "z", open=("-y", "+z", "-z")) for s in (-1, 1)]
+    for i in range(nb): 
         for s in (-1, 1): m.box((0, .05 + H / 3 * (i + .5), s * (d / 2 - .012)), (w, H / 3 - .003, .024), "oak", vary(m, v), None, .005, "x", .003, 2, .25 - i * .08)
         for s in (-1, 1): m.box((s * (w / 2 - .012), .05 + H / 3 * (i + .5), 0), (.024, H / 3 - .003, d - .05), "oak", vary(m, v), None, .005, "z")
     m.slab((0, .06, 0), (w - .04, .02, d - .04), "oak", tn(.5))
@@ -1100,7 +1121,7 @@ def bellows(seed=0, L=1.3):
 
 def oven(seed=0):
     """A domed brick bread oven, mouth towards +Z, loaves in the glow."""
-    m = Mesh(seed + 591); t = vary(m, 1.0); m.box((0, .42, 0), (1.5, .84, 1.3), "rubble", vary(m, 1.0), None, .03, "x", .02, 3, .2); m.box((0, .865, .02), (1.58, .07, 1.36), "flags", vary(m, 1.0), None, .02, "x", .006, 2)
+    m = Mesh(seed + 591); t = vary(m, 1.0); m.box((0, .42, 0), (1.5, .84, 1.3), "rubble", vary(m, 1.0), None, .03, "x", .02, 3, .2); m.box((0, .865, .02), (1.58, .07, 1.36), "cut", vary(m, 1.0), None, .02, "x", .006, 2)
     blob(m, (0, .88, -.05), (1.42, 1.34, 1.16), "plaster_worn", vary(m, .85), 10, 20, lambda D, P: np.where(P[..., 1:2] < 0, P * [1, 0, 1], P), .03)
     a = np.linspace(0, pi, 9); 
     for i in range(8): c = (a[i] + a[i + 1]) / 2; m.box((math.cos(c) * .33, .93 + math.sin(c) * .33, .57), (.14, .125, .20), "brick", vary(m, 1.0), rot_z(c - pi), .01, "x", .004)
@@ -1128,19 +1149,19 @@ def scales(seed=0, load=True):
 # --- fire and light ---------------------------------------------------------------------------------------------------
 def fire(seed=0, w=1.0, power=1.6, logs=5):
     """Burning logs on firedogs; the light goes to the bake."""
-    m = Mesh(seed + 611)
+    m = Mesh(seed + 611); logs = min(logs, 4) if LOW < .6 else logs
     for x in (-w * .32, w * .32): m.beam((x, .10, -.20), (x, .10, .20), .025, .03, "iron", vary(m, .7)); m.tube([(x, 0, .20), (x, .12, .19), (x, .30, .20)], [.014, .012, .010], 6, "iron", vary(m, .8)); m.lathe([(.0002, -.02), (.02, 0), (.0002, .02)], 7, "iron", vary(m, .9), (x, .32, .20))
-    m.box((0, .035, 0), (w * .95, .05, .42), "ember", tn(), None, .02, "x", .02, 4)
+    m.slab((0, .026, 0), (w * .84, .012, .34), "ember", tn(), open=("-y",))
+    for i in range(26 if LOW > .6 else 15): a = m.rng.uniform(0, tau); q = math.sqrt(m.rng.random()); c_ = m.rng.uniform(.05, .10); m.stone((math.cos(a) * q * w * .45, .035, math.sin(a) * q * .19), (c_ * 1.3, c_ * .8, c_), "smooth", dye("#1d1714"), rot_y(a), 1)
     for i in range(logs):
         r = m.rng.uniform(.045, .06); L = w * m.rng.uniform(.65, .9); m.tube([(-L / 2, .17 + (i // 3) * .10, -.10 + (i % 3) * .10 + m.rng.uniform(-.02, .02)), (0, .165 + (i // 3) * .10, -.10 + (i % 3) * .10), (L / 2, .17 + (i // 3) * .10 + m.rng.uniform(-.02, .03), -.10 + (i % 3) * .10 + m.rng.uniform(-.04, .04))], [r, r * 1.05, r * .92], 7, "bark", tn(.35), grime=0)
         m.box((m.rng.uniform(-.2, .2) * w, .13 + (i // 3) * .1, -.08 + (i % 3) * .09), (w * .3, .02, .05), "ember", tn(), None, .004, "x")
-    for i in range(9):
-        x = (i / 8 - .5) * w * .75; h = (.44 - abs(x) / w * .45) * m.rng.uniform(.7, 1.15); z = m.rng.uniform(-.12, .10); lean = m.rng.uniform(-.05, .05); q = h * .19
-        P = np.array([[x - q * .5, .20, z], [x + q * .5, .20, z], [x + q, .20 + h * .3, z], [x + q * .5 + lean, .20 + h * .65, z], [x + lean * 2, .20 + h, z], [x - q * .4 + lean, .20 + h * .6, z], [x - q, .20 + h * .28, z]]); m.flat(P, (0, 0, 1), "flame"); 
-        if i % 2: m.flat((P - [x, 0, z]) @ rot_y(1.2).T + [x, 0, z], (1, 0, .4), "flame")
+    nt = 11 if LOW > .6 else 8
+    for i in range(nt):
+        x = (i / (nt - 1) - .5) * w * .80; h = (.52 - abs(x) / w * .55) * m.rng.uniform(.65, 1.25); tongue(m, (x, .15, m.rng.uniform(-.12, .13)), h, h * .30 + .03, m.rng.uniform(-.06, .06), m.rng.uniform(-.7, .7), i * 1.7, i % 3 != 2)
     m.lamp((-w * .2, .42, .12), power * .5); m.lamp((w * .2, .42, .12), power * .5); return m
 
-def hearth(seed=0, w=2.55, h=2.8, d=.73, ceiling=None, pot_=True, mantel="kitchen", power=1.8, stone="ashlar", lintel=1.8):
+def hearth(seed=0, w=2.55, h=2.8, d=.73, ceiling=None, pot_=True, mantel="kitchen", power=1.8, stone="cut", lintel=1.8):
     """A stone fireplace standing where frontera._fire puts its block: centre at the origin,
     front face at z=d/2, opening 1.77 wide. mantel: 'kitchen', 'hall', 'forge', 'plain'.
     ceiling: carry the hood up to this height."""
@@ -1149,9 +1170,14 @@ def hearth(seed=0, w=2.55, h=2.8, d=.73, ceiling=None, pot_=True, mantel="kitche
         ch = min(m.rng.uniform(.22, .32), oh + .02 - y); ch = oh + .02 - y if oh + .02 - y - ch < .12 else ch
         for s in (-1, 1):
             cut = pw * (.42 if r % 2 else .60); xs = [(op / 2, cut), (op / 2 + cut, pw - cut)]
-            for x0, q in xs: k = m.rng.uniform(0, .016); KitMesh.box(m, (s * (x0 + q / 2), y + ch / 2, .01), (q - .010, ch - .010, d - .02 + k), stone, vary(m, 1.0, .20, .03), None, .018, "x", .006, 1, .15 if y < .3 else 0)
+            for x0, q in xs:
+                k = m.rng.uniform(0, .016); t = vary(m, 1.0, .20, .03); g = .15 if y < .3 else 0; c = s * (x0 + q / 2)
+                if LOW > .6: KitMesh.box(m, (c, y + ch / 2, .01), (q - .005, ch - .005, d - .02 + k), stone, t, None, .018, "x", .006, 1, g, ("-z", "+y", "-y", "-x" if (s > 0) == (x0 > op / 2 + .01) else "+x")); continue
+                u, w_ = q / 2 - .002, ch / 2 - .002; X = np.array([-u, -u + .016, u - .016, u]); Y_ = np.array([-w_, -w_ + .016, w_ - .016, w_]); U, W = np.meshgrid(X, Y_, indexing="ij"); e = np.ones((4, 4)); e[1:3, 1:3] = 0; o = m.rng.random(2) * 4
+                m.grid(np.stack([U + c, W + y + ch / 2, f + k - .012 * e], 2), np.stack([U + o[0], W + o[1]], 2), stone, t, True, g); sx = c + (-s * u if x0 < op / 2 + .01 else s * u); n_ = -s if x0 < op / 2 + .01 else s; m.flat([(sx, y + .002, -f), (sx, y + .002, f + k - .012), (sx, y + ch - .002, f + k - .012), (sx, y + ch - .002, -f)], (n_, 0, 0), stone, t)
         y += ch; r += 1
-    m.box((0, .035, f + .20), (w + .10, .07, .52), "flags", vary(m, .9), None, .02, "x", .005, 3, .2); m.slab((0, .012, 0), (op, .024, d), "brick", tn(.28))
+    for s in (-1, 1): m.slab((s * (op / 2 + pw / 2), oh / 2, 0), (pw - .02, oh, d - .05), stone, tn(.35), open=("-z", "-y", "+y"))
+    m.box((0, .035, f + .20), (w + .10, .07, .52), "cut", vary(m, .9), None, .02, "x", .005, 3, .2); m.slab((0, .012, 0), (op, .024, d), "brick", tn(.28))
     soot = lambda k: tn(k)
     X = np.linspace(-op / 2, op / 2, 5); Y = np.linspace(0, oh + .35, 5); U, V = np.meshgrid(X, Y, indexing="ij"); P = np.stack([U, V, np.full(U.shape, -f + .06) + .10 * np.clip(V - .8, 0, 1)], 2); m.grid(P, P[..., :2], "brick", np.repeat(np.repeat(np.linspace(.5 * math.sqrt(.5), .5 * math.sqrt(.12), 5)[None, :, None], 5, 0), 3, 2), flip=False)
     for s in (-1, 1): P = np.stack([np.stack([np.full(3, s * op / 2), np.full(3, y_), np.linspace(-f + .05, f, 3)], 1) for y_ in Y]); P[..., 0] -= s * .0; m.grid(P, P[..., [2, 1]], "brick", np.repeat(np.repeat(np.linspace(.5 * math.sqrt(.55), .5 * math.sqrt(.12), 5)[:, None, None], 3, 1), 3, 2), flip=s > 0)
@@ -1177,6 +1203,15 @@ def hearth(seed=0, w=2.55, h=2.8, d=.73, ceiling=None, pot_=True, mantel="kitche
         for s in (-1, 1): m.add(candlestick(seed + s, .28, True), (s * 1.0, ym, f + .03))
         m.box((0, ym + .13, f + .0), (.30, .24, .13), "oak", vary(m, .5), None, .015); m.lathe([(.09, 0), (.085, .012), (.0002, .013)], 14, "smooth", dye("#e8dfc6"), (0, ym + .14, f + .066), rot_x(pi / 2)); m.lathe([(.095, .0), (.10, .010), (.09, .016)], 14, "brass", dye(GOLD, "brass"), (0, ym + .14, f + .062), rot_x(pi / 2)); m.panel([(-.18, 0), (.18, 0), (0, .11)], .14, "oak", vary(m, .5), (0, ym + .25, f))
     m.add(poker_set(seed), (w / 2 + .10, 0, f + .12)); return m
+
+def cat(seed=0, coat_="#8a5a30"):
+    """Asleep in a ring, nose to tail."""
+    m = Mesh(seed + 641); c, pale = dye(coat_), dye("#e2cfae"); a = np.linspace(-.5, 4.6, 11); r = np.interp(np.linspace(0, 1, 11), [0, .15, .45, .8, 1], [.035, .058, .072, .080, .045]); m.tube([(math.cos(e) * .105, .062 * q / .072 + .004, math.sin(e) * .095) for e, q in zip(a, r)], r, 9, "smooth", c)
+    blob(m, (.085, .062, -.085), (.095, .080, .100), "smooth", c, 6, 9, None, .03, rot=rot_y(.9)); blob(m, (.050, .050, -.060), (.05, .04, .045), "smooth", pale, 5, 7)
+    for s in (-1, 1): m.cloth(np.array([[(.105 + s * .024 - .014, .092, -.10 + s * .018), (.105 + s * .026 + .014, .092, -.10 + s * .018)], [(.107 + s * .028, .128, -.10 + s * .022)] * 2], float), .004, "smooth", c)
+    e = np.linspace(4.4, 6.4, 7); m.tube([(math.cos(q) * .165, .022, math.sin(q) * .150) for q in e], [.020, .021, .020, .018, .016, .014, .006], 7, "smooth", c)
+    for i in range(5): q = .5 + i * .75; m.tube([(math.cos(q) * .172 * k, y, math.sin(q) * .160 * k) for k, y in ((.98, .055), (.88, .105), (.66, .128))], .0045, 4, "smooth", c * .75, caps=False)
+    return m
 
 def poker_set(seed=0):
     m = Mesh(seed + 631)
@@ -1212,7 +1247,7 @@ def chandelier(seed=0, r=.85, n=8, drop=1.4, kind="wheel", power=.10):
         spots = [(math.cos(k * pi / 2) * r * q, math.sin(k * pi / 2) * r * q) for k in range(4) for q in (.95, .5)]
     else:
         for q, yy in ((r, y),) + (((r * .55, y + .42),) if kind == "crown" else ()):
-            a = np.linspace(0, tau, 25); sk, tt, hh = ("oak", vary(m, .75), .05) if kind == "wheel" else ("iron", iron, .022); ring = [(q - .045 if kind == "wheel" else q - .012, yy - hh), (q, yy - hh), (q, yy + hh), (q - .045 if kind == "wheel" else q - .012, yy + hh), (q - .045 if kind == "wheel" else q - .012, yy - hh)]; m.lathe(ring, 24, sk, tt)
+            a = np.linspace(0, tau, 25); sk, tt, hh = ("oak", vary(m, .75), .05) if kind == "wheel" else ("iron", iron, .022); ring = [(q - .045 if kind == "wheel" else q - .012, yy - hh), (q, yy - hh), (q, yy + hh), (q - .045 if kind == "wheel" else q - .012, yy + hh), (q - .045 if kind == "wheel" else q - .012, yy - hh)]; KitMesh.lathe(m, ring, 24 if LOW == 1 else 20, sk, tt)
             if kind == "wheel": hoop(m, q, yy, .03, .005, tint=iron, segs=24)
         if kind == "wheel":
             for a in (0, pi / 2): m.box((0, y, 0), (2 * r - .06, .05, .06), "oak", vary(m, .75), rot_y(a), .008, "x")
@@ -1227,12 +1262,13 @@ def chandelier(seed=0, r=.85, n=8, drop=1.4, kind="wheel", power=.10):
 def chain(m, a, b, r=.018):
     a, b = np.asarray(a, float), np.asarray(b, float); L = np.linalg.norm(b - a)
     if L < .02: return
+    if LOW < .6: m.tube([a, b], .006, 4, "iron", tn(.6), caps=False); return
     n = max(1, int(L / (r * 3.2))); d = (b - a) / L; s = np.cross(d, [.2, .1, 1]); s = unit(s); t = np.cross(d, s)
     for i in range(n):
         c = a + d * L * (i + .5) / n; k = s if i % 2 else t; q = np.linspace(0, tau, 7); m.tube([c + d * math.sin(e) * L / n * .68 + k * math.cos(e) * r * .55 for e in q], .0035, 3, "iron", tn(.7), caps=False)
 
-def lantern(seed=0, lit=True, h=.30, hang=True, dark=False, power=.05):
-    """Iron-framed, four panes. hang: its ring is at y=0 and it hangs below; otherwise it stands."""
+def lantern(seed=0, lit=True, h=.30, hang=True, dark=False, power=.05, clear=False):
+    """Iron-framed, four panes. clear: no panes, so the candle shows (indoors). hang: its ring is at y=0 and it hangs below; otherwise it stands."""
     m = Mesh(seed + 661); w = h * .42; iron = tn(.6); b = -h * 1.32 if hang else 0
     with m.push((0, b, 0)):
         KitMesh.box(m, (0, .012, 0), (w * 2.3, .024, w * 2.3), "iron", iron, None, .005); y0, y1 = .024, h * .78
@@ -1241,7 +1277,8 @@ def lantern(seed=0, lit=True, h=.30, hang=True, dark=False, power=.05):
         for y in (y0 + .01, (y0 + y1) / 2 + .05, y1):
             for q in range(4):
                 with m.push((0, 0, 0), rot_y(q * pi / 2)): m.box((0, y, w), (2 * w, .010 if y < y1 else .02, .010), "iron", iron, None, .002, "x")
-        for q in range(4):
+        if clear: m.add(candle(seed, h * .22, lit, None), (0, y0, 0))
+        for q in range(0 if clear else 4):
             with m.push((0, 0, 0), rot_y(q * pi / 2)): m.flat([(-w, y0, w - .004), (w, y0, w - .004), (w, y1, w - .004), (-w, y1, w - .004)], (0, 0, 1), "smooth" if dark else "glass_out", dye("#15181a") if dark else tn())
         for q in range(4):
             with m.push((0, 0, 0), rot_y(q * pi / 2)): m.flat([(-w * 1.3, y1, w * 1.3), (w * 1.3, y1, w * 1.3), (w * .3, h, w * .3), (-w * .3, h, w * .3)], (0, .6, 1), "iron", iron); m.flat([(-w * 1.3, y1, w * 1.3), (w * 1.3, y1, w * 1.3), (w, y1, w), (-w, y1, w)], (0, -1, 0), "iron", iron)
@@ -1318,15 +1355,15 @@ def dice_cards(seed=0):
 def herbs(seed=0, kind=0):
     """A tied bunch hanging head down from y=0."""
     m = Mesh(seed + 741); c = ["#5d6b3a", "#7a7f56", "#6d5a75", "#8a7c4a"][(seed + kind) % 4]
-    for i in range(9):
+    for i in range(few(9)):
         a = i * 2.4; q = .010 + .055 * math.sqrt(i / 9); e = np.array([math.cos(a) * q * 1.4, -.30 - m.rng.uniform(0, .06), math.sin(a) * q * 1.4]); m.tube([(math.cos(a) * .008, 0, math.sin(a) * .008), (math.cos(a) * .010, -.07, math.sin(a) * .010), e], [.002, .002, .001], 3, "smooth", dye("#6b6338"), caps=False)
-        for k in range(3): leaf(m, e * [.6 + .2 * k, .5 + .22 * k, .6 + .2 * k], (math.cos(a + k * 2), -1.1, math.sin(a + k * 2)), .085, .032, .1, dye(c, v=m.rng.uniform(.65, 1.15)), .3, 2)
+        for k in range(3 if LOW > .7 else 2): leaf(m, e * [.6 + .2 * k, .5 + .22 * k, .6 + .2 * k], (math.cos(a + k * 2), -1.1, math.sin(a + k * 2)), .085, .032, .1, dye(c, v=m.rng.uniform(.65, 1.15)), .3, 2)
     rope(m, [(-.014, -.055, 0), (0, -.055, .015), (.014, -.055, 0), (0, -.055, -.015), (-.014, -.055, 0)], .004); return m
 
 def garlic(seed=0, n=8):
     """A plait of garlic hanging from y=0."""
-    m = Mesh(seed + 751); m.tube([(0, 0, 0), (.006, -.2, .0), (0, -.44, 0)], [.009, .012, .005], 5, "straw", dye("#b9a878", "straw"), caps=False)
-    for i in range(n): a = i * 2.2; y = -.10 - i * .042; m.lathe([(.0002, .0), (.018, .006), (.024, .022), (.015, .04), (.004, .055)], 7, "smooth", dye("#e6dccb" if i % 3 else "#cdb9bf"), (math.cos(a) * .024, y - .03, math.sin(a) * .024 + .01), rot_z(math.cos(a) * -.5) @ rot_x(math.sin(a) * .5))
+    m = Mesh(seed + 751); n = few(n, 5); m.tube([(0, 0, 0), (.006, -.2, .0), (0, -.44, 0)], [.009, .012, .005], 5, "straw", dye("#b9a878", "straw"), caps=False)
+    for i in range(n): a = i * 2.2; y = -.10 - i * .042; m.lathe([(.0002, .0), (.018, .006), (.024, .022), (.015, .04), (.004, .055)] if LOW > .6 else [(.0002, 0), (.025, .018), (.004, .055)], 7, "smooth", dye("#e6dccb" if i % 3 else "#cdb9bf"), (math.cos(a) * .024, y - .03, math.sin(a) * .024 + .01), rot_z(math.cos(a) * -.5) @ rot_x(math.sin(a) * .5))
     return m
 
 def meat_rack(seed=0, w=1.4):
@@ -1399,11 +1436,14 @@ def rug(seed=0, w=1.4, L=2.0, colour="#7a3a33", trim=GOLD, kind="woven", worn=.4
     m = Mesh(seed + 801); nx, nz = (9, 17) if kind != "runner" else (9, max(12, int(L / .5))); U, V = np.meshgrid(np.linspace(-1, 1, nx), np.linspace(-1, 1, nz), indexing="ij"); p = np.stack([U.ravel() * w / 2, V.ravel() * L / 2, 0 * U.ravel()], 1); y = .010 + .008 * np.clip(noise3(p, 1.6, seed), 0, 1).reshape(U.shape); edge = np.maximum(np.abs(U), np.abs(V)); y = np.where(edge > .99, .004, y)
     P = np.stack([U * w / 2 + .012 * np.sin(V * 5 + seed), y, V * L / 2], 2); c0, c1, c2 = dye(colour, "linen"), dye(trim, "linen"), dye("#3b4a4f", "linen"); k = np.exp(-(U / .45) ** 2) * worn * (.6 + .4 * noise3(p, 1.1, seed + 3).reshape(U.shape)); T = np.repeat(np.repeat(c0[None, None], nx, 0), nz, 1)
     if kind == "rag": pal = [dye(c, "linen") for c in (colour, UNDYED, "#4f5d66", "#7d6a48", CREAM)]; idx = (np.arange(nz) * 7 % 5); T = np.stack([np.repeat(np.array(pal[i])[None], nx, 0) for i in idx], 1)
-    T = T * (1 + .22 * k[..., None]) * (1 - .10 * k[..., None] * np.array([1, 0, 0])); m.grid(P, P[..., [0, 2]], "linen", np.clip(T, 0, 1), True, np.clip(k * .5, 0, .4), flip=True)
+    f = np.clip(k * .75 + .12 * noise3(p, .8, seed + 9).reshape(U.shape), 0, .7)[..., None]; T = T * (1 - f) + dye("#9a8c74", "linen") * f; m.grid(P, P[..., [0, 2]], "linen", np.clip(T, 0, 1), True, np.clip(k * .5, 0, .4), flip=True)
     def strip(a, b, ww, c):                             # laid-on bands
         a, b = np.array(a, float), np.array(b, float); d = unit(b - a); s_ = np.array([-d[2], 0, d[0]]) * ww / 2; q = max(2, int(np.linalg.norm(b - a) / .4)); C = a + (b - a) * np.linspace(0, 1, q + 1)[:, None]; m.grid(np.stack([C - s_, C + s_], 1), np.stack([np.repeat(np.linspace(0, 1, q + 1)[:, None], 2, 1), np.repeat([[0, ww]], q + 1, 0)], 2), "linen", c, flip=np.cross(C[1] - C[0], 2 * s_)[1] < 0)
     if kind in ("woven", "runner"):
         for s in (-1, 1): strip((s * w * .45, .0205, -L * .48), (s * w * .45, .0205, L * .48), .045, c1)
+    if kind == "runner":
+        for s in (-1, 1): strip((s * w * .39, .0205, -L * .485), (s * w * .39, .0205, L * .485), .012, c1 * .85)
+        for i in range(max(1, int(L / 1.15))): z = -L / 2 + L * (i + .5) / max(1, int(L / 1.15)); q = w * .20; [m.flat([(q * e, .0195 + o, z), (0, .0195 + o, z + q * e * 1.4), (-q * e, .0195 + o, z), (0, .0195 + o, z - q * e * 1.4)], (0, 1, 0), "linen", c_) for e, o, c_ in ((1, 0, c1 * .8), (.84, .0012, dye(colour, "linen", .7)), (.42, .0024, c1 * .75))]
     if kind == "woven":
         for s in (-1, 1): strip((-w * .44, .0205, s * L * .46), (w * .44, .0205, s * L * .46), .05, c1); strip((-w * .38, .0205, s * L * .42), (w * .38, .0205, s * L * .42), .02, c2)
         for i in range(max(1, int(L / .7))): z = -L / 2 + L * (i + .5) / max(1, int(L / .7)); q = w * .22; m.flat([(q, .021, z), (0, .021, z + q), (-q, .021, z), (0, .021, z - q)], (0, 1, 0), "linen", c2); q *= .55; m.flat([(q, .022, z), (0, .022, z + q), (-q, .022, z), (0, .022, z - q)], (0, 1, 0), "linen", c1)
@@ -1553,7 +1593,7 @@ def well(seed=0):
     for r in range(rows):
         n = 13; off = (r % 2) * .5; h = H / rows
         for i in range(n): a = (i + off + m.rng.uniform(-.08, .08)) * tau / n; q = m.rng.uniform(.96, 1.05); m.stone((math.cos(a) * R, h * (r + .5), math.sin(a) * R), (.27 * q, h * 1.10, tau * R / n * 1.06), "rock", vary(m, 1.0, .25, .05), rot_y(-a), 2, .10, .80, .55 if r == 0 else .25)
-    for i in range(10): a = (i + .5) * tau / 10; m.box((math.cos(a) * R, H + .035, math.sin(a) * R), (.36, .09, tau * R / 10 * 1.02), "flags", vary(m, 1.05, .2), rot_y(-a), .022, None, .008, 2)
+    for i in range(10): a = (i + .5) * tau / 10; m.box((math.cos(a) * R, H + .035, math.sin(a) * R), (.36, .09, tau * R / 10 * 1.02), "cut", vary(m, 1.05, .2), rot_y(-a), .022, None, .008, 2)
     m.lathe([(R - .13, H), (R - .13, .22)], 18, "rubble", tn(.5)); disc(m, .24, R - .12, "smooth", dye("#141b1a"), 18)
     for s in (-1, 1): m.beam((s * .86, 0, 0), (s * .86, 2.05, 0), .13, .13, tint=vary(m, .8), rough=.01, grime=.35); m.beam((s * .86, 1.72, 0), (s * .86, 2.0, .36), .06, .07, tint=vary(m, .8)); m.beam((s * .86, 1.72, 0), (s * .86, 2.0, -.36), .06, .07, tint=vary(m, .8))
     m.beam((-1.0, 2.52, 0), (1.0, 2.52, 0), .08, .10, tint=vary(m, .8)); [m.beam((s * .86, 2.0, 0), (s * .86, 2.52, 0), .10, .10, tint=vary(m, .8)) for s in (-1, 1)]; m.add(shingles(seed, 2.25, .72, .56), (0, 2.62, 0))
@@ -1575,11 +1615,11 @@ def water_pump(seed=0):
 
 def _basin(seed, w=.85, h=.36, d=.6):
     m = Mesh(seed + 905); 
-    for s in (-1, 1): KitMesh.box(m, (0, h / 2, s * (d / 2 - .05)), (w, h, .11), "ashlar", vary(m, 1.0), None, .025, "x", .008, 3, .35); KitMesh.box(m, (s * (w / 2 - .055), h / 2, 0), (.11, h - .005, d - .2), "ashlar", vary(m, .95), None, .02, "z", .006, 2, .3)
+    for s in (-1, 1): KitMesh.box(m, (0, h / 2, s * (d / 2 - .05)), (w, h, .11), "cut", vary(m, 1.0), None, .025, "x", .008, 3, .35); KitMesh.box(m, (s * (w / 2 - .055), h / 2, 0), (.11, h - .005, d - .2), "cut", vary(m, .95), None, .02, "z", .006, 2, .3)
     m.slab((0, h - .08, 0), (w - .2, .004, d - .2), "smooth", dye("#23312f"), open=("-y",)); return m
 
 def stone_bench(seed=0, L=1.6):
-    m = Mesh(seed + 911); KitMesh.box(m, (0, .42, 0), (L, .11, .42), "flags", vary(m, 1.05), None, .03, "x", .012, 4, .25); [KitMesh.box(m, (s * L * .34, .19, 0), (.22, .38, .34), "ashlar", vary(m, .95), None, .03, "y", .012, 2, .45) for s in (-1, 1)]; return m
+    m = Mesh(seed + 911); KitMesh.box(m, (0, .42, 0), (L, .11, .42), "cut", vary(m, 1.05), None, .03, "x", .012, 4, .25); [KitMesh.box(m, (s * L * .34, .19, 0), (.22, .38, .34), "cut", vary(m, .95), None, .03, "y", .012, 2, .45) for s in (-1, 1)]; return m
 
 def flower_box(seed=0, w=1.2, bloom=None):
     """For a window sill: back at z=0, top of the soil at y=.17."""
@@ -1687,7 +1727,7 @@ def bar_counter(seed=0, L=6.8, w=.94, h=1.27, top=1.26):
     for i in range(3): KitMesh.box(m, (0, H + .04, -top / 2 + top / 3 * (i + .5)), (L + .36, .085, top / 3 - .003), "oak", vary(m, v * 1.7, .10), None, .016, "x", .005, 9)
     m.box((0, H - .05, z + .03), (L + .08, .09, .06), "oak", vary(m, v), None, .02, "x", .003, 6); m.box((0, .08, z + .01), (L, .16, .05), "oak", vary(m, v * .8), None, .014, "x", .003, 6, .3)
     for i in range(n):
-        x = -L / 2 + L / n * (i + .5); m.box((x, H / 2 + .03, z - .02), (L / n - .16, H - .34, .03), "oak", vary(m, v * 1.35), None, .012, "y", 0, 2); 
+        x = -L / 2 + L / n * (i + .5); pane(m, (x, H / 2 + .03, z - .012), L / n - .10, H - .36, "oak", vary(m, v * 1.35))
         for s in (-1, 1): m.box((x, H / 2 + .03 + s * (H / 2 - .16), z), (L / n - .10, .07, .04), "oak", vary(m, v), None, .010, "x")
     for i in range(n + 1): m.box((-L / 2 + L / n * i, H / 2, z + .005), (.11, H - .04, .06), "oak", vary(m, v), None, .012, "y", .002, 2, .1)
     for s in (-1, 1):

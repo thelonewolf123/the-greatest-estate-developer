@@ -350,8 +350,9 @@ class Mesh:
 
     def count(self): return sum(len(p) for p in self.p) // 3
 
-    def save(self, name, rays=72, bounces=2, reach=30.0, ground=None, around=None, light=True, lod=True, meta=None):
-        """ground: height of plain ground under it (darkens the foot). around: another Mesh that only casts."""
+    def save(self, name, rays=72, bounces=2, reach=30.0, ground=None, around=None, light=True, lod=True, meta=None, fill=0.0):
+        """ground: height of plain ground under it (darkens the foot). around: another Mesh that only casts.
+        fill: daylight that hangs in a closed room after many bounces, added where no sky is seen (about .015)."""
         p, n, uv, c, k = self.arrays()
         n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         out = np.ones((len(p), 3)) * [1, 0, 0]
@@ -372,7 +373,7 @@ class Mesh:
             F = ctypes.POINTER(ctypes.c_float); f = lambda a: np.ascontiguousarray(a, np.float32).ctypes.data_as(F)
             tri = np.ascontiguousarray(tri); emit = np.ascontiguousarray(emit); L = np.ascontiguousarray(L)
             lib().bake(f(tri), len(tri), f(emit), f(alb), f(pts), f(nr), len(pts), f(L), len(L), rays, bounces, ctypes.c_float(reach), res.ctypes.data_as(F))
-            out = res[inv]
+            res[:, 2] += fill * np.clip(1 - res[:, 0] * 8, 0, 1); out = res[inv]
         write_raw(name, p, n, uv, c, k, out, lod, meta)
         return len(p) // 3
 

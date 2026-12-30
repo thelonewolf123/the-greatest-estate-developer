@@ -59,7 +59,7 @@ extern "C" void bake(const float*tri,int nt,const float*emit,const float*alb,con
     uint32_t seed=(uint32_t)i*2654435761u+12345u;for(int k=0;k<4;k++)rnd(seed);
     V P{pts[3*i],pts[3*i+1],pts[3*i+2]},N=norm(V{nrm[3*i],nrm[3*i+1],nrm[3*i+2]});
     double sky=0,fire=0,win=0;float ju=rnd(seed),jv=rnd(seed);
-    auto lampsum=[&](V p,V n){double s=0;for(int l=0;l<nl;l++){V L{lamps[4*l],lamps[4*l+1],lamps[4*l+2]};V d=L-p;float r2=dot(d,d)+.04f,r=std::sqrt(r2);d=d*(1/r);float c=dot(n,d);if(c<=0)continue;float t;if(S.hit(p+n*.004f,d,r-.06f,t)<0)s+=lamps[4*l+3]*c/r2;}return s;};
+    auto lampsum=[&](V p,V n){double s=0;for(int l=0;l<nl;l++){V L{lamps[4*l],lamps[4*l+1],lamps[4*l+2]};V d=L-p;float r2=dot(d,d)+.04f,r=std::sqrt(r2);d=d*(1/r);float c=dot(n,d);if(c<=0)continue;float t,e=lamps[4*l+3]*c/r2;if(e<.0015f)continue;if(S.hit(p+n*.004f,d,r-.06f,t)<0)s+=e;}return s;};
     double direct=nl?lampsum(P,N):0;
     for(int r=0;r<rays;r++){
       float u=(r+rnd(seed))/rays,v=std::fmod(ju+r*0.61803399f+jv*.001f,1.f);
