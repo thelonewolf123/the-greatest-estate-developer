@@ -189,7 +189,7 @@ func _mirror() -> void:
 func _process(_delta: float) -> void:
 	var t := float(Game.state.time)
 	var gold := smoothstep(5.6, 7.0, t) * (1.0 - smoothstep(10.0, 13.0, t)) * (1.0 - _cloud())
-	_walls.set_shader_parameter("own_power", gold * 3.2)
+	if _walls: _walls.set_shader_parameter("own_power", gold * 3.2)
 	_air.set_shader_parameter("sun", gold)
 	_dust.set_shader_parameter("sun", gold)
 	var cam := get_viewport().get_camera_3d()
