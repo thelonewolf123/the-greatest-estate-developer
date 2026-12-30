@@ -40,6 +40,8 @@ var _journal: Control
 var _settings_panel: Control
 var _credits: Control
 var _confirm: Control
+var _confirm_mode := "open"   # which campaign the "start over" box is for
+var _earlier_open := false   # the title screen shows the earlier versions
 
 var _title_buttons: VBoxContainer
 var _title_first: Button = null
@@ -323,20 +325,33 @@ func _rebuild_title_buttons() -> void:
 	_title_first = null
 	_title_new_button = null
 
-	var book := _menu_button("Continue Novel" if Saves.has_slot("novel56") else "New Game • Novel 1–56", _on_novel)
-	_title_buttons.add_child(book)
-	_title_first = book
-	if Game.has_open_save():
-		var cont := _menu_button("Continue First Instalment", _on_continue)
-		_title_buttons.add_child(cont)
+	if _earlier_open:
+		# The two campaigns made before the novel mode, kept with their saves.
+		var note := _label("These earlier versions don’t follow the novel. Your saves in them are kept.", 16)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.add_theme_color_override("font_color", SUBTLE)
+		_title_buttons.add_child(note)
+		if Game.has_open_save():
+			_title_first = _menu_button("Continue the First Instalment", _on_continue)
+			_title_buttons.add_child(_title_first)
+		var open_new := _menu_button("New game: the First Instalment", _on_new_game)
+		_title_buttons.add_child(open_new)
+		_title_new_button = open_new
+		if _title_first == null: _title_first = open_new
+		_title_buttons.add_child(_menu_button("Continue Season One" if Game.has_save() else "New game: Season One", _on_season))
+		_title_buttons.add_child(_menu_button("Back", _on_earlier.bind(false)))
+		return
 
-
-	var new_game := _menu_button("The First Instalment", _on_new_game)
+	# The novel is the game: Continue and New Game are its.
+	if Saves.has_slot("novel56"):
+		_title_first = _menu_button("Continue", _on_novel_continue)
+		_title_buttons.add_child(_title_first)
+	var new_game := _menu_button("New Game", _on_novel_new)
 	_title_buttons.add_child(new_game)
 	_title_new_button = new_game
 	if _title_first == null:
 		_title_first = new_game
-	_title_buttons.add_child(_menu_button("Continue Season One" if Game.has_save() else "Season One", _on_season))
+	_title_buttons.add_child(_menu_button("Earlier versions", _on_earlier.bind(true)))
 
 	_title_buttons.add_child(_menu_button("Settings", _on_settings_from_title))
 	_title_buttons.add_child(_menu_button("Credits", _on_credits))
@@ -351,6 +366,7 @@ func show_title() -> void:
 	if get_tree().paused:
 		get_tree().paused = false
 		Events.paused_changed.emit(false)
+	_earlier_open = false
 	_rebuild_title_buttons()
 	_show_screen(_title)
 	_focus(_title_first)
@@ -361,6 +377,27 @@ func _on_novel() -> void:
 	_start(not Saves.has_slot(Game.slot()))
 
 
+func _on_novel_continue() -> void:
+	Game.mode = "novel"
+	_start(false)
+
+
+func _on_novel_new() -> void:
+	if Saves.has_slot("novel56"):
+		_confirm_mode = "novel"
+		_show_confirm()
+	else:
+		Game.mode = "novel"
+		_start(true)
+
+
+## The title screen's second page: the First Instalment and Season One.
+func _on_earlier(open: bool) -> void:
+	_earlier_open = open
+	_rebuild_title_buttons()
+	_focus(_title_first)
+
+
 func _on_continue() -> void:
 	Game.mode = "open"
 	_start(false)
@@ -368,6 +405,7 @@ func _on_continue() -> void:
 
 func _on_new_game() -> void:
 	if Game.has_open_save():
+		_confirm_mode = "open"
 		_show_confirm()
 	else:
 		Game.mode = "open"
@@ -1478,7 +1516,8 @@ func _cancel_confirm() -> void:
 
 func _on_confirm_yes() -> void:
 	_confirm.visible = false
-	Game.mode = "open"
+	Game.mode = _confirm_mode
+	_earlier_open = false
 	_start(true)
 
 
@@ -1589,6 +1628,9 @@ func _on_back() -> bool:
 		return true
 	if _vis(_pause):
 		close_pause()
+		return true
+	if _vis(_title) and _earlier_open:
+		_on_earlier(false)
 		return true
 	return false
 

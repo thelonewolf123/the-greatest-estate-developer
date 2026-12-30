@@ -31,3 +31,19 @@ down, `tri` (t,3) counter-clockwise from outside, `W` (n, bones), optional `col`
 Tools: Blender's module lives in /opt/bpyenv (python3.11, bpy 5.0.1, numpy, scipy,
 pillow). Run bpy scripts from /tmp with `/opt/bpyenv/bin/python -I`. Godot 4.8 is `godot`.
 The game runs in WebGL2 (gl_compatibility): no compute, no subsurface, no screen reads.
+
+## Building
+
+    cd godot/asset-src/people
+    PYTHONPATH=. OMP_NUM_THREADS=1 JOBS=3 /opt/bpyenv/bin/python people.py [ids]   # one to two minutes a person
+    PYTHONPATH=. /opt/bpyenv/bin/python people.py --looks                          # colours, stances, resting faces and gear only
+    python3 imports.py && (cd ../.. && godot --headless --import .)
+
+- `PEOPLE_OUT=/some/folder` builds somewhere else, so the game's files stay whole meanwhile.
+- Lloyd, Javier, the baron and the baroness are whole models. Everybody else is a dressed body (`body_<frame>_<outfit>`)
+  and a head of the same frame (`head_<id>`), joined in the game; `who(...)` in `people.py` says which, with dye, stance,
+  resting face and gear.
+- What only later chapters need goes to `assets/people/later` (`LATER` in `people.py` and `beast_kit.py`): the web build
+  fetches that folder behind the title screen. Look files up with `People.file()`.
+- See them: `tools/people/stage.tscn` (one person or animal, any pose), `street.tscn` (in the game's own light),
+  `portraits.tscn` (draws the pictures beside the lines).

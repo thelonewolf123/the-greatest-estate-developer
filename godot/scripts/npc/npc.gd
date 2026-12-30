@@ -31,7 +31,6 @@ const LABEL_RADIUS := 12.0
 const LABEL_FADE_SPEED := 6.0
 
 const ARRIVE_RADIUS := 2.0
-const REPATH_TIME := 2.0
 const RUN_DISTANCE := 40.0
 const TELEPORT_DISTANCE := 120.0
 const TELEPORT_PLAYER_RADIUS := 60.0
@@ -76,9 +75,6 @@ var _target := Vector3.ZERO
 var _activity := ""
 var _activity_ready := false
 var _run := false
-var _path := PackedVector3Array()
-var _path_i := 0
-var _repath := 0.0
 var _ai_frame := 0
 var _act_timer := 0.0
 var _act_wait := 0.0
@@ -87,6 +83,7 @@ var _patrol_points: Array[Vector3] = []
 var _patrol_index := 0
 var _work_yaw := 0.0
 var _asleep := false
+var _feet: Ways.Walker             ## finds the way round things and people
 
 
 func _ready() -> void:
@@ -100,6 +97,7 @@ func _ready() -> void:
 	_build_label()
 	_build_sleep_label()
 	_build_interactable()
+	_feet = Ways.join(self, .32)
 	_enter_idle()
 	Events.dialogue_requested.connect(_on_dialogue_requested)
 	Events.dialogue_finished.connect(_on_dialogue_finished)
@@ -109,6 +107,14 @@ func _ready() -> void:
 func set_home(pos: Vector3) -> void:
 	home = pos
 	global_position = pos
+	if _feet != null:
+		_feet.put(pos)
+
+
+## Stand them somewhere at once.
+func put(at: Vector3) -> void:
+	_feet.put(at)
+	velocity = Vector3.ZERO
 
 
 ## Update the schedule without moving the body (the director decides about
@@ -116,9 +122,6 @@ func set_home(pos: Vector3) -> void:
 func apply_schedule(pos: Vector3, entries: Array) -> void:
 	home = pos
 	routine = entries
-	_path = PackedVector3Array()
-	_path_i = 0
-	_repath = 0.0
 	_active_key = ""
 	_activity_ready = false
 	_activity = ""
@@ -182,6 +185,11 @@ func _physics_process(delta: float) -> void:
 			else:
 				_process_schedule(delta, player)
 	_tick_hold(delta)
+	if _feet.stands and _state != State.TALK and not _asleep:
+		var aside := _feet.make_way(delta) - global_position
+		if aside.length() > 0.001:
+			velocity.x = aside.x / delta
+			velocity.z = aside.z / delta
 
 	move_and_slide()
 	_check_blocked(delta)
@@ -355,17 +363,19 @@ static func sim_chase_point(record: Dictionary, spot: Vector3) -> Vector3:
 	return p
 
 
+## Go there round whatever is in the way. Stops by itself on arrival (`_feet.there`).
 func _walk_at(pos: Vector3, speed: float, delta: float) -> void:
-	var flat := Vector3(pos.x - global_position.x, 0.0, pos.z - global_position.z)
-	if flat.length_squared() < 0.0004:
-		_stop()
+	_feet.step(pos, speed, delta)
+	velocity.x = _feet.vel.x
+	velocity.z = _feet.vel.z
+	var pace := Vector2(velocity.x, velocity.z).length()
+	if _feet.there or pace < (0.12 if _model != null and _model.current in ["Walk", "Run"] else 0.3):
+		if _model != null and _model.current in ["Walk", "Run"]:
+			_model.play("Idle")
 		return
-	var dir := flat.normalized()
-	velocity.x = dir.x * speed
-	velocity.z = dir.z * speed
-	_face(dir, delta)
+	_face(velocity, delta)
 	if _model != null:
-		_model.play("Run" if speed > 2.4 and _model.has_anim("Run") else "Walk")
+		_model.play("Run" if pace > 2.4 and _model.has_anim("Run") else "Walk")
 
 
 # --- brain host (VillagerBrain) ---------------------------------------------------
@@ -467,8 +477,10 @@ func _build_model() -> void:
 	_model = CreatureModel.new()
 	_model.name = "Model"
 	add_child(_model)
-	_model.setup(model_path, model_height, tint, npc_id == "javier")
-	if Game.mode == "novel": preload("res://scripts/npc/tailoring.gd").fit(_model,npc_id)
+	var known := npc_id if People.has(npc_id) else People.called(display_name)
+	if known != "": _model.setup(known, 0.0)
+	else: _model.setup(model_path, model_height, {"npc": npc_id})
+	if _model.figure != null: _model.figure.face.names = [display_name] + _model.figure.face.names
 	_model.play("Idle")
 
 
@@ -544,11 +556,7 @@ func _enter_wander() -> void:
 	_state = State.WANDER
 	_wander_time = 0.0
 	_blocked_time = 0.0
-	var angle := randf() * TAU
-	var radius := randf_range(minf(1.0, wander_radius), wander_radius)
-	_wander_target = home + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-	if _model != null:
-		_model.play("Walk")
+	_wander_target = Ways.stroll(home, wander_radius, self)
 
 
 func _enter_talk() -> void:
@@ -585,7 +593,7 @@ func _process_schedule(delta: float, player: Node3D) -> void:
 	if far and (_ai_frame % 10) != 0:
 		# Still glide along the current path, just skip the expensive decisions.
 		if _state == State.TRAVEL:
-			_advance_path(delta)
+			_move_toward(_target, delta)
 		return
 
 	var entry := _active_entry()
@@ -605,7 +613,7 @@ func _process_schedule(delta: float, player: Node3D) -> void:
 
 	var dist := _flat_distance(_target)
 	if dist > TELEPORT_DISTANCE and _can_teleport(player):
-		global_position = _target
+		put(_target)
 		_stop()
 		_enter_act()
 		dist = 0.0
@@ -615,12 +623,7 @@ func _process_schedule(delta: float, player: Node3D) -> void:
 		if _state != State.TRAVEL:
 			_state = State.TRAVEL
 			_activity_ready = false
-			_path = PackedVector3Array()
-			_repath = 0.0
-		_repath -= delta
-		if _repath <= 0.0:
-			_build_path()
-		_advance_path(delta)
+		_move_toward(_target, delta)
 	else:
 		_run = false
 		if _state != State.ACT:
@@ -630,56 +633,15 @@ func _process_schedule(delta: float, player: Node3D) -> void:
 		_process_activity(delta)
 
 
-func _build_path() -> void:
-	_repath = REPATH_TIME
-	_path_i = 0
-	if Game.nav != null and Game.nav.has_method("find_path"):
-		_path = Game.nav.call("find_path", global_position, _target)
-	else:
-		_path = PackedVector3Array()
-
-
-func _advance_path(delta: float) -> void:
-	if _path.is_empty():
-		_move_toward(_target, delta)
-		return
-
-	while _path_i < _path.size():
-		var p: Vector3 = _path[_path_i]
-		if _flat_distance(p) < 0.7:
-			_path_i += 1
-		else:
-			break
-
-	if _path_i >= _path.size():
-		_stop()
-		if _model != null:
-			_model.play("Idle")
-		return
-
-	_move_toward(_path[_path_i], delta)
-
-
 func _move_toward(pos: Vector3, delta: float) -> void:
-	var flat := Vector3(pos.x - global_position.x, 0.0, pos.z - global_position.z)
-	if flat.length_squared() < 0.0004:
-		_stop()
-		return
-	var dir := flat.normalized()
-	var speed := AI_RUN_SPEED if _run else AI_WALK_SPEED
-	velocity.x = dir.x * speed
-	velocity.z = dir.z * speed
-	_face(dir, delta)
-	if _model != null:
-		if _run and _model.has_anim("Run"):
-			_model.play("Run")
-		else:
-			_model.play("Walk")
+	_walk_at(pos, AI_RUN_SPEED if _run else AI_WALK_SPEED, delta)
 
 
 func _stop() -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
+	if _feet != null and not _feet.stands:
+		_feet.halt()
 
 
 func _flat_distance(pos: Vector3) -> float:
@@ -748,9 +710,6 @@ func _apply_entry(entry: Dictionary) -> void:
 	_target = entry.get("target", Vector3.ZERO)
 	_activity = str(entry.get("activity", "stand"))
 	_activity_ready = false
-	_path = PackedVector3Array()
-	_path_i = 0
-	_repath = 0.0
 	_reset_pose()
 
 
@@ -820,11 +779,7 @@ func _act_wander(delta: float) -> void:
 
 
 func _pick_wander_target() -> void:
-	var angle := randf() * TAU
-	var radius := randf_range(0.5, ACTIVITY_RADIUS)
-	var x := _target.x + cos(angle) * radius
-	var z := _target.z + sin(angle) * radius
-	_act_target = Vector3(x, Game.height_at(x, z), z)
+	_act_target = Ways.stroll(_target, ACTIVITY_RADIUS, self)
 
 
 func _act_work(delta: float) -> void:
@@ -850,11 +805,7 @@ func _build_patrol() -> void:
 	_patrol_points.clear()
 	_patrol_points.append(_target)
 	for i in PATROL_POINTS:
-		var angle := randf() * TAU
-		var radius := randf_range(4.0, PATROL_RADIUS)
-		var x := _target.x + cos(angle) * radius
-		var z := _target.z + sin(angle) * radius
-		_patrol_points.append(Vector3(x, Game.height_at(x, z), z))
+		_patrol_points.append(Ways.stroll(_target, PATROL_RADIUS))
 	_patrol_index = 1
 	_act_target = _patrol_points[_patrol_index]
 	_act_wait = 0.0
@@ -939,10 +890,9 @@ func _process_wander(delta: float) -> void:
 		_enter_idle()
 		return
 
-	var dir := to_target.normalized()
-	velocity.x = dir.x * WALK_SPEED
-	velocity.z = dir.z * WALK_SPEED
-	_face(dir, delta)
+	_walk_at(_wander_target, WALK_SPEED, delta)
+	if _feet.there:
+		_enter_idle()
 
 
 # --- talk / greet ------------------------------------------------------------

@@ -10,6 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb import Glb
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/people/")
+LATER = ("hamster", "pool_hippo", "ore_serpent", "beast_ant")                         # met in later chapters: the web build fetches these in its second pack
+def out(name): return OUT + ("later/" if name.startswith(LATER) else "") + name
 F = np.float32
 
 
@@ -221,7 +223,7 @@ def lic(p, flow, freq, length, steps=11, k=0, bend=None):
 
 def save_webp(name, arr, q=82):
     from PIL import Image
-    a = (np.clip(arr, 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(a).save(OUT + name, quality=q, method=6); print("  ", name, os.path.getsize(OUT + name) // 1024, "KB")
+    a = (np.clip(arr, 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(a).save(out(name), quality=q, method=6); print("  ", name, os.path.getsize(out(name)) // 1024, "KB")
 
 
 # ------------------------------------------------------------------ rig and clips

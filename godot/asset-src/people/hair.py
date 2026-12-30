@@ -40,7 +40,7 @@ def azimuth(p): return np.degrees(np.arctan2(np.abs(p[..., 0]), p[..., 2] - .05)
 
 # (azimuth from the front, height) round one side of the head
 LINES = {"man": [(0, 1.7135), (10, 1.7145), (20, 1.7185), (29, 1.721), (38, 1.712), (46, 1.698), (53, 1.681), (60, 1.668), (65, 1.650), (69, 1.632), (71, 1.612), (77, 1.612), (80, 1.640), (86, 1.653), (95, 1.653), (103, 1.640), (108, 1.615), (116, 1.592), (130, 1.572), (150, 1.560), (180, 1.557)],
-         "woman": [(0, 1.7075), (10, 1.7095), (20, 1.713), (30, 1.711), (40, 1.700), (48, 1.688), (55, 1.674), (61, 1.660), (66, 1.645), (70, 1.630), (76, 1.630), (80, 1.643), (86, 1.653), (95, 1.653), (103, 1.640), (108, 1.615), (116, 1.592), (130, 1.574), (150, 1.560), (180, 1.553)],
+         "woman": [(0, 1.7000), (10, 1.7020), (20, 1.705), (30, 1.703), (40, 1.692), (48, 1.680), (55, 1.668), (61, 1.656), (66, 1.645), (70, 1.630), (76, 1.630), (80, 1.643), (86, 1.653), (95, 1.653), (103, 1.640), (108, 1.615), (116, 1.592), (130, 1.574), (150, 1.560), (180, 1.553)],
          "receding": [(0, 1.7215), (8, 1.7225), (16, 1.730), (26, 1.7385), (38, 1.7365), (48, 1.722), (56, 1.698), (62, 1.676), (66, 1.655), (69, 1.632), (71, 1.612), (77, 1.612), (80, 1.640), (86, 1.653), (95, 1.653), (103, 1.640), (108, 1.615), (116, 1.592), (130, 1.572), (150, 1.560), (180, 1.557)],
          "ring": [(180, 1.700), (150, 1.700), (120, 1.697), (95, 1.692), (75, 1.685), (62, 1.672), (66, 1.655), (69, 1.632), (71, 1.612), (77, 1.612), (80, 1.640), (86, 1.653), (95, 1.653), (103, 1.640), (108, 1.615), (116, 1.592), (130, 1.572), (150, 1.560), (180, 1.557)]}
 
@@ -122,7 +122,7 @@ class Head:
         for k, t in ((2, T[(e > .005) & (e <= .010)]), (4, T[(e > .010) & (e <= .025)]), (8, T[e > .025])):
             b = np.array([[i, j, k - i - j] for i in range(k + 1) for j in range(k + 1 - i)]) / k
             P.append(np.einsum("bk,tkc->tbc", b, self.v[t]).reshape(-1, 3)); M.append(np.einsum("bk,tkc->tbc", b, n[t]).reshape(-1, 3))
-        P = np.concatenate(P); M = norm(np.concatenate(M)); tree = cKDTree(P); g = Grid.points()
+        P = np.concatenate(P); M = norm(np.concatenate(M)); tree = cKDTree(P); self.skin = (tree, P, M); g = Grid.points()
         def signed(x):
             d, i = tree.query(x, eps=.02); sd = ((x - P[i]) * M[i]).sum(1); return np.where(np.abs(sd) > d * .35, np.sign(sd) * d, sd)
         c = g[::4, ::4, ::4]; far = signed(c.reshape(-1, 3)).reshape(c.shape[:3])                # coarse everywhere, fine near the skin
@@ -220,7 +220,7 @@ class Groom:
     """Collects ribbons, then shades them together."""
     def __init__(self, person, seed=1): self.H = head_of(person); self.person = person; self.r = np.random.default_rng(seed); self.parts = []; self.fan, self.fat, self.lean = .45, 1., 0
 
-    def ribbons(self, P, width, cells, seg=6, cross=1, twist=.35, layer=1., flat=0., v=(0., 1.), taper=.25, face=None, puff=.45, wide=None, even=None, fan=None):
+    def ribbons(self, P, width, cells, seg=6, cross=1, twist=.35, layer=1., flat=0., v=(0., 1.), taper=.25, face=None, puff=.45, wide=None, even=None, fan=None, ease=False):
         """P (m, k, 3) strand paths; width (m) or scalar in metres; cells: atlas names to choose from;
         cross: quads across a card (2 gives it a rounded section); layer: brightness of its depth 0..1."""
         if not len(P): return
@@ -237,6 +237,7 @@ class Groom:
         i = np.arange(m * (seg + 1) * (cross + 1)).reshape(m, seg + 1, cross + 1); q = np.stack([i[:, :-1, :-1], i[:, 1:, :-1], i[:, 1:, 1:], i[:, :-1, 1:]], -1).reshape(-1, 4)
         self.parts.append(dict(pos=pos.reshape(-1, 3), uv=U.reshape(-1, 2), tri=np.concatenate([q[:, [0, 2, 1]], q[:, [0, 3, 2]]]), T=np.repeat(T[:, :, None], cross + 1, 2).reshape(-1, 3),
                                side=(w[:, :, None] * (e * puff)[:, None]).reshape(-1, 3), own=np.repeat(n[:, :, None], cross + 1, 2).reshape(-1, 3), free=np.full(i.size, face is not None), layer=np.full(i.size, layer), flat=np.full(i.size, flat),
+                               root=np.repeat((np.minimum(1, np.concatenate([np.zeros((m, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1) / .06) if even is None or ease else np.ones((m, seg + 1)))[..., None], cross + 1, 2).ravel(),
                                t=np.repeat(np.broadcast_to(vv if even is None else np.full((1, 1), even), (m, seg + 1))[..., None], cross + 1, 2).ravel(), rnd=np.repeat(r.random(m) if even is None else .5 + .3 * (r.random(m) - .5), (seg + 1) * (cross + 1)), P=P, w=W))
 
     def tris(self): return sum(len(p["tri"]) for p in self.parts)
@@ -249,11 +250,13 @@ class Groom:
             i = np.round((Q - Grid.lo) / Grid.h).astype(int); ok = ((i >= 0) & (i < Grid.shape)).all(1); np.add.at(D, tuple(i[ok].T), w[ok])
         D /= Grid.h ** 2; solid = (H.sd.f < .001) * 1.; near = Grid(gaussian_filter(D, .8)); bulk = Grid(gaussian_filter(np.minimum(D, 3) + solid * 3, 2.6))
         cat = lambda k: np.concatenate([p[k] for p in g]); pos, T, side, own, t = cat("pos"), cat("T"), cat("side"), cat("own"), cat("t")
+        tree, SP, SN = H.skin                                                 # the grid is coarse: lift whatever still dips under the real skin
+        for _ in range(2): dd, i = tree.query(pos); under_ = ((pos - SP[i]) * SN[i]).sum(1); lift = np.where(dd < .014, np.clip(.0004 + .0014 * np.minimum(1, cat("root") * 3) - under_, 0, .012), 0); pos = pos + SN[i] * lift[:, None]
         big = norm(-bulk.grad(pos)); out = norm(big * .6 + norm(H.soft.grad(pos)) * .4)
         cover = sum(near.at(pos + out * a) for a in (.005, .010, .016, .024)) * .42 + sum(near.at(pos + norm(out + Y * 1.2) * a) for a in (.012, .024, .04)) * .22
         occ = np.exp(-cover * .62 * dark) * (.55 + .45 * cat("layer")); occ = .20 + .80 * np.clip(occ, 0, 1) * (.62 + .38 * step(t, .0, .25))
         fr = cat("free")[:, None]; n = norm(np.where(fr, own * .75 + out * .35, out + own * .15 * np.sign((own * out).sum(-1, keepdims=True))) + side); n = norm(n - T * (n * T).sum(-1, keepdims=True) * .9)
-        tan = norm(T - n * (T * n).sum(-1, keepdims=True)); col = np.stack([occ, cat("rnd"), t, np.ones(len(t))], 1); tri, o = [], 0
+        tan = norm(T - n * (T * n).sum(-1, keepdims=True)); col = np.stack([occ, cat("rnd"), t, cat("root")], 1); tri, o = [], 0
         for p in g: tri.append(p["tri"] + o); o += len(p["pos"])
         s = H.s; W = self.weights(pos)
         return dict(mat=mat, pos=H.to_person(pos), nrm=norm(n / s), uv=cat("uv"), tri=np.concatenate(tri), W=W, col=col, tan=np.c_[tan, np.ones(len(tan))])
@@ -353,18 +356,32 @@ def helix(P, radius, pitch, r, ramp=.012):
     return P + (np.cos(th) * R)[..., None] * a + (np.sin(th) * R)[..., None] * b
 
 
+def under(G, n, line, flow, part=None, back=False, cards=170, length=.046, width=.030, heights=(.0014, .0030), dens=None):
+    """The bed the locks lie on: broad flat patches, laid like shingles, so no scalp shows between the roots."""
+    H, r = G.H, G.r
+    for k, h in enumerate(heights):
+        w = lambda q: step(inside(q, line, .002), .006, .010) * (off_ear(q) if back else 1.) * (1. if part is None else 1. - np.exp(-((q[:, 0] - part) / .0022) ** 2) * (q[:, 2] > 0) * (q[:, 1] > 1.69)) * (1. if dens is None else (dens(q, 0) > .5) * 1.)
+        p, nn, ref = H.scatter(max(10, int(cards * max(n, .75) / len(heights))), w, r); d = norm(flow(p, 0 * p[:, 0])); L = length * r.uniform(.8, 1.25, len(p)); s = np.zeros(len(p))
+        for a in (.12, .24, .36):                               # start behind the root where there is hair behind it, but not over the parting or the brow
+            b = ref - d * (L * a)[:, None]; ok = (inside(b, line) > .0045) & (True if part is None else ((b[:, 0] - part) * (ref[:, 0] - part) > 0) & (np.abs(b[:, 0] - part) > .0012) | (ref[:, 2] < 0)); s = np.where(ok & (s >= a - .13), a, s)
+        keep = np.min([inside(ref + d * (L * (1 - s) * a)[:, None], line) for a in (.4, .75, 1.)], 0) > .001; p, nn, d, L, s = p[keep], nn[keep], d[keep], L[keep], s[keep]      # none may straggle over the brow
+        P = grow(H, p - d * (L * s)[:, None], nn, L, flow, h, steps=12, rise=.004, up=.08, gravity=.1, cling=.95, keep=h * .8)
+        G.ribbons(clear(H, P, h * .8, 1), width, DENSE, seg=4 + 2 * (n > .7), layer=.45 + .2 * k, twist=.04, taper=0., puff=.12, even=.42, v=(.06, 1.), ease=True)
+
+
 def layered(G, n, line, flow, length, layers=LAYERS, vol=None, dens=None, part=None, up=.35, rise=.04, gravity=lambda s: .15 + 1.1 * s ** 1.5, cling=lambda s: .5 * (1 - s) ** 1.2 + .06,
-            lock=.4, nlocks=60, wave=.003, freq=.7, loose=.003, gap=.003, twist=.3, vary=.15, ends=None, edge=.0015, after=None, seg=0, back=False):
+            lock=.4, nlocks=60, wave=.003, freq=.7, loose=.003, gap=.003, twist=.3, vary=.15, ends=None, edge=.0015, after=None, seg=0, back=False, bed=1.):
     """The usual head of hair: a few layers of roots over the scalp, each walking the same flow a little higher up."""
     H, r = G.H, G.r
     if back: G.fan = .85
     raw = flow; flow = around_ear(H, raw) if back else lambda p, s: burn(H, p, raw(p, s))
+    if bed: WHORL[0] = CROWN; under(G, n * bed, line, flow, part, back, dens=dens)
     for k, (cnt, lift, wd, cells, lay, sg) in enumerate(layers):
         WHORL[0] = CROWN + np.array([[.0, 0, -.004], [-.008, 0, .016], [.008, 0, .032], [0, 0, .024]])[k % 4]
         def rho(q):
             d = step(inside(q, line, .002), .0005 + edge * k, .011) * (.55 + .4 * step(q[:, 1], 1.67, 1.72)); d = d * (1 + 1.6 * np.exp(-(((q - CROWN) / .024) ** 2).sum(1)))
-            if part is not None: d = d * (1 + 1.5 * np.exp(-((q[:, 0] - part) / .009) ** 2) * (q[:, 2] > .0) * (q[:, 1] > 1.70))
-            if back: d = d * off_ear(q)
+            if part is not None: d = d * (1 + 5. * np.exp(-((q[:, 0] - part) / .011) ** 2) * (q[:, 2] > -.02) * (q[:, 1] > 1.69))
+            if back: d = d * off_ear(q) * (1 + 1.3 * step(.026 - inside(q, line), 0, .012) * step(q[:, 1], 1.665, 1.69))      # the brow line is what everybody looks at
             return d if dens is None else d * dens(q, k)
         p, nn, ref = H.scatter(max(6, int(cnt * n)), rho, r); m = len(p); top = step(ref[:, 1], 1.66, 1.72); cr = 1 - .45 * np.exp(-(((ref - CROWN) / .035) ** 2).sum(1)) - (0 if part is None else .35 * np.exp(-((ref[:, 0] - part) / .009) ** 2) * step(ref[:, 1], 1.70, 1.72))
         L = length(ref) * r.uniform(1 - vary, 1 + vary * .8, m); lf = lift * ((.55 + .6 * top) if vol is None else vol(ref)) * cr * r.uniform(.8, 1.25, m)
@@ -374,7 +391,7 @@ def layered(G, n, line, flow, length, layers=LAYERS, vol=None, dens=None, part=N
         if ends is not None: P = ends(P, ref, k)
         P = clear(H, P, gap)
         if after is not None: P = after(P, ref, k)
-        G.ribbons(P, wd, cells, seg=max(3, sg + seg), layer=lay, twist=twist + .08 * k)
+        G.ribbons(P, wd, cells, seg=max(3, sg + seg + 3 * (n > .7)), layer=lay, twist=twist + .08 * k)
     if not back and line in ("man", "woman"):                 # a few locks laid across the whorl, or the scalp shows there
         p, nn, ref = H.scatter(max(6, int(20 * n)), lambda q: np.exp(-(((q - CROWN - [0, .003, .024]) / [.022, .02, .012]) ** 2).sum(1)), r); m = len(p)
         P = grow(H, p, nn, r.uniform(.050, .066, m), lambda q, s: np.stack([(q[:, 0] - .006) * 6 + .25, -.3 * np.ones(len(q)), -np.ones(len(q))], 1), layers[1][1] * (.35 + .5 * r.random(m)), rise=.03, up=.2, gravity=.1, cling=.6)
@@ -384,8 +401,8 @@ def layered(G, n, line, flow, length, layers=LAYERS, vol=None, dens=None, part=N
 def baby_hairs(G, n, line, flow):
     """The edge of hair that is drawn back: many fine hairs of uneven length, flat to the skin."""
     H, r = G.H, G.r
-    for lo, hi, L, c in ((-.0030, .003, (.022, .046), 90), (.001, .008, (.030, .060), 110)):
-        p, nn, ref = H.scatter(max(8, int(c * n)), lambda q: ((inside(q, line, .003) > lo) & (inside(q, line, .003) < hi) & EDGE(q)).astype(float), r)
+    for lo, hi, L, c in ((-.0030, .003, (.028, .052), 90), (.001, .008, (.040, .075), 120)):
+        p, nn, ref = H.scatter(max(8, int(c * max(n, .85))), lambda q: ((inside(q, line, .003) > lo) & (inside(q, line, .003) < hi) & EDGE(q)).astype(float), r)
         P = grow(H, p, nn, r.uniform(*L, len(p)), flow, r.uniform(.002, .006, len(p)), rise=.03, up=.10, gravity=0., cling=.75, keep=.0012); G.ribbons(clear(H, fray(P, .0025, r), .001), .011, ("fine", "wisp0", "loose1"), seg=3, layer=.95, fan=1., puff=.15, twist=.12)
 
 
@@ -452,7 +469,10 @@ def braid(G, path, R, period=.046, m=4, seg=None, taper=.45, width=.0125, tail_l
 SHORT = ((100, .003, .018, ("dense0", "short0"), .4, 3), (230, .007, .0125, ("short0", "short0", "dense1"), .75, 3), (260, .012, .0095, ("short0", "short1", "loose1"), 1., 4), (50, .014, .008, ("short1", "fine"), 1., 4))
 
 
-def crop(G, n=1., line="man", long=1., tex=1., side=1., mess=0., aside=.35, gap_=1., long_back=0.):
+BRISTLE = ((120, .003, .013, ("dense1", "short0"), .45, 3), (330, .006, .0085, ("short1", "loose1", "dense1"), .75, 3), (420, .009, .0065, ("short1", "loose1", "fine"), 1., 3), (90, .011, .0060, ("fine", "wisp1"), 1., 3))
+
+
+def crop(G, n=1., line="man", layers=None, long=1., tex=1., side=1., mess=0., aside=.35, gap_=1., long_back=0., lift=1.):
     """Short back and sides, a couple of fingers of textured hair on top."""
     H, r = G.H, G.r; base_ = cropped(H, fwd=.45); hi = lambda q: step(q[:, 1], 1.688, 1.718)
     def f(p, s):
@@ -460,7 +480,7 @@ def crop(G, n=1., line="man", long=1., tex=1., side=1., mess=0., aside=.35, gap_
         if mess: d = d + mess * hi(p)[:, None] * np.stack([np.sin(p[:, 0] * 130 + p[:, 2] * 60 + 1), .3 * np.sin(p[:, 2] * 150), np.cos(p[:, 0] * 90 - p[:, 2] * 110 + 2)], 1)
         return d
     clipped(G, n, line, f, 330, .028 * side, 1.697)
-    layered(G, n, line, f, lambda q: .020 + (.028 * long) * (.45 * hi(q) + .55 * step(q[:, 1], 1.70, 1.738)) * (1 - .3 * step(.03 - q[:, 2], 0, .05)) + .003 * long * step(q[:, 2], .08, .13), SHORT, vol=lambda q: .25 + (.80 + .35 * long) * hi(q), up=.42 + .10 * tex, rise=.016,
+    layered(G, n, line, f, lambda q: .020 + (.028 * long) * (.45 * hi(q) + .55 * step(q[:, 1], 1.70, 1.738)) * (1 - .3 * step(.03 - q[:, 2], 0, .05)) + .003 * long * step(q[:, 2], .08, .13), layers or SHORT, vol=lambda q: (.25 + (.80 + .35 * long) * hi(q)) * lift, up=(.42 + .10 * tex) * lift, rise=.016 * lift,
             gravity=lambda s: .1 + .30 * long * s, cling=.45, lock=.24 * tex, nlocks=130, wave=.0010 * long, loose=.0018 * tex, gap=.0015, edge=.001, vary=.32, dens=lambda q, k: .06 + .94 * step(q[:, 1] + .062 * step(azimuth(q), 95, 130) * long_back, 1.680, 1.700), after=None)
     edging(G, n * 1.4, line, f, 90, (.009, .020), .003, .009, cells=("short1", "fine"), grav=.05, loose=.0015)
 
@@ -590,7 +610,7 @@ def tendrils(G, n, spots, length, cells=("loose0", "wavy1", "wisp0"), width=.011
     """Loose locks let down from an updo. spots: (x, y) on the reference head seen from the front or side."""
     H, r = G.H, G.r; w = np.array(spots, float); ref = np.repeat(w, m, 0) + r.normal(0, .003, (len(w) * m, 3)); i = cKDTree(H.rv[:NB]).query(ref)[1]; p, nn = H.v[i] + r.normal(0, .002, (len(i), 3)), H.n[i]
     P = grow(H, p, nn, length * r.uniform(.7, 1.1, len(p)), lambda q, s: np.stack([np.sign(q[:, 0]) * .25, -np.ones(len(q)), -.12 * np.ones(len(q))], 1), .006, rise=.02, up=.4, gravity=1., cling=.03)
-    P = sway(P, wave, freq, r, np.repeat(np.arange(len(w)), m), ramp=.5); G.ribbons(clear(H, fray(P, .003, r), .003), width, cells, seg=8, layer=1., twist=.4, fan=.3)
+    P = sway(P, wave, freq, r, np.repeat(np.arange(len(w)), m), ramp=.5); G.ribbons(clear(H, fray(P, .003, r), .003), width, cells, seg=14, layer=1., twist=.4, fan=.3)
 
 
 def updo(G, n=1., line="woman", c=(0., 1.735, -.052), R=.034, lift=1.6, curls=True, neat=1.):
@@ -619,9 +639,21 @@ def bun(G, n=1., line="woman", c=(0., 1.668, -.066), R=.029, part=None, neat=1.,
     if wisps: tendrils(G, n, [(.066, 1.674, .089), (-.066, 1.674, .089), (.0, 1.562, -.022)], .055, cells=("wisp0", "wisp1", "fine"), width=.010, wave=.003, m=2)
 
 
+def chignon(G, n=1., line="woman", px=.012, c=(0., 1.640, -.070), R=.036, soft=1.):
+    """Parted a little off centre, drawn back in loose waves over the tops of the ears, and wound low at the nape."""
+    H, r = G.H, G.r; c = np.array(c); ax = norm(np.array([0, -.10, -1.])); root = c - ax * .006; hook = parted(H, px, 1., -.22, .95, soft=.002)
+    def f(p, s): k = (step(p[:, 2], .02, .09) * step(p[:, 1], 1.655, 1.705) * .9)[:, None]; return norm(tangent(H, p, norm(root - p))) * (1 - k) + norm(hook(p, s)) * k
+    side = lambda q: step(np.abs(q[:, 0]), .045, .062) * step(q[:, 1], 1.630, 1.660) * step(q[:, 2], -.02, .02)
+    layers = ((110, .005, .028, DENSE, .45, 7), (165, .010, .020, ("dense1", "dense0", "wavy0"), .8, 8), (130, .014, .0145, ("loose0", "wavy1", "dense1"), 1., 8))
+    layered(G, n, line, f, lambda q: np.linalg.norm(q - root, axis=1) * np.interp(q[:, 2], [-.03, .05, .13], [1.06, 1.18, 1.32]), layers, vol=lambda q: .55 + .5 * step(q[:, 1], 1.67, 1.73) + .45 * soft * side(q), part=px, up=.34, rise=.03, gravity=.10, cling=.42, lock=.22, nlocks=46, wave=.0032 * soft, freq=1.3, loose=.0016,
+            gap=.0035, vary=0., ends=lambda P, q, k: draw_to(P, root, r, .016), twist=.18)
+    coil(G, c + ax * .004, ax, R, int(34 * max(.7, n))); coil(G, c + ax * .016, norm(ax + [.2, .15, 0]), R * .62, int(18 * max(.7, n)), rows=(.0, 1.3), width=.013, cells=("dense0", "dense1", "loose0"))
+    baby_hairs(G, n, line, f); tendrils(G, n, [(.064, 1.668, .092), (-.064, 1.668, .092)], .115, cells=("wavy1", "wisp0", "loose1"), width=.009, wave=.007, m=2)
+
+
 def long_braid(G, n=1., line="woman", side=1.):
     """Parted in the middle, gathered at the nape into one thick braid brought forward over the shoulder."""
-    H, r = G.H, G.r; c = np.array([.026 * side, 1.578, -.034]); hook = parted(H, 0., 1., -.25, .8, soft=.002)
+    H, r = G.H, G.r; c = np.array([.026 * side, 1.578, -.034]); hook = parted(H, 0., 1., -.60, .8, soft=.002)
     def f(p, s): k = (step(p[:, 2], .02, .08) * step(p[:, 1], 1.68, 1.72) * .8)[:, None]; return norm(tangent(H, p, norm(c - p))) * (1 - k) + norm(hook(p, s)) * k
     layers = ((110, .004, .027, DENSE, .45, 6), (150, .008, .020, ("dense1", "dense0", "loose0"), .8, 7), (115, .012, .0145, ("loose0", "dense1", "wavy1"), 1., 7))
     layered(G, n, line, f, lambda q: np.linalg.norm(q - c, axis=1) * np.interp(q[:, 1], [1.58, 1.70, 1.75], [1.05, 1.2, 1.32]), layers, vol=lambda q: .6 + .5 * step(q[:, 1], 1.68, 1.73), part=0., up=.30, rise=.03, gravity=.1, cling=.5, lock=.16, back=True, wave=.0015, loose=.0015, gap=.002, vary=0., ends=lambda P, q, k: draw_to(P, c, r, .013), twist=.18)
@@ -644,9 +676,9 @@ def kid_pigtails(G, n=1., line="woman"):
     baby_hairs(G, n, line, around_ear(H, f))
 
 
-STYLES = {"sleek": dict(fn=sleek), "sleek2": dict(fn=sleek, args=dict(px=.038, fwd=.90, long=1.04, fall=1.0)), "swept": dict(fn=crop, args=dict(long=2.3, tex=.75, mess=.14, aside=1.15)), "fringe": dict(fn=crop, args=dict(long=2.7, tex=.8, mess=.18, aside=.55, long_back=1.)), "silver": dict(fn=straight, args=dict(px=.024, long=.66)), "crop": dict(fn=crop), "sidepart": dict(fn=sidepart), "tousled": dict(fn=tousled), "straight": dict(fn=straight), "bedhead": dict(fn=bedhead), "curly": dict(fn=curly), "shaggy": dict(fn=shaggy),
+STYLES = {"sleek": dict(fn=sleek), "sleek2": dict(fn=sleek, args=dict(px=.038, fwd=.90, long=1.04, fall=1.0)), "swept": dict(fn=crop, args=dict(long=2.3, tex=.75, mess=.14, aside=1.15)), "fringe": dict(fn=crop, args=dict(long=2.7, tex=.8, mess=.18, aside=.55, long_back=1.)), "silver": dict(fn=straight, args=dict(px=.024, long=.66)), "crop": dict(fn=crop, args=dict(tex=.5, lift=.58, long=.85, layers=BRISTLE)), "sidepart": dict(fn=sidepart), "tousled": dict(fn=tousled), "straight": dict(fn=straight), "bedhead": dict(fn=bedhead), "curly": dict(fn=curly), "shaggy": dict(fn=shaggy),
           "receding": dict(fn=receding, line="receding", tint=.8, thin=.45), "ring": dict(fn=ring, line="ring", tint=.8), "tied": dict(fn=tied), "long_man": dict(fn=long_man),
-          "updo": dict(fn=updo, line="woman"), "braid": dict(fn=long_braid, line="woman"), "bun": dict(fn=bun, line="woman", args=dict(part=.004)), "wavy_long": dict(fn=flowing, line="woman"), "bob": dict(fn=bob, line="woman"),
+          "updo": dict(fn=updo, line="woman"), "chignon": dict(fn=chignon, line="woman"), "braid": dict(fn=long_braid, line="woman"), "bun": dict(fn=bun, line="woman"), "wavy_long": dict(fn=flowing, line="woman"), "bob": dict(fn=bob, line="woman"),
           "grey_bun": dict(fn=bun, line="woman", args=dict(c=(0., 1.715, -.055), R=.025, neat=1.6)), "kid_messy": dict(fn=kid_messy), "kid_pigtails": dict(fn=kid_pigtails, line="woman")}
 
 
@@ -668,10 +700,12 @@ def beard(person, style="full", seed=1, budget=1.):
         d[lip] = np.stack([np.sign(p[lip, 0]) * np.clip(np.abs(p[lip, 0]) * 60, .25, 1.4), -np.ones(lip.sum()) * .8, .25 * np.ones(lip.sum())], 1); return d
     roots = []; small = {"full": 1, "goatee": .42, "moustache": .22}[area]; full = area != "moustache"
     def lay(cnt, inset, L, lift, wd, cells, seg, shade, up, gather, even=None, back=0., hold=.3, jitter=.0012):
-        p, nn, ref = H.scatter(max(8, int(cnt * budget * small)), lambda q: step(beard_d(q, area), inset, inset + .006) * (q[:, 1] > 1.50) * (.62 + .38 * ((q[:, 1] > 1.570) & (np.abs(q[:, 0]) < .040))), r); ck = step(beard_d(ref, area), 0, .02); lip = (ref[:, 1] > 1.572) & (ref[:, 2] > .13)
-        ln = L(ref, ck) * r.uniform(.78, 1.22, len(p)); ln = np.where(lip, np.minimum(ln, .015 if full else .021), ln); p0 = p - norm(tangent(H, p, f(p, 0))) * ln[:, None] * back
-        P = grow(H, p0, nn, ln, f, lift(ref, ck), steps=16, rise=.010, up=up, gravity=lambda s: .1 + .4 * s, cling=hold, keep=.0010); P, _ = locks(P, 60, gather, r); P = fray(P, jitter, r)
-        roots.append((p, P)); G.ribbons(clear(H, P, .0010), np.where(lip, np.minimum(wd, .0085), wd), cells, seg=seg, layer=shade, twist=.12 if even else .3, even=even, puff=.1 if even else .4, taper=0. if even else .2)
+        p, nn, ref = H.scatter(max(8, int(cnt * budget * small)), lambda q: step(beard_d(q, area), inset, inset + .006) * (q[:, 1] > 1.50) * np.where((q[:, 1] > 1.572) & (q[:, 2] > .13), .55 if even else 1.7, .62), r); ck = step(beard_d(ref, area), 0, .02); lip = (ref[:, 1] > 1.572) & (ref[:, 2] > .13)
+        ln = L(ref, ck) * r.uniform(.78, 1.22, len(p)); ln = np.where(lip, np.minimum(ln, .012 if full else .016), ln); p0 = p - norm(tangent(H, p, f(p, 0))) * ln[:, None] * back
+        P = grow(H, p0, nn, ln, f, lift(ref, ck) * np.where(lip, .35, 1.), steps=16, rise=.010, up=up * (1. if full and area == "full" else .5), gravity=lambda s: .1 + .4 * s, cling=hold, keep=.0010); P, _ = locks(P, 60, gather, r); P = fray(P, jitter, r)
+        P = clear(H, P, .0010)
+        for m, w_, cs, ev in ((~lip, wd, cells, even), (lip, min(wd, .0052), ("fine", "loose1", "wisp1", "short1"), None)):               # lip hairs are fine and lie flat: broad cards there look like beads
+            if m.any(): roots.append((p[m], P[m])); G.ribbons(P[m], w_, cs, seg=seg if ev is not None or not m is lip else 3, layer=shade, twist=.12 if even else .3, even=ev, puff=.1 if even else .4, taper=0. if ev else .2)
     for k, h in enumerate((.0010, .0026, .0044)): lay(120, -.001 + .0008 * k, lambda q, c: np.full(len(q), .022), lambda q, c: h * (.5 + .5 * c), .021, ("beard0", "beard1", "beard1"), 2, .85, .1, .0, even=.45, back=.30, hold=.9)
     bulk = b["bulk"]; mid = lambda q, c: .009 + (long - .008) * (.35 + .65 * chin(q)) * (.45 + .55 * c)
     if long > .015:

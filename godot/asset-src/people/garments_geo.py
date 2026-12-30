@@ -333,7 +333,7 @@ def tangents(P, Nn, uv, T):
     a, b, c = T.T; e1, e2 = P[b] - P[a], P[c] - P[a]; d1, d2 = uv[b] - uv[a], uv[c] - uv[a]; r = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]; s = np.where(r < 0, -1., 1.)
     t = (e1 * d2[:, 1:] - e2 * d1[:, 1:]) * s[:, None]; w = np.zeros(len(P)); o = np.zeros_like(P)
     for k in range(3): np.add.at(o, T[:, k], t); np.add.at(w, T[:, k], s * np.abs(r))
-    o -= Nn * (o * Nn).sum(1, keepdims=True); bad = np.linalg.norm(o, axis=1) < 1e-12; o[bad] = np.cross(Nn[bad], [0.31, .8, .5]); o = unit(o)
+    o -= Nn * (o * Nn).sum(1, keepdims=True); ln = np.linalg.norm(o, axis=1); bad = ln < 1e-14; o /= np.maximum(ln, 1e-30)[:, None]; o[bad] = np.cross(Nn[bad], [0.31, .8, .5]); o[np.linalg.norm(o, axis=1) < 1e-6] = (1., 0, 0); o /= np.linalg.norm(o, axis=1, keepdims=True)      # tiny triangles have tiny tangents: a zero one draws black
     # v runs down the image, so the bitangent of the picture's "up" is -dP/dv
     return np.concatenate([o, np.where(w >= 0, -1., 1.)[:, None]], 1)
 

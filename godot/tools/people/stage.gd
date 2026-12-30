@@ -3,7 +3,7 @@ extends Node3D
 ##   xvfb-run -a godot --path godot --rendering-driver opengl3 res://tools/people/stage.tscn --resolution 640x800 -- who=lloyd,javier cam=face,bust,full out=/tmp/x.png [hour=10] [rain=0] [clip=Idle] [t=1.0] [mood=grin] [gap=.9] [turn=0] [shape=Blink:1] [room=1]
 const CAMS := {"face": [Vector3(.05, 0, .60), Vector3(0, 0, 0), 30], "face34": [Vector3(.40, .03, .46), Vector3(0, 0, .02), 30], "face43": [Vector3(-.40, .03, .46), Vector3(0, 0, .02), 30], "side": [Vector3(.62, 0, .06), Vector3(0, 0, .03), 30], "eyes": [Vector3(.03, .02, .30), Vector3(0, .02, 0), 28],
 	"bust": [Vector3(.35, .02, 1.25), Vector3(0, -.16, 0), 35], "talk": [Vector3(.3, .02, 1.6), Vector3(0, -.2, 0), 50], "backh": [Vector3(-.35, .05, -.6), Vector3(0, 0, 0), 32]}
-const FULL := {"full": [Vector3(.6, 1.3, 3.3), Vector3(0, .92, 0), 36], "back": [Vector3(-.8, 1.4, -3.2), Vector3(0, .92, 0), 36], "sidef": [Vector3(3.3, 1.2, .3), Vector3(0, .92, 0), 36], "wide": [Vector3(0, 1.45, 5.4), Vector3(0, .95, 0), 42], "torso": [Vector3(.45, 1.25, 1.5), Vector3(0, 1.1, 0), 38], "hands": [Vector3(.5, 1.0, .9), Vector3(.1, .95, .1), 40], "boots": [Vector3(.75, .55, 1.0), Vector3(.05, .25, .03), 38], "crowd": [Vector3(0, 1.7, 7.5), Vector3(0, .95, 0), 45]}
+const FULL := {"arm2": [Vector3(-.9, 1.35, 1.1), Vector3(-.24, 1.12, 0), 24], "arm": [Vector3(.9, 1.35, 1.1), Vector3(.24, 1.12, 0), 24], "neck": [Vector3(.3, 1.5, 1.2), Vector3(0, 1.36, 0), 24], "full": [Vector3(.6, 1.3, 3.3), Vector3(0, .92, 0), 36], "back": [Vector3(-.8, 1.4, -3.2), Vector3(0, .92, 0), 36], "sidef": [Vector3(3.3, 1.2, .3), Vector3(0, .92, 0), 36], "wide": [Vector3(0, 1.45, 5.4), Vector3(0, .95, 0), 42], "torso": [Vector3(.45, 1.25, 1.5), Vector3(0, 1.1, 0), 38], "hands": [Vector3(.5, 1.0, .9), Vector3(.1, .95, .1), 40], "boots": [Vector3(.75, .55, 1.0), Vector3(.05, .25, .03), 38], "crowd": [Vector3(0, 1.7, 7.5), Vector3(0, .95, 0), 45]}
 var A := {}
 var models: Array = []
 var cam := Camera3D.new()
@@ -84,13 +84,18 @@ func _ready() -> void:
 	if A.has("fp"):
 		await _first_person()
 		return
+	if A.has("beast"):
+		await _beasts(str(A.beast).split(","))
+		get_tree().quit()
+		return
+	get_viewport().mesh_lod_threshold = float(A.get("lod", "1"))
 	var who: PackedStringArray = str(A.get("who", "lloyd")).split(",")
 	add_child(cam)
 	cam.current = true
 	for i in who.size():
 		var m := CreatureModel.new()
 		add_child(m)
-		m.setup(who[i], float(A.get("height", "0")))
+		m.setup(People.passerby(int(who[i].get_slice(":", 1)), who[i].get_slice(":", 0)) if ":" in who[i] else who[i], float(A.get("height", "0")))
 		m.position.x = (i - (who.size() - 1) * .5) * float(A.get("gap", ".9"))
 		m.position.z = float(A.get("back", "0")) * (i % 2)
 		m.rotation_degrees.y = float(A.get("turn", "0"))
@@ -131,3 +136,36 @@ func _ready() -> void:
 	sheet.save_png(A.get("out", "/tmp/stage.png"))
 	print("draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	get_tree().quit()
+
+
+## beast=pool_hippo,ore_serpent clip=Idle,Walk: a row per animal, three sides of each.
+func _beasts(ids: PackedStringArray) -> void:
+	add_child(cam)
+	cam.current = true
+	cam.fov = 30
+	var turns := [[-35.0, .18], [-90.0, .10], [-20.0, .75], [150.0, .25]]
+	var sheet: Image
+	for row in ids.size():
+		var b := preload("res://scripts/people/beast.gd").new()
+		add_child(b)
+		b.setup(ids[row])
+		b.play(str(A.get("clip", "Idle")), 0.0)
+		b.player.seek(float(A.get("t", "1.0")), true)
+		await get_tree().process_frame
+		var reach := float(A.get("reach", "0"))
+		if reach <= 0.0:
+			for m: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false): reach = maxf(reach, m.get_aabb().size.length())
+			reach = clampf(reach * float(A.get("frame", ".55")), .3, 3.0)
+		for c in turns.size():
+			var a := deg_to_rad(float(turns[c][0]))
+			var at := Vector3(0, reach * float(A.get("aim", ".25")), 0)
+			cam.position = at + Vector3(-sin(a) * cos(turns[c][1]), sin(turns[c][1]), cos(a) * cos(turns[c][1])) * reach * float(A.get("far", "2.0"))
+			cam.look_at(at)
+			for f in 8: await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			if sheet == null: sheet = Image.create(im.get_width() * turns.size(), im.get_height() * ids.size(), false, Image.FORMAT_RGB8)
+			sheet.blit_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i(im.get_width() * c, im.get_height() * row))
+		b.queue_free()
+	sheet.save_png(A.get("out", "/tmp/stage.png"))

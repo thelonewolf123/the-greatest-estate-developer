@@ -1,6 +1,6 @@
 # Motion
 
-`assets/people/motion.glb` is built by `motion.py`: one skeleton (`rig.rest()`, mean man, hips at 0.939 m), 53 clips,
+`assets/people/motion.glb` is built by `motion.py`: one skeleton (`rig.rest()`, mean man, hips at 0.939 m), 58 clips,
 no mesh. 30 fps, rotations for every bone but root and eyes, a position track for `hips` only. Characters face +Z.
 
 | clip | seconds | | speed at 1.0 | from |
@@ -9,6 +9,11 @@ no mesh. 30 fps, rotations for every bone but root and eyes, a position track fo
 | Idle_2 | 4.63 | loop |  | CMU 137_41 (strong man, waiting), hand on hip |
 | IdleOld | 7.00 | loop |  | CMU 137_32 (old man, waiting) eased by half, right hand on a stick keyed |
 | Listen | 6.17 | loop |  | CMU 77_02 mirrored, weight on one leg, nods keyed |
+| IdleFolded | 6.03 | loop |  | CMU 77_02 mirrored, hands folded in front keyed |
+| IdleCrossed | 4.63 | loop |  | CMU 137_41 (strong man, waiting), arms crossed keyed |
+| IdleHilt | 6.03 | loop |  | CMU 77_02, left hand resting on a sword's pommel keyed |
+| IdleBehind | 6.10 | loop |  | CMU 77_02, hands clasped behind the back keyed |
+| IdleBrute | 4.63 | loop |  | CMU 137_41 (strong man, waiting), stooped, arms hung wide keyed |
 | Walk | 1.03 | loop | 1.41 m/s | CMU 35_01 (walk) |
 | WalkF | 1.10 | loop | 1.26 m/s | CMU 113_25 (walk, a woman) |
 | WalkProud | 0.93 | loop | 1.28 m/s | CMU 82_09 (confident walk), head levelled, chest up |

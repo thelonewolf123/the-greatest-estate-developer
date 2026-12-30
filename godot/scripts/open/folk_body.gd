@@ -9,8 +9,8 @@ static var _meshes := {}
 
 var model: CreatureModel
 var skeleton: Skeleton3D
-var _bones := {}
 var _tool: Node3D
+var _long: Holding
 
 
 static func mat(hex: String, rough := .85) -> StandardMaterial3D:
@@ -79,89 +79,34 @@ static func _wrap(top: float, bottom: float, h: float) -> ArrayMesh:
 	return st.commit()
 
 
-func build(look: Array, child := false) -> void:
+## look: [height, tunic, trousers, hair, extras] as written in OpenPeople. Every one of them becomes a
+## real person: extras choose the body, the colours dye the cloth and the hair.
+func build(look: Array, child := false, key := "") -> void:
 	model = CreatureModel.new()
 	add_child(model)
 	var extras: Array = look[4]
-	model.setup("res://assets/models/citizens/townsfolk.glb", float(look[0]), {
-		"Tunic": "=#" + str(look[1]), "Trousers": "=#" + str(look[2]), "Hair": "=#" + str(look[3]), "Skin": "=#" + str(Townsfolk.SKIN[absi(hash(str(look[1]) + str(look[3]))) % Townsfolk.SKIN.size()])})
-	var found := model.find_children("*", "Skeleton3D", true, false)
-	if found.is_empty():
-		return
-	skeleton = found[0]
-	var top := str(look[1])
-	var low := str(look[2])
-	var hair := str(look[3])
-	var sleeve := Color(top).lightened(.12).to_html(false)
-	for side in ["_L", "_R"]:
-		_put("upper_arm" + side, mesh("cone", .064, .074, .3), sleeve, Vector3(0, .12, 0))
-		_put("upper_arm" + side, mesh("ball", .074, .15, .15), sleeve, Vector3(0, -.02, 0))
-		if not "apron" in extras: _put("forearm" + side, mesh("cone", .05, .062, .15), sleeve, Vector3(0, .05, 0))
-		_put("foot" + side, mesh("box", .105, .27, .1), "4a3626", Vector3(0, .085, -.008))
-		_put("shin" + side, mesh("cone", .062, .058, .16), "4a3626", Vector3(0, .32, 0))
-	var dark := Color(top).darkened(.35).to_html(false)
-	var pale := Color(top).lerp(Color("e8dcc4"), .75).to_html(false)
-	if "skirt" in extras:
-		_put("hips", mesh("cone", .175, .34, .86), top, Vector3(0, -.34, .0))
-		_put("hips", mesh("cone", .345, .35, .05), dark, Vector3(0, -.75, .0))
-	if "apron" in extras:
-		var long := "skirt" in extras
-		if long: _put("hips", mesh("wrap", .195, .325, .68), pale, Vector3(0, -.26, .012))
-		else: _put("hips", mesh("wrap", .185, .205, .42), pale, Vector3(0, -.17, .0))
-		_put("spine", mesh("wrap", .165, .185, .3), pale, Vector3(0, .1, .0))
-	if "belly" in extras:
-		_put("spine", mesh("ball", .2, .36, .36), top, Vector3(0, .02, .07))
-	if "shawl" in extras:
-		_put("chest", mesh("cone", .1, .29, .24), dark, Vector3(0, .13, 0))
-	if "satchel" in extras:
-		_put("hips", mesh("box", .24, .2, .1), "6b4a2c", Vector3(-.25, -.02, .02))
-		_put("chest", mesh("box", .045, .62, .33), "5a3d24", Vector3(.0, -.02, .01), Vector3(0, 0, -.62))
-	if "ledger" in extras:
-		_put("forearm_L", mesh("box", .05, .27, .2), "6b2630", Vector3(.05, .2, .08))
-	if "beard" in extras:
-		_put("head", mesh("ball", .075, .2, .2), hair, Vector3(0, 0.090, .085))
-	if "bun" in extras:
-		_put("head", mesh("ball", .06, .11, .11), hair, Vector3(0, 0.275, -.115))
-		_put("head", mesh("dome", .143, .15, .15), hair, Vector3(0, 0.205, -.012))
-	if "scarf" in extras:
-		var c := Color(low).lerp(Color("c9b48a"), .5).to_html(false)
-		_put("head", mesh("dome", .15, .165, .165), c, Vector3(0, 0.190, -.014))
-		_put("head", mesh("cone", .09, .13, .16), c, Vector3(0, 0.115, -.06))
-	if "cap" in extras:
-		_put("head", mesh("dome", .148, .135, .135), dark, Vector3(0, 0.205, -.005))
-		_put("head", mesh("box", .16, .02, .1), dark, Vector3(0, 0.212, .15))
-	if "hat" in extras:
-		var straw := "b99a5a" if Color(top).s > .35 else "5a4a38"
-		_put("head", mesh("cone", .235, .24, .018), straw, Vector3(0, 0.240, 0))
-		_put("head", mesh("cone", .1, .13, .12), straw, Vector3(0, 0.295, 0))
-	if "helm" in extras:
-		_put("head", mesh("dome", .14, .17, .17), "7b838c", Vector3(0, 0.200, -.005))
-		_put("head", mesh("cone", .19, .2, .02), "68707a", Vector3(0, 0.203, 0))
-	if "bald" in extras:
-		_put("head", mesh("dome", .112, .1, .1), "d9a988", Vector3(0, 0.227, -.004))
-	if child:
-		model.scale = Vector3(1.06, 1, 1.06)
+	var hair := Color(str(look[3]))
+	var old := hair.v > .55 and hair.s < .22
+	var kind := "man"
+	if child: kind = "child"
+	elif "skirt" in extras or key in WOMEN: kind = "oldwoman" if old else "woman"
+	elif "helm" in extras: kind = "guard"
+	elif "belly" in extras: kind = "stout"
+	elif old: kind = "oldman"
+	var fix := {"top": str(look[1]), "low": str(look[2]), "hair": str(look[3]), "height": float(look[0])}
+	if kind == "woman": fix.body = "woman_worker_f" if not "skirt" in extras else "woman_maid" if "apron" in extras else "woman_goodwife"
+	if kind == "man": fix.body = "man_tradesman" if "apron" in extras else "man_labourer"
+	if kind == "stout": fix.body = "stout_tradesman" if "apron" in extras or "cap" in extras else "stout_merchant"
+	if kind == "man": fix.head = ["m2", "m4"][absi(hash(key)) % 2] if "beard" in extras else ["m1", "m3", "m5"][absi(hash(key)) % 3]
+	if key in ["baron", "baroness"]: model.setup(key, 0.0)
+	elif key == "sister": model.setup("sister", float(look[0]))
+	elif key == "harl": model.setup("smith", float(look[0]))
+	else: model.setup(People.passerby(absi(hash(key + str(look[1]))) % 9973, kind, fix), 0.0)
+	skeleton = model.figure.skeleton
+	model.figure.face.names = []
 
 
-func _bone(bone: String) -> BoneAttachment3D:
-	if not _bones.has(bone):
-		var b := BoneAttachment3D.new()
-		skeleton.add_child(b)
-		b.bone_name = bone
-		_bones[bone] = b
-	return _bones[bone]
-
-
-func _put(bone: String, m: Mesh, hex: String, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = m
-	mi.material_override = mat(hex)
-	mi.position = at
-	mi.rotation = rot
-	mi.visibility_range_end = 55
-	if m.get_aabb().size.y < .45: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # too small to miss
-	_bone(bone).add_child(mi)
-	return mi
+const WOMEN := ["tilda", "wenna", "sabeth", "isolde", "mirela"]
 
 
 ## Something in the right hand: shovel, hammer, bucket, broom, or "" for none.
@@ -169,30 +114,21 @@ func hold(what: String) -> void:
 	if _tool:
 		_tool.queue_free()
 		_tool = null
+	if _long:
+		_long.queue_free()
+		_long = null
 	if what == "" or skeleton == null:
 		return
-	_tool = Node3D.new()
-	_bone("forearm_R").add_child(_tool)
-	_tool.position = Vector3(0, .27, .03)
-	var add := func(m: Mesh, hex: String, at: Vector3) -> void:
-		var mi := MeshInstance3D.new()
-		mi.mesh = m
-		mi.material_override = mat(hex)
-		mi.position = at
-		_tool.add_child(mi)
 	match what:
-		"hammer":
-			add.call(mesh("box", .03, .03, .34), "8a6238", Vector3(0, 0, .1))
-			add.call(mesh("box", .07, .14, .07), "7b838c", Vector3(0, 0, .28))
-		"shovel":
-			add.call(mesh("box", .032, .032, 1.05), "8a6238", Vector3(0, 0, .25))
-			add.call(mesh("box", .2, .02, .26), "7b838c", Vector3(0, 0, .88))
-		"bucket":
-			add.call(mesh("cone", .15, .11, .24), "8a6238", Vector3(0, .24, 0))
-			add.call(mesh("cone", .135, .135, .01), "5f9ab8", Vector3(0, .34, 0))
-		"broom":
-			add.call(mesh("box", .028, .028, 1.2), "8a6238", Vector3(0, 0, .2))
-			add.call(mesh("cone", .04, .12, .24), "c9a85a", Vector3(0, 0, .85))
+		"shovel", "broom":
+			_tool = Hands.thing(what.capitalize())
+			skeleton.add_child(_tool)
+			_long = Holding.new()
+			_long.tool_ = _tool
+			_long.player = model.figure.player
+			skeleton.add_child(_long)
+		"hammer", "bucket":
+			_tool = Hands.give(skeleton, what.capitalize())
 
 
 func play(anim: Variant) -> void:

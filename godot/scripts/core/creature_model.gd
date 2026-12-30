@@ -28,6 +28,7 @@ const OUTLINE_WIDTH := 0.006  ## metres at the model's final size
 ## Anybody in assets/people/cast.json is built as a Figure instead, whatever folder the path names.
 func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = false) -> void:
 	var who := path.get_file().get_basename()
+	if who in ["citizen_human", "townsfolk"]: who = People.passerby(absi(hash(tint)) % 9973)      # nobody in particular
 	if People.has(who):
 		figure = Figure.new()
 		figure.name = "Figure"
@@ -37,6 +38,8 @@ func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = fals
 		_player = figure.player
 		for clip in _player.get_animation_list(): _lookup[String(clip)] = String(clip)
 		_player.animation_finished.connect(_on_animation_finished)
+		if figure.makeshift and ExtraPacks.instance() != null:
+			ExtraPacks.instance().pack_loaded.connect(_dress_again.bind(path, height), CONNECT_ONE_SHOT)
 		return
 	if not ResourceLoader.exists(path):
 		push_warning("CreatureModel: missing model '%s'" % path)
@@ -61,6 +64,19 @@ func setup(path: String, height: float, tint: Dictionary = {}, toon: bool = fals
 	if toon:
 		_toon(_instance, _instance.scale.x, false)
 	_find_player(_instance)
+
+
+## The right body has arrived: change into it and go on with what they were doing.
+func _dress_again(_pack: String, path: String, height: float) -> void:
+	if not is_instance_valid(figure): return
+	var doing := current
+	remove_child(figure)
+	figure.queue_free()
+	figure = null
+	current = ""
+	_lookup.clear()
+	setup(path, height)
+	if doing != "": play(doing, 0.0)
 
 
 func play(names: Variant, blend: float = 0.2, speed: float = 1.0) -> void:

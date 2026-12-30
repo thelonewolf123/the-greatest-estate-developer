@@ -601,6 +601,34 @@ def _():
     c.move(x=-.035).torso(z=-2.5); c.plant((.16, .09), (-.09, -.02), (24, 8), True); c = c.close(); return c.coat(9).breathe(3.2).hands("relaxed", seed=8)
 
 
+@clip("IdleFolded", True, "CMU 77_02 mirrored, hands folded in front keyed")
+def _():
+    c = calibrate(take("77_02", .1, 7.7)).mirror().stance(L=(.11, .05), R=(-.07, -.01), toe=(16, 8), sway=1.1).gaze(x=-12); c = c.loop(6, 7.4, .8); c.move(x=-.018).torso(z=-1.5, x=1.); c.plant((.11, .05), (-.07, -.01), (16, 8), True); c = c.close(); c.breathe(3.3, .9)
+    p = on(c, "hips", (.0, 1.005, .235))
+    H = aim((-.80, -.42, .22), (.16, .22, .95)); c.arm("L", p + [.020, -.006, -.012] - mul(H, PALM), (.42, -.80, -.42), H); H = aim((.82, -.36, .20), (-.14, .26, .95)); c.arm("R", p + [-.020, .008, .024] - mul(H, PALM), (-.42, -.80, -.42), H); return c.hands("soft", life=.04)
+
+@clip("IdleCrossed", True, "CMU 137_41 (strong man, waiting), arms crossed keyed")
+def _():
+    c = calibrate(take("137_41", 29.5, 38)).stance(L=(.15, .04), R=(-.13, -.02), toe=(20, 14)).gaze(x=10); c = c.loop(4.4, 7.5, .7); c.coat(5)
+    H = turn(c, "chest", aim((-.90, .30, .06), (.10, .10, .98))); c.arm("L", on(c, "chest", (-.045, 1.205, .200)), (.86, -.55, .10), H); H = turn(c, "chest", aim((.92, .16, -.20), (-.02, .42, .90))); c.arm("R", on(c, "chest", (.050, 1.185, .245)), (-.86, -.55, .12), H); return c.hands("soft", life=.03)
+
+@clip("IdleHilt", True, "CMU 77_02, left hand resting on a sword's pommel keyed")
+def _():
+    c = calibrate(take("77_02", .1, 7.7)).stance(L=(.15, .07), R=(-.12, -.03), toe=(22, 14), sway=1.1).gaze(x=-12); c = c.loop(6, 7.4, .8); c.move(x=-.02).torso(x=-3, z=-1.5); c.plant((.15, .07), (-.12, -.03), (22, 14), True); c = c.close(); c.coat(10).breathe(3.4, 1.); c.hands("relaxed", "R", seed=4)
+    H = turn(c, "hips", aim((-.22, -.52, .82), (.42, .78, .46))); c.arm("L", on(c, "hips", (.232, 1.055, .062)) - mul(H, PALM), (.86, -.05, -.62), H); return c.hands("cup", "L", life=.03)
+
+@clip("IdleBehind", True, "CMU 77_02, hands clasped behind the back keyed")
+def _():
+    c = calibrate(take("77_02", .1, 7.7)).stance(L=(.10, .03), R=(-.10, .0), toe=(16, 16), sway=.7).gaze(x=-13); c = c.loop(6, 7.4, .8); c.torso(x=-4); c.breathe(3.4, 1.)
+    p = on(c, "hips", (.0, .985, -.195)); H = aim((-.72, -.62, -.05), (.05, .05, -1.)); c.arm("L", p + [.02, 0, .014] - mul(H, PALM), (.80, .02, -.60), H); H = aim((.72, -.60, -.05), (-.05, .05, -1.)); c.arm("R", p + [-.02, .012, -.022] - mul(H, PALM), (-.80, .02, -.60), H); return c.hands("soft", life=.03)
+
+@clip("IdleBrute", True, "CMU 137_41 (strong man, waiting), stooped, arms hung wide keyed")
+def _():
+    c = calibrate(take("137_41", 29.5, 38)).stance(L=(.21, .08), R=(-.20, -.04), toe=(28, 26), tall=False).gaze(x=10); c = c.loop(4.4, 7.5, .7); c.torso(x=13); c.gaze(x=-11); c.breathe(3.6, 2.); c.plant((.21, .08), (-.20, -.04), (28, 26), False)
+    for s, sg in (("L", 1), ("R", -1)): H = turn(c, "chest", aim((-.10 * sg, -.93, .30), (.62 * sg, .05, .75))); c.arm(s, on(c, "chest", (.375 * sg, .895, .185)), (.80 * sg, .0, -.60), H)
+    return c.hands([(0, "fist")], "R", life=.05).hands("soft", "L", life=.08)
+
+
 # -- gaits (speeds are exact for playback at 1.0)
 @clip("Walk", True, "CMU 35_01 (walk)")
 def _(): return walk("35_01", .2, 2.9, v=1.4)

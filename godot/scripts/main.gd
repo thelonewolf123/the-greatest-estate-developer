@@ -48,6 +48,7 @@ func _ready() -> void:
 	nav = Nav.new()
 	nav.name = "Nav"
 	add_child(nav)
+	add_child(Ways.new())
 	var fauna := preload("res://scripts/world/woodland.gd").new()
 	fauna.name = "Wildlife"
 	world.add_child(fauna)

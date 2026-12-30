@@ -21,4 +21,4 @@ TRIM = {"lloyd": .80, "lender": .84, "knight": .68, "merchant": .62, "javier": .
 def outfit(person, name, out_dir, palette=None, detail=1., size=None, tag=None):
     """tag: file name stem of the baked map. The map belongs to this body, so two people in the same outfit need two tags."""
     low = name in CROWD; f = TRIM.get(name, 1.) * (.78 if low else 1.); b = Bench(person, palette, detail * f); b.res = .66 if low else min(1., .25 + .75 * f); np.random.seed(3); OUTFITS[name](b); size = size or getattr(b, "size", 512 if low else 1024); prim, tex = b.finish(tag or name, out_dir, size)
-    return {"prims": [prim], "hide": b.hidden(), "params": b.params(), "normal": tex, "triangles": len(prim["tri"]), "headgear": getattr(b, "headgear", None), "bench": b}
+    return {"prims": [prim], "hide": b.hidden(), "params": b.params(), "normal": tex, "triangles": len(prim["tri"]), "headgear": getattr(b, "headgear", None), "brim": getattr(b, "brim", None), "bench": b}

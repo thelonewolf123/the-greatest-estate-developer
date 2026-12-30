@@ -50,8 +50,8 @@ func setup(p_citizen_id: int, record: Dictionary) -> void:
 	_model = CreatureModel.new()
 	_model.name = "Model"
 	add_child(_model)
-	# Citizens are realistic Sculta models: physically shaded, no cel bands or ink outline.
-	_model.setup(path, height, _tint(key), false)
+	var kind := str({"dwarf": "stout"}.get(people, "woman" if absi(hash(key)) % 2 else "man"))
+	_model.setup(People.passerby(absi(hash(key)) % 9973, kind), 0.0 if people == "human" else height)
 	_model.play("Idle")
 	_anim = "Idle"
 
