@@ -1386,7 +1386,7 @@ def washing_line(seed=0, L=5.0, h=2.3, posts=True, drop=.22):
     m = Mesh(seed + 771); y = lambda x: h - drop * (1 - (2 * x / L) ** 2)
     if posts:
         for s in (-1, 1): m.beam((s * (L / 2 + .02), 0, 0), (s * (L / 2 + .06), h + .12, 0), .09, .09, tint=vary(m, .8), rough=.014, grime=.35)
-    rope(m, [(x, y(x), 0) for x in np.linspace(-L / 2, L / 2, 13)], .006); x = -L / 2 + .35; i = seed; cols = [CREAM, "#9fb0b8", UNDYED, "#7a8a8f", "#b98d7c", "#d9d0ba"]
+    rope(m, [(x, y(x), 0) for x in np.linspace(-L / 2, L / 2, 13)], .006); x = -L / 2 + .35; i = seed; cols = [CREAM, "#8d9ca3", UNDYED, "#6f7b7c", "#a58372", "#cfc6b0"]
     while x < L / 2 - .5:
         k = ["sheet", "shirt", "hose", "smock", "shirt", "towel"][i % 6]; w = {"sheet": 1.15, "shirt": .72, "hose": .34, "smock": .48, "towel": .45}[k]
         if x + w > L / 2 - .15: break
@@ -1394,21 +1394,27 @@ def washing_line(seed=0, L=5.0, h=2.3, posts=True, drop=.22):
     return m
 
 def _washed(m, kind, x0, x1, y, colour, seed):
-    w = x1 - x0; c = (x0 + x1) / 2; t = dye(colour, "linen"); n = max(5, int(w / .09)); hh = {"sheet": 1.25, "shirt": .72, "hose": .85, "smock": .62, "towel": .6}[kind]; blow = .10 + .05 * math.sin(seed)
-    def hang(a, b, y0, h, cut=None, wind=1.0):
-        U = np.linspace(a, b, n); V = np.linspace(0, 1, 7); P = np.zeros((n, 7, 3))
+    """One piece of washing between x0 and x1. Shirts hang by the hem, sleeves down, as they dry best."""
+    w = x1 - x0; c = (x0 + x1) / 2; r = np.random.default_rng(seed * 7 + 3); t = dye(colour, "linen") * .94; blow = .05 + .04 * math.sin(seed); f1, f2 = r.uniform(0, 6, 2)
+    def hang(a, b, y0, h, shape=lambda v: 1.0, folds=6.0, deep=.030, off=0.0, ragged=.012, close=0.0, lean=0.0):
+        n = max(7, int((b - a) / .035) + 1); U = np.linspace(-1, 1, n); V = np.linspace(0, 1, max(8, int(h / .07))); P = np.zeros((n, len(V), 3)); mid = (a + b) / 2; half = (b - a) / 2
         for j, v in enumerate(V):
-            nar = 1 if cut is None else cut(v); P[:, j, 0] = c + (U - c) * nar; P[:, j, 1] = [y(u) - (y0 + h * v) for u in U]; P[:, j, 2] = wind * (blow * v ** 1.5 + .045 * np.sin(U * 17 + seed + v * 1.5) * (.25 + v))
-        P[:, 0, 1] -= .02 * np.abs(np.sin((U - a) / max(b - a, .01) * pi * (2 if w > .8 else 1))); m.cloth(P, .003, "linen", t)
-    if kind in ("sheet", "towel"): hang(x0, x1, 0, hh)
+            sag = -.035 * (1 - v) ** 3 * np.sin((U + 1) / 2 * pi) ** 2                               # droops between the pegs
+            wave = np.sin(U * folds + f1 + .8 * v) * (.35 + .65 * v) + .5 * np.sin(U * folds * 2.3 + f2 - 1.3 * v) * (1 - .5 * v) + .35 * np.sin(v * 7 + U * 2 + f2) * v
+            P[:, j, 0] = mid + U * half * shape(v) + .010 * np.sin(v * 5 + f1) + lean * v; P[:, j, 1] = np.array([y(mid + u * half) for u in U]) - y0 - h * v + sag + ragged * np.sin(U * 5 + f2) * v; P[:, j, 2] = off + deep * wave + blow * ((y0 + h * v) ** 1.5) + close * (U ** 2 - .5)
+        m.cloth(P, .003, "linen", t, grime=.05)
+    if kind in ("sheet", "towel"): hang(x0, x1, 0, 1.25 if kind == "sheet" else .62, folds=9.0 if kind == "sheet" else 4.0, deep=.045 if kind == "sheet" else .022)
     elif kind in ("shirt", "smock"):
-        q = w * .28; hang(c - q, c + q, 0, hh, lambda v: 1 + .16 * v)
-        for s in (-1, 1): 
-            e = np.array([c + s * q * .95, y(c + s * q) - .03, 0]); f = e + [s * w * .20, -.20, .03]; g = f + [s * .02, -.26, .07]; m.tube([e + [0, -.05, 0], (e + f) / 2 + [0, -.05, .01], f, g], [.065, .062, .055, .05], 7, "linen", t * .98)
+        big = 1 if kind == "shirt" else .72; q = w * .36; H = .70 * big
+        for side in (-1, 1): hang(c - q, c + q, 0, H, lambda v: 1.06 - .16 * v + .10 * np.clip(v - .8, 0, 1) * 5, 5.0, .020, side * .022, close=-side * .05)
+        for e in (-1, 1):
+            for side in (-1, 1): hang(c + e * q * .74 - .09 * big, c + e * q * .74 + .09 * big, H * .70, .66 * big, lambda v: 1.0 - .38 * v, 2.2, .010, side * .008, .02, -side * .05, e * q * .42)
+        hang(c - q * .40, c + q * .40, H * .96, .07, lambda v: 1 - .25 * v, 3.0, .010, .01)
     else:
-        for s in (-1, 1): a = c + s * w * .22; m.tube([(a - s * .02, y(a) - .01, 0), (a, y(a) - .30, .02), (a + s * .03, y(a) - .62, .06), (a + s * .04, y(a) - .85, .10)], [.07, .065, .05, .045], 7, "linen", t)
-        m.box((c, y(c) - .05, 0), (w * .9, .12, .05), "linen", t, None, .02, "x")
-    for x in (x0 + .05, x1 - .05) if kind != "hose" else (c - .08, c + .08): m.box((x, y(x) + .005, .004), (.014, .075, .018), "oak", vary(m, 1.7), None, .004, "y")
+        hang(c - w * .46, c + w * .46, 0, .16, folds=4.0, deep=.012)
+        for e in (-1, 1):
+            for side in (-1, 1): hang(c + e * w * .23 - w * .23, c + e * w * .23 + w * .23, .08, .82, lambda v: 1.0 - .45 * v, 2.0, .012, side * .012, .02, -side * .06)
+    for x in (x0 + .07, x1 - .07) if kind in ("sheet", "towel") else (c - w * .28, c + w * .28): m.box((x, y(x) + .005, .004), (.014, .075, .018), "oak", vary(m, 1.7), None, .004, "y")
 
 def curtain(seed=0, w=.7, h=2.0, colour=RED, tied=False, folds=5):
     """Hangs from y=0 downwards, gathered. tied: pinched at two thirds."""

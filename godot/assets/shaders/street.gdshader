@@ -24,7 +24,7 @@ void fragment() {
 	float rim = (way.r - 0.1) * 3.2;                         // metres in from the edge
 	if (rim + (fine.g - 0.5) * 1.1 + (broad.b - 0.5) * 0.7 < 0.06) discard;
 	float away = length(VERTEX);
-	vec3 c0; vec4 r0; skin(p / 3.0, 8.0, c0, r0);            // cobbles
+	vec3 c0; vec4 r0; skin(p / 2.1, 8.0, c0, r0);            // cobbles
 	vec3 c1; vec4 r1; skin(p / 4.0, 9.0, c1, r1);            // mud
 	vec3 stone = lin(c0) * 1.05, dirt = lin(c1);
 	float cover = mud + (n1 - 0.5) * 0.85 + way.g * 0.40 * mud + (1.0 - smoothstep(0.2, 1.6, rim)) * 0.45 - way.b * 0.10 - (r0.w - 0.55) * 0.55;
@@ -34,17 +34,19 @@ void fragment() {
 	// dust and trodden straw between
 	c = mix(c, dirt * 1.25, (1.0 - cover) * smoothstep(0.62, 0.30, r0.w) * 0.55);
 	c *= 0.80 + 0.40 * broad.a;
+	// soot, dung and dust trodden in, patch by patch
+	c = mix(c, dirt * (0.8 + 0.7 * fine.b), 0.34 * smoothstep(0.45, 0.75, fine.g * 0.6 + broad.b * 0.5));
 	float low = way.g * 0.55 + (1.0 - way.b) * 0.12 + (broad.r - 0.5) * 1.5 + (fine.b - 0.5) * 0.35;
 	float damp = max(wet, air_more.y);
 	float pool = smoothstep(0.46 - 0.30 * damp, 0.56 - 0.30 * damp, low * (0.45 + 0.55 * cover) + 0.18 * cover * (1.0 - r.w)) * smoothstep(0.12, 0.5, damp + 0.2 * mud);
 	float moist = clamp(damp * 0.9 + pool, 0.0, 1.0);
-	c *= 1.0 - 0.48 * moist;
-	float rough = mix(r.z, 0.45, moist * 0.6);
+	c *= 1.0 - 0.55 * moist;
+	float rough = mix(r.z, 0.24, moist * 0.8 * (0.5 + 0.5 * r.w));
 	c = mix(c, c * 0.42 + vec3(0.004, 0.003, 0.002), pool);
 	rough = mix(rough, 0.05, pool);
 	vec3 n = normalize(NORMAL);
 	vec3 flat_ = n;
-	n = bump(n, VERTEX, p / 3.0, r.xy * (1.0 - 0.6 * smoothstep(18.0, 80.0, away)));
+	n = bump(n, VERTEX, p / 2.1, r.xy * (1.0 - 0.6 * smoothstep(18.0, 80.0, away)));
 	n = normalize(mix(n, flat_, pool * 0.97));
 	float sky = texture(town_sky, (p + vec2(112.0, 148.0)) / 256.0).r;
 	if (p.x < -112.0) sky = 0.95;

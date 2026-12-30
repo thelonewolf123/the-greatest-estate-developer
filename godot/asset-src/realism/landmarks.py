@@ -24,7 +24,7 @@ class Hall(Shell):
                 if not on: continue
                 zz = q * (d / 2)
                 if tympanum:
-                    k = 9 if s.fine else 3; xs = np.linspace(-w / 2 - .1, w / 2 + .1, k); G = np.zeros((k, 2, 3)); G[:, :, 0] = xs[:, None]; G[:, 0, 1] = h; G[:, 1, 1] = h + np.maximum(.02, rise - np.abs(xs) * rise / L - .05); G[:, :, 2] = zz + q * .16
+                    k = 15 if s.fine else 5; T = np.array([0, .10, .35, .65, .90, 1] if s.fine else [0, .15, .85, 1]); xs = np.linspace(-w / 2 - .1, w / 2 + .1, k); G = np.zeros((k, len(T), 3)); G[:, :, 0] = xs[:, None]; G[:, :, 1] = h + np.maximum(.02, rise - np.abs(xs) * rise / L - .05)[:, None] * T; G[:, :, 2] = zz + q * .16      # rows between, or every corner sits in the shade of the roof
                     m.grid(G, np.stack([G[..., 0], -G[..., 1]], 2), skin or s.stone_skin, tn(1.0), True, .15, flip=q < 0)
                     for kk in (1, -1): s.shade.flat([(-w / 2, h, zz), (w / 2, h, zz), (0, h + rise, zz)], (0, 0, kk))
                 for e in (-1, 1): s.tim((0, h + rise - .06, q * Z), (e * L * 1.02, h - .08, q * Z), .26, .08, (0, 0, q), s.bv, .015, 1.0, .3)
@@ -84,7 +84,7 @@ def lantern_arm(s, x, y, z):
 
 
 def pub(fine=True):
-    s = Hall("pub", 20, 16, 2, 2, fine, style="close", roof="clay", paint="#7a2f28", chimney="rubble", hood=False, gable="cross", beam_v=.55); s.body(1, "rubble"); m = s.m; z = s.z
+    s = Hall("pub", 20, 16, 2, 2, fine, style="close", roof="clay", paint="#7a2f28", chimney="rubble", hood=False, gable="cross", beam_v=.85); s.body(1, "rubble"); m = s.m; z = s.z
     s.tiles(.12); s.bargeboards(.12); s.gutters(); s.chimney_at(-4.6, -z + .5, s.h + .5, s.h + s.rise + 1.5, (1.7, 1.1), 3); s.chimney_at(6.2, 1.5, s.h + .8, s.h + s.rise + .7, (1.0, 1.0), 2, "brick")
     # the porch: tiled lean-to on oak posts, where the awning's posts stood
     y0, y1, out = 4.02, 3.36, 2.85
@@ -211,13 +211,13 @@ def shed(w, d, fine=True):
     s = Hall("shed", w, d, 1, 1, fine, style="plain", roof="shingle", paint="#5b4a35", chimney=None, hood=False, shutters=False, plaster="boards", gable="boards"); s.body(0, "rubble"); s.tiles(.12); s.bargeboards(.12); s.shadow_walls(); return s
 
 def hut(w, d, fine=True):
-    s = Hall("hut", w, d, int(w) % 4, 1, fine, style="brace", roof="thatch", paint="#6b5a35", chimney=None, hood=False, shutters=False, plaster="boards", gable="boards", over=.8, beam_v=.75); s.body(0, "rock"); s.thatch(.42)
+    s = Hall("hut", w, d, int(w) % 4, 1, fine, style="brace", roof="thatch", paint="#6b5a35", chimney=None, hood=False, shutters=False, plaster="boards", gable="boards", over=.8, beam_v=1.05); s.body(0, "rock"); s.thatch(.42)
     if fine:                                                                                               # tusks and hides at the door
         for e in (-1, 1): s.m.tube([(e * 1.5, 2.3, s.z + .3), (e * 1.75, 2.9, s.z + .75), (e * 1.45, 3.6, s.z + .9), (e * .9, 4.0, s.z + .8)], [.10, .085, .055, .012], 8, "smooth", dye("#d9cba8"), grime=.2)
     s.shadow_walls(); return s
 
 def lodge(fine=True):
-    s = Hall("lodge", 26, 13, 1, 1, fine, style="brace", roof="thatch", paint="#6b5a35", chimney="rubble", hood=False, shutters=False, plaster="boards", gable="boards", over=1.0, beam_v=.75); s.body(0, "rock"); s.thatch(.5); s.chimney_at(-.68, -s.z + .6, s.h, s.h + s.rise + 1.6, (1.6, 1.2), 1)
+    s = Hall("lodge", 26, 13, 1, 1, fine, style="brace", roof="thatch", paint="#6b5a35", chimney="rubble", hood=False, shutters=False, plaster="boards", gable="boards", over=1.0, beam_v=1.05); s.body(0, "rock"); s.thatch(.5); s.chimney_at(-.68, -s.z + .6, s.h, s.h + s.rise + 1.6, (1.6, 1.2), 1)
     if fine:
         for e in (-1, 1):
             s.m.tube([(e * 1.7, 2.2, s.z + .3), (e * 2.4, 3.2, s.z + 1.0), (e * 2.1, 4.5, s.z + 1.25), (e * 1.0, 5.3, s.z + 1.1)], [.17, .15, .10, .015], 10, "smooth", dye("#d9cba8"), grime=.2)

@@ -9,7 +9,7 @@ const SUNRISE := 6.0
 const SUNSET := 20.0
 const SMOOTH_SPEED := 2.5          ## how fast the light catches up with a skipped clock
 const NOON := 62.0                 ## the sun's height at midday, degrees
-const FILL := 2.0                 ## sky light on surfaces, over the measured value: the eye opens up in shade
+const FILL := 2.9                 ## sky light on surfaces, over the measured value: the eye opens up in shade
 const MOON_SKY := .042             ## a moonlit sky is a daylit one, this much of it (for show, not for science)
 
 ## Sun height -> what the eye makes up for as light goes. x: height, y: strength of all light, z: exposure.
@@ -266,8 +266,8 @@ func _apply() -> void:
 	# Haze: a clear noon, softer evenings, mist off the river at dawn, grey distance in rain.
 	var mist := exp(-pow((t - 6.6) / 1.1, 2.0))
 	var thick := .00085 + .0030 * mist + .0008 * smoothstep(16.0, 19.5, t) * smoothstep(23.0, 20.5, t) + .0004 * night
-	thick = lerpf(thick, .0052, rain)
-	var exposure := lerpf(eye.y, .70, rain * daylight)
+	thick = lerpf(thick, .0034, rain)
+	var exposure := lerpf(eye.y, .64, rain * daylight)
 
 	_global("sky_zenith", up)
 	_global("sky_horizon", side)

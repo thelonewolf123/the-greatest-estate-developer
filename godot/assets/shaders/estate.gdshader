@@ -47,7 +47,7 @@ void fragment() {
 		came = mix(came, 0.17, smoothstep(0.3, 0.9, max(soft.x, soft.y)));
 		if (layer < 60.5) {                       // from the street: dark old glass, lit rooms at dusk
 			vec3 bent = normalize(n + (vec3(odd, odd2, speck(cell + 3.0)) - 0.5) * 0.09 + (cloud(UV * 31.0) - 0.5) * 0.05);
-			float sees = pow(1.0 - clamp(dot(bent, VIEW), 0.0, 1.0), 4.0) * 0.6 + 0.07;
+			float sees = pow(1.0 - clamp(dot(bent, VIEW), 0.0, 1.0), 4.0) * 0.6 + 0.12;
 			vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, bent), 0.0)).xyz;
 			float dust = cloud(UV * 5.0 + cell * 0.31) * 0.5 + 0.3 * odd2;
 			albedo = mix(mix(vec3(0.012, 0.015, 0.013), vec3(0.075, 0.07, 0.055), dust * 0.45), vec3(0.045, 0.044, 0.042), came);
@@ -74,6 +74,16 @@ void fragment() {
 	} else {
 		vec3 colour; vec4 relief;
 		skin(UV, layer, colour, relief);
+		vec2 wide = abs(up.y) > 0.6 ? at.xz : vec2(at.x + at.z, at.y);
+		float big = cloud(wide * 0.45) * 0.6 + cloud(wide * 1.7 + 9.0) * 0.4;
+		float limed = layer < 1.5 ? 1.0 : 0.0;
+		if (layer < 0.5 && sky > 0.03) {              // here and there the old coat has come away
+			vec3 c2; vec4 r2;
+			skin(UV * 0.83 + 0.37, 1.0, c2, r2);
+			float gone = smoothstep(0.60, 0.66, cloud(wide * 0.62 + home * 40.0) * 0.72 + big * 0.18 + (0.5 - relief.w) * 0.25 + light0.a * 0.22) * worn;
+			colour = mix(colour, c2, gone);
+			relief = mix(relief, r2, gone);
+		}
 		n = bump(n, VERTEX, UV, relief.xy);
 		vec3 t = tint * tint * 4.0;               // .5 -> 1
 		if (layer < 1.5) t *= lin(wash);
@@ -83,9 +93,12 @@ void fragment() {
 		rough = relief.z;
 		metal = layer > 34.5 && layer < 36.5 ? 0.85 : 0.0;
 		// Big soft differences, so a tile never shows itself twice.
-		vec2 wide = abs(up.y) > 0.6 ? at.xz : vec2(at.x + at.z, at.y);
-		float big = cloud(wide * 0.45) * 0.6 + cloud(wide * 1.7 + 9.0) * 0.4;
 		albedo *= 0.82 + 0.36 * big;
+		if (limed > 0.5 && sky > 0.03) {              // rain runs down a limewashed wall for a hundred years
+			float run = cloud(vec2(wide.x * 7.0, wide.y * 0.55)) * 0.6 + cloud(vec2(wide.x * 19.0 + 5.0, wide.y * 1.1)) * 0.4;
+			float stain = smoothstep(0.46, 0.86, run * 0.62 + big * 0.42) * worn;
+			albedo *= mix(vec3(0.86), vec3(0.47, 0.43, 0.36), stain * 0.75);
+		}
 		// Rain-splash, soot and moss where they gather.
 		if (light0.a * worn > 0.03) {
 			float dirt = light0.a * worn * smoothstep(0.15, 0.75, light0.a * 0.9 + big * 0.6 + (0.62 - relief.w) * 0.45 - 0.22);

@@ -292,12 +292,20 @@ def log(name, seed):
     pl.save(name)
 
 def ivy(name, seed, w, h):
-    """A climber on a wall: the wall is the plane z = 0, it grows up +Y and stands off by a hand."""
-    pl = Plant(seed); r = pl.r; n = int(w * h * 5.5) + 3
-    for i in range(n):
-        t = r.random() ** 1.25; y = t * h * .82; x = r.normal(0, .5) * w * (.52 - .22 * t); k = r.uniform(.75, 1.15) * (1 - .3 * t); a = r.normal(0, .28)
-        pl.card(np.array([x, y - .15, .03 + .10 * r.random()]), np.array([math.sin(a), math.cos(a), r.uniform(-.02, .10)]), np.array([1, 0, r.normal(0, .22)]), k, k * .95, "ivy", np.clip(np.array([.47, .48, .45]) * (1 + r.normal(0, .1)), 0, 1), lambda p: np.stack([r.normal(0, .35) + 0 * p[:, 0], .45 + 0 * p[:, 0], 1 + 0 * p[:, 0]], 1), lambda p: np.clip(.45 + 3.2 * p[:, 2], .4, .95), (.05, .18), .35)
-    pl.save(name)
+    """A climber on a wall: the wall is the plane z = 0, it grows up +Y and stands off by a hand.
+    A few woody leaders wander up from the foot; the leaves hang about them, thick low down, ragged at the top."""
+    pl = Plant(seed); r = pl.r; M = Mesh(seed); lead = max(2, round(w * 1.7)); foot = r.normal(0, w * .13, 2)
+    for i in range(lead):
+        side = (i + .5) / lead * 2 - 1; x = foot[i % 2] + side * .1; top = h * r.uniform(.45, 1.0) * (1 - .35 * abs(side)); path = [np.array([x, -.1, .05])]; y = 0; drift = side * w * .34 / max(top, .5)
+        while y < top: y += .22; x += drift * .22 * (1.6 - 1.1 * y / top) + r.normal(0, .035); path.append(np.array([x, y, .035 + .02 * r.random()]))
+        q = np.array(path); M.tube(q[::3] if len(q) > 6 else q, np.linspace(.022, .006, len(q[::3] if len(q) > 6 else q)), 5, "bark", (.40, .37, .34))
+        L = len(q); n = int(top * 11) + 4
+        for j in range(n):
+            t = r.random() ** 1.15; c = q[min(int(t * (L - 1)), L - 1)]; wide = .30 * (1 - .62 * t) + .06; k = r.uniform(.42, .78) * (1 - .38 * t); an = r.normal(0, .5)
+            at = np.array([c[0] + r.normal(0, wide), max(c[1] + r.normal(-.1, .12), -.1), .02 + .13 * r.random() * (1.2 - t)]); deep = .30 + .55 * min(at[2] / .13, 1)
+            pl.card(at, np.array([math.sin(an), math.cos(an), r.uniform(.02, .30)]), np.array([1, r.normal(0, .3), r.normal(0, .30)]), k, k * .95, "ivy", np.clip(np.array([.355, .375, .335]) * (1 + r.normal(0, .10)) * (.86 + .22 * t), 0, 1),
+                    (lambda nx, ny: lambda p: np.stack([nx + 0 * p[:, 0], ny + 0 * p[:, 0], 1 + 0 * p[:, 0]], 1))(r.normal(0, .45), r.uniform(.15, .8)), deep, (.02, .10), .28)
+    pl.solid(M, ao=.6); pl.save(name)
 
 G = (.40, .41, .36)
 MAKE = {

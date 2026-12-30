@@ -52,6 +52,8 @@ void sky() {
 			float shape = smoothstep(1.03, 0.97, length(face));
 			c += disc_light * gap * (shape * 5.0 * seas + 0.30 * exp(-away * 1.1) + 0.06 * exp(-away * 0.35));
 		}
+		// a camera set for the shade shows a paler, softer blue
+		c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 - 0.20 * air_more.z) * (1.0 + 0.45 * air_more.z * (1.0 - sky_mix.y));
 		// far ground and sky meet in the haze
 		c = mix(c, haze(d), smoothstep(0.012, -0.03, d.y));
 		COLOR = to_screen(film(c)) + (grain(FRAGCOORD.xy) - 0.5) / 255.0;

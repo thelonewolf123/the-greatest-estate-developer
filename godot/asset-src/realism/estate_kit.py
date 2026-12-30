@@ -350,9 +350,10 @@ class Mesh:
 
     def count(self): return sum(len(p) for p in self.p) // 3
 
-    def save(self, name, rays=72, bounces=2, reach=30.0, ground=None, around=None, light=True, lod=True, meta=None, fill=0.0, indoor=0.0):
+    def save(self, name, rays=72, bounces=2, reach=30.0, ground=None, around=None, light=True, lod=True, meta=None, fill=0.0, indoor=0.0, lift=0.0):
         """ground: height of plain ground under it (darkens the foot). around: another Mesh that only casts.
         fill: daylight that hangs in a closed room after many bounces, added where no sky is seen (about .015).
+        lift: plaster is measured this far out from the wall, clear of the timbers let into it, so panels don't smudge at the edges.
         indoor: for furniture the game puts into rooms: open sky turns into this much window light (about .08) and a little lamplight."""
         p, n, uv, c, k = self.arrays()
         n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
@@ -369,7 +370,8 @@ class Mesh:
                 tri = np.vstack([tri, g]); emit = np.vstack([emit, np.zeros((2, 2), np.float32)]); alb = np.concatenate([alb, np.full(2, .3, np.float32)])
             key = np.round(np.column_stack([p * 400, n * 20])).astype(np.int64)
             _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1)
-            pts = p[first].astype(np.float32); nr = n[first].astype(np.float32); res = np.zeros((len(pts), 3), np.float32)
+            q0 = p[first] + n[first] * (np.isin(k[first], [0, 1]) * lift)[:, None]
+            pts = q0.astype(np.float32); nr = n[first].astype(np.float32); res = np.zeros((len(pts), 3), np.float32)
             L = np.asarray(self.lamps, np.float32).reshape(-1, 4)
             F = ctypes.POINTER(ctypes.c_float); f = lambda a: np.ascontiguousarray(a, np.float32).ctypes.data_as(F)
             tri = np.ascontiguousarray(tri); emit = np.ascontiguousarray(emit); L = np.ascontiguousarray(L)

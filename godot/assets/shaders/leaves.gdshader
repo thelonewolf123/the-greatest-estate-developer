@@ -59,6 +59,7 @@ void fragment() {
 		float keep_ = IN_SHADOW_PASS || portrait > 0.5 ? 1.0 : smoothstep(0.08, 0.34, flat_on) * smoothstep(0.45, 1.9, length(VERTEX));
 		if (c.a < mix(1.02, 0.45, keep_)) discard;
 		albedo = lin(c.rgb) * tint * tint * 4.0 * mood;
+		albedo = mix(vec3(dot(albedo, vec3(0.30, 0.59, 0.11))), albedo, 0.80) * 0.82;      // summer leaves are duller than one remembers
 		float pale = smoothstep(0.30, 0.55, min(c.b, c.g)) * smoothstep(0.25, 0.05, max(c.g - c.r, 0.0) * 3.0);
 		albedo *= mix(vec3(1.0), lin(blossom) * 0.62, pale);
 		through = light0.b;

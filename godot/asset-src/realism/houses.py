@@ -25,7 +25,7 @@ FACES = {"+z": (np.array([1.0, 0, 0]), np.array([0, 0, 1.0])), "-z": (np.array([
 
 class Shell:
     def __init__(s, kind, w, d, seed=0, floors=2, fine=True, style="frame", jetty=0.0, roof="clay", paint=GREEN, chimney="brick",
-                 plaster=None, base="rubble", ground="frame", hood=True, thatch_wall=None, beam_v=.62, shutters=True, gable="frame", rise=None, over=.70, windows=True):
+                 plaster=None, base="rubble", ground="frame", hood=True, thatch_wall=None, beam_v=.98, shutters=True, gable="frame", rise=None, over=.70, windows=True):
         s.kind, s.w, s.d, s.seed, s.floors, s.fine = kind, w, d, seed, floors, fine; s.unit = False
         s.x, s.z, s.h = w / 2, d / 2, floors * STOREY
         s.rise = min(4.8, w * .43) if rise is None else rise
@@ -446,8 +446,8 @@ def finish(id_, make, rays=80):
     near = make(True); far = make(False); meta = {"smoke": list(map(float, near.smoke))} if getattr(near, "smoke", None) else {}
     meta["roofs"] = near.roofs; meta["paint"] = near.paint
     for u in near.units: meta.setdefault("windows", {}).setdefault(u[0], []).append([round(float(q), 4) for q in u[1]])
-    near.occ.add(near.shade); n = near.m.save(id_ + "_out", rays=rays, ground=0, around=near.occ, meta=meta)
-    f = far.m.save(id_ + "_far", rays=48, ground=0, around=far.shade, lod=False)
+    near.occ.add(near.shade); n = near.m.save(id_ + "_out", rays=rays, ground=0, around=near.occ, meta=meta, lift=.2)
+    f = far.m.save(id_ + "_far", rays=48, ground=0, around=far.shade, lod=False, lift=.2)
     q = near.shade.save(id_ + "_shade", light=False, lod=False)
     print("%-12s out %6d  far %5d  shade %4d" % (id_, n, f, q), flush=True)
 

@@ -135,6 +135,7 @@ func _build_terrain() -> void:
 	mat.set_shader_parameter("grid_step", step)
 	mat.set_shader_parameter("grid_size", float(size))
 	mat.set_shader_parameter("tide", water_level)
+	mat.set_shader_parameter("town_sky", EstateSkin.town_sky())
 	ground_material = mat
 
 	var chunks := int(ceil(float(size - 1) / float(CHUNK)))

@@ -52,6 +52,11 @@ func _ready() -> void:
 	add_child(cam)
 	cam.current = true
 	cam.far = 900
+	var weather: Node = load("res://scripts/view/weather_view.gd").new() if ResourceLoader.exists("res://scripts/view/weather_view.gd") else null
+	if weather != null and weather.has_method("show_rain"):
+		weather.set_process(false)
+		add_child(weather)
+	else: weather = null
 	print("BUILT ms ", Time.get_ticks_msec() - t0)
 	for k in views:
 		if only.size() and only[0] != "" and not only.has(k): continue
@@ -67,9 +72,10 @@ func _ready() -> void:
 		Game.state.time = h
 		if dn.has_method("debug_set"): dn.debug_set(h, r)
 		else: dn._ready()
-		if world.has_method("debug_rain"): world.debug_rain(r)
 		t0 = Time.get_ticks_msec()
-		await f(4)
+		for i in 5:
+			if weather != null: weather.show_rain(r > 0, 5.0 if i == 0 else .07)
+			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var name_ := "%s/%s_%s%s.png" % [out, k, str(h).replace(".", "_"), "_rain" if r > 0 else ""]
 		get_viewport().get_texture().get_image().save_png(name_)

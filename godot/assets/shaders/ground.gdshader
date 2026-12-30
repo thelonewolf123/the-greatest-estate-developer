@@ -10,6 +10,7 @@ uniform sampler2D height_map : filter_linear, repeat_disable;
 uniform float half_size = 600.0;
 uniform float grid_step = 2.0;
 uniform float grid_size = 601.0;
+uniform sampler2D town_sky : filter_linear, repeat_disable, hint_default_white;      // how much sky the houses leave open
 uniform float tide = -1.2;                 // water level: the shore stays dark and wet
 
 varying vec4 w0;
@@ -61,6 +62,11 @@ void fragment() {
 	w[5] = mix(w[5], 1.0, crag); w[0] *= 1.0 - crag; w[1] *= 1.0 - crag; w[2] *= 1.0 - crag; w[4] *= 1.0 - crag;
 	float slide = smoothstep(0.24, 0.40, steep + (n1 - 0.5) * 0.30);
 	w[5] += w[6] * slide; w[6] *= 1.0 - slide;
+	// Between the houses the bare earth is trodden hard, with a little straw and grit in it.
+	vec2 tq = (at.xz + vec2(112.0, 148.0)) / 256.0;
+	bool town = all(greaterThan(tq, vec2(0.002))) && all(lessThan(tq, vec2(0.998)));
+	float trod = town ? w[2] * (0.45 + 0.5 * smoothstep(0.25, 0.75, near_.g * 0.4 + fine.a * 0.6)) : 0.0;
+	w[3] += trod; w[2] -= trod;
 	// Leaf litter thins to grass in glades; some earth shows in the meadow.
 	w[2] += w[0] * 0.55 * smoothstep(0.62, 0.78, near_.a * 0.6 + fine.g * 0.4);
 	float litter = smoothstep(0.36, 0.62, near_.g * 0.55 + n1 * 0.45);
@@ -85,7 +91,8 @@ void fragment() {
 		read(b, p, dx, dy, far, c2, r2);
 		c2 = lin(c2);
 		if (b == 0) c2 *= green; else if (b == 6) { c2 = vec3(0.70, 0.74, 0.80); r2 = mix(r2, vec4(0.5, 0.5, 0.7, 1.0), 0.75); }
-		float t = smoothstep(-0.10, 0.10, (wb - wa) * 0.9 + (r2.w - r.w) * 0.16 + 0.02);
+		float soft = a + b == 5 ? 0.42 : 0.10;                 // bare earth and trodden path are one thing, wearing into each other
+		float t = smoothstep(-soft, soft, (wb - wa) * 0.9 + (r2.w - r.w) * 0.16 + 0.02);
 		c = mix(c, c2, t); r = mix(r, r2, t);
 		if (t > 0.5) a = b;
 	}
@@ -100,6 +107,8 @@ void fragment() {
 		float ledge = smoothstep(0.80, 0.93, up.y + (n1 - 0.5) * 0.25) * (1.0 - smoothstep(38.0, 62.0, at.y + n1 * 14.0));
 		c = mix(c, vec3(0.075, 0.085, 0.030) * green, ledge * 0.8);
 	}
+	if (a == 3) { c = c * vec3(1.62, 1.42, 1.22) + vec3(0.016, 0.012, 0.007); r.w = mix(r.w, 0.8, 0.5); }          // trodden ground is dusty and pale
+	if (a == 2) c = c * 1.45 + vec3(0.010, 0.007, 0.004);
 	float calm = 1.0 - smoothstep(30.0, 140.0, away) * (a == 5 ? 0.2 : 0.75);
 	n = bump(n, VERTEX, p, (r.xy * 2.0 - 1.0) * calm * vec2(1.0, 1.0));
 	c *= 0.84 + 0.32 * near_.a;
@@ -111,8 +120,9 @@ void fragment() {
 	c *= 1.0 - 0.45 * wet;
 	rough = mix(rough, 0.42, wet * 0.8);
 	c = mix(c, c * 0.45, puddle); rough = mix(rough, 0.06, puddle); n = normalize(mix(n, normalize(NORMAL), puddle));
+	float walls = town ? texture(town_sky, tq).r : 1.0;
 	NORMAL = n;
-	Lit o = estate(c, n, rough, 0.0, clamp(open_sky * mix(1.0, r.w * 1.15, 0.7), 0.0, 1.0), vec3(0.0), VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);
+	Lit o = estate(c, n, rough, 0.0, clamp(open_sky * walls * mix(1.0, r.w * 1.15, 0.7), 0.0, 1.0), vec3(0.0), VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);
 	ESTATE_DONE(o);
 }
 #include "estate_light_pass.gdshaderinc"
