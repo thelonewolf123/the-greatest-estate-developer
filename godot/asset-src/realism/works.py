@@ -578,7 +578,7 @@ def road_kerb():
     m = Mesh(144)
     for e in (-1, 1):
         x = split(m.rng, -RL / 2, RL / 2, .92)
-        for a, b in zip(x[:-1], x[1:]): KitMesh.box(m, ((a + b) / 2, .075 + m.rng.uniform(-.006, .006), e * 2.62), (b - a - .012, .23, .25), "cut", np.clip(GREY * 1.12 * m.rng.uniform(.88, 1.08), 0, 1), rot_y(m.rng.uniform(-.008, .008)), .028, "x", .009, 1, .3)
+        for a, b in zip(x[:-1], x[1:]): m.bar(((a + b) / 2, .075 + m.rng.uniform(-.006, .006), e * 2.62), (b - a - .012, .23, .25), "cut", np.clip(GREY * 1.12 * m.rng.uniform(.88, 1.08), 0, 1), rot_y(m.rng.uniform(-.008, .008)), .028, "x", .009, 1, .3)
         x = split(m.rng, -RL / 2, RL / 2, .62); Q = []
         for a, b in zip(x[:-1], x[1:]):
             for p, q, y0, y1 in ((2.76, 2.92, .055, .018), (2.92, 3.08, .018, .06)): Q.append([(a, y0, e * p), (b, y0, e * p), (b, y1, e * q), (a, y1, e * q)])
@@ -641,12 +641,37 @@ def shield_rod():
 def swamp_bed():
     """The Marez as it was: 32 by 29 of black mud with a ragged rim and hummocks that stand clear of the water at .13."""
     m = Mesh(161); X, Z = np.linspace(-18, 18, 46), np.linspace(-16.5, 16.5, 42); U, W = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); n = noise3(q, .16, 5).reshape(U.shape); f = noise3(q, .55, 6).reshape(U.shape)
-    r = np.maximum(np.abs(U) / 16.2, np.abs(W) / 14.6) * .55 + np.hypot(U / 16.6, W / 15.0) * .45 + .10 * n; rim = np.exp(-((r - .985) / .055) ** 2) * .24; inside = np.clip((.98 - r) / .05, 0, 1); hum = np.clip(n * .9 + f * .55 - .50, 0, 1) * .62
+    r = SHORE["swamp"](U, W); rim = np.exp(-((r - .985) / .055) ** 2) * .24; inside = np.clip((.98 - r) / .05, 0, 1); hum = np.clip(n * .9 + f * .55 - .50, 0, 1) * .62
     Y = np.where(r > .985, rim - np.clip((r - .985) / .05, 0, 1) * .10, np.maximum(rim, .035 + .03 * f + hum) * inside + rim * (1 - inside)); wet = np.clip(1 - Y / .22, 0, 1); T = np.array([.56, .50, .42]) * (1 - .30 * wet[..., None]) * (1 + .12 * f[..., None]); m.grid(np.stack([U, Y, W], 2), np.stack([U, W], 2), "mud", T, True, .30 + .45 * np.clip(Y / .3, 0, 1), flip=True)
     m.hums = [(float(a), float(b), float(c)) for a, b, c in zip(U.ravel(), Y.ravel(), W.ravel()) if b > .20 and abs(a) < 15 and abs(c) < 13.5]
     for i in range(18): a, b, c = m.hums[int(m.rng.integers(len(m.hums)))]; r_ = m.rng.uniform(.10, .30); m.stone((a + m.rng.uniform(-.4, .4), b * .8, c + m.rng.uniform(-.4, .4)), (r_ * 1.6, r_ * .8, r_), "rock", tn(m.rng.uniform(.5, .9)), rot_y(m.rng.uniform(0, 6)), 2, .2, .4, .6)
     for x, z, a, L in ((-7.5, 5.2, .5, 4.2), (6.4, -6.0, 2.3, 3.4)):                     # drowned trunks
         c, s_ = math.cos(a), math.sin(a); t = np.linspace(0, 1, 7); path = np.stack([x + c * L * t, .10 + .16 * np.sin(t * 5) * .5, z + s_ * L * t], 1); m.tube(path, .19 * (1 - .55 * t), 9, "bark", (.42, .40, .36), grime=.4); [m.tube([path[k], path[k] + [m.rng.uniform(-.3, .3), .55, m.rng.uniform(-.3, .3)], path[k] + [m.rng.uniform(-.5, .5), .95, m.rng.uniform(-.6, .6)]], [.07, .045, .012], 6, "bark", (.42, .40, .36)) for k in (2, 4, 5)]
+    return m
+
+def sheet(name):
+    """Still water cut to its own shore: the cells of the bed that lie inside the rim, flat at y=0."""
+    m = Mesh(160)
+    if name == "swamp": X, Z, crest = np.linspace(-18, 18, 46), np.linspace(-16.5, 16.5, 42), .985
+    else: X, Z, crest = np.linspace(-13.6, 13.6, 47), np.linspace(.4, 14.2, 27), 1.02
+    U, W = np.meshgrid(X, Z, indexing="ij"); r = SHORE[name](U, W); ok = np.minimum(np.minimum(r[:-1, :-1], r[1:, :-1]), np.minimum(r[1:, 1:], r[:-1, 1:])) < crest; P_ = np.stack([U, 0 * U, W], 2); a, b, c, d = P_[:-1, :-1][ok], P_[1:, :-1][ok], P_[1:, 1:][ok], P_[:-1, 1:][ok]; T = np.concatenate([np.stack([a, c, b], 1), np.stack([a, d, c], 1)]); m.tris(T, np.broadcast_to([0, 1.0, 0], T.shape), T[..., [0, 2]], "smooth"); return m
+
+def _shore(kind, U, W):
+    q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1)
+    if kind == "swamp": return np.maximum(np.abs(U) / 16.2, np.abs(W) / 14.6) * .55 + np.hypot(U / 16.6, W / 15.0) * .45 + .10 * noise3(q, .16, 5).reshape(U.shape)
+    return np.hypot(U / 12.2, (W - 7.6) / 5.7) * .8 + np.maximum(np.abs(U) / 12.2, np.abs(W - 7.6) / 5.7) * .2 + .07 * noise3(q, .28, 5).reshape(U.shape)
+SHORE = {k: (lambda U, W, k=k: _shore(k, U, W)) for k in ("swamp", "tarn")}
+
+def scum():
+    """A raft of duckweed, ragged at the edge."""
+    m = Mesh(159); A = np.linspace(0, tau, 25); R = np.array([0, .35, .7, 1.0]); U, B = np.meshgrid(R, A, indexing="ij"); w = 1 + .42 * noise3(np.stack([np.cos(B).ravel() * 1.4, np.sin(B).ravel() * 1.4, 0 * B.ravel()], 1), 1.0, 7).reshape(B.shape) + .18 * noise3(np.stack([np.cos(B).ravel() * 5, np.sin(B).ravel() * 5, 0 * B.ravel()], 1), 1.0, 8).reshape(B.shape); w[:, -1] = w[:, 0]; X, Z = U * w * np.cos(B), U * w * np.sin(B); m.grid(np.stack([X, .006 * (1 - U ** 4), Z], 2), np.stack([X, Z], 2) * 2.2, "grass", np.array([.70, .72, .42]) * (1 - .25 * U[..., None]), True, 0, flip=True); return m
+
+def reedmace():
+    """Bulrushes: long blades and brown heads, 1.7 high."""
+    m = Mesh(158); K = []
+    for i in range(20):
+        a = m.rng.uniform(0, tau); d = m.rng.uniform(0, .30); x, z = math.cos(a) * d, math.sin(a) * d; L = m.rng.uniform(.9, 1.6); b = m.rng.uniform(0, tau); lean = m.rng.uniform(.06, .32); t = np.linspace(0, 1, 5); w = np.array([.9, 1, .85, .5, .02]) * .017; c = np.stack([x + math.cos(b) * lean * L * t ** 2, L * t * (1 - .10 * lean * t), z + math.sin(b) * lean * L * t ** 2], 1); s_ = np.array([-math.sin(b), 0, math.cos(b)]); m.cloth(np.stack([c - s_ * w[:, None], c + s_ * w[:, None]], 1), .001, "smooth", dye("#66763a", v=m.rng.uniform(.55, 1.15)))
+    for i in range(5): a = i * 2.4; x, z = math.cos(a) * .14, math.sin(a) * .14; h = 1.25 + .1 * (i % 3) + .12 * (i % 2); m.tube([(x, 0, z), (x * 1.3, h, z * 1.3), (x * 1.35, h + .34, z * 1.35)], [.007, .006, .002], 4, "smooth", dye("#7a8245"), caps=False); m.lathe([(.004, 0), (.017, .02), (.018, .15), (.004, .17)], 6, "linen", dye("#4a2e1c", "linen"), (x * 1.3, h, z * 1.3))
     return m
 
 def lilies():
@@ -667,22 +692,34 @@ def tussock():
     """A hummock of sedge standing in the wet."""
     m = Mesh(163); blob(m, (0, .05, 0), (.62, .42, .56), "mud", (.42, .40, .30), 5, 9, lump=.2, grime=.5); blades(m, (0, .16, 0), 46, .66, .22, dye("#7d8240")); return m
 
-BLACK = np.array([.385, .335, .29])                # drained marsh: the blackest soil of the barony
-def field_tile():
+BLACK = np.array([.300, .278, .255])                # drained marsh: the blackest soil of the barony
+def field_tile(end=False):
     """Two metres of ploughland by 4.25: a bed 1.5 wide in three ridges, and the furrow beside it."""
-    m = Mesh(164); X = np.array([-1.0, -.86, -.74, -.62, -.47, -.32, -.17, 0, .17, .32, .47, .62, .74, .86, 1.0]); H = np.array([.015, .018, .05, .105, .150, .095, .10, .155, .10, .095, .150, .105, .05, .018, .015]); Z = np.linspace(-2.125, 2.125, 21); U, W = np.meshgrid(X, Z, indexing="ij"); near = np.clip((2.125 - np.abs(W)) / .3, 0, 1); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); lump = (noise3(q, 4.2, 5) * .6 + noise3(q, 9.0, 6) * .4).reshape(U.shape) * near; e = np.clip((1 - np.abs(U)) / .1, 0, 1); Y = H[:, None] + .040 * lump * e; m.grid(np.stack([U + .02 * lump * e, Y, W], 2), np.stack([U, W], 2), "soil", BLACK[None, None] * (1 + .25 * lump[..., None]) * (.72 + .28 * np.clip(H / .1, 0, 1))[:, None, None], True, np.clip(.45 - H * 4, 0, .5)[:, None].repeat(21, 1), flip=True)
-    for i in range(34): x = m.rng.uniform(-.72, .72); r = m.rng.uniform(.025, .075); m.stone((x, .10 + r * .3, m.rng.uniform(-2, 2)), (r * 1.4, r, r * 1.1), "soil", BLACK * m.rng.uniform(.85, 1.25), rot_y(m.rng.uniform(0, 6)), 2, .3, .35)
+    m = Mesh(164); X = np.array([-1.0, -.86, -.74, -.62, -.47, -.32, -.17, 0, .17, .32, .47, .62, .74, .86, 1.0]); H = np.array([.015, .018, .05, .105, .150, .095, .10, .155, .10, .095, .150, .105, .05, .018, .015]); Z = np.linspace(-2.125, 2.125, 21); U, W = np.meshgrid(X, Z, indexing="ij"); near = np.clip((2.125 - np.abs(W)) / .3, 0, 1); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); lump = (noise3(q, 4.2, 5) * .6 + noise3(q, 9.0, 6) * .4).reshape(U.shape) * near; e = np.clip((1 - np.abs(U)) / .1, 0, 1); taper = np.clip((1.95 - W + .30 * noise3(q * [3, 0, .5], 1.0, 9).reshape(U.shape)) / .55, 0, 1) if end else 1.0; Y = (H[:, None] - .015) * taper + .015 + .040 * lump * e - (.06 * (1 - taper) if end else 0); m.grid(np.stack([U + .02 * lump * e, Y, W], 2), np.stack([U, W], 2), "soil", BLACK[None, None] * (1 + .25 * lump[..., None]) * (.72 + .28 * np.clip(H / .1, 0, 1))[:, None, None], True, np.clip(.45 - H * 4, 0, .5)[:, None].repeat(21, 1), flip=True)
+    for i in range(34): x = m.rng.uniform(-.72, .72); r = m.rng.uniform(.025, .075); z = m.rng.uniform(-2, 2); m.stone((x, (.03 if end and z > 1.6 else .10) + r * .3, z), (r * 1.4, r, r * 1.1), "soil", BLACK * m.rng.uniform(.85, 1.25), rot_y(m.rng.uniform(0, 6)), 2, .3, .35)
     return m
+
+def kites(m, K, skin="smooth"):
+    """Little leaves seen from above, folded along the rib, all in one go. K: (base, way, length, width, droop, tint)."""
+    p, n, u, c = [], [], [], []
+    for at, way, L, w, droop, t in K:
+        way = unit(way); s = np.cross(way, UP); s = unit(s) if np.linalg.norm(s) > .05 else np.array([1.0, 0, 0]); up = np.cross(s, way); at = np.asarray(at, float)
+        rib = [at, at + way * L * .5 + up * L * .05, at + way * L - UP * droop * L]; side = [rib[1] + q * s * w / 2 + up * w * .22 - way * L * .04 for q in (-1, 1)]
+        for q, e in ((-1, side[0]), (1, side[1])):
+            N = unit(up + UP * .5 - q * s * .35)
+            for tri in ((rib[0], rib[1], e), (rib[1], rib[2], e)):
+                f = np.cross(tri[1] - tri[0], tri[2] - tri[0]); tri = tri if f @ up > 0 else tri[::-1]; p.append(tri); n.append([N] * 3); u.append([[(v - at) @ s, (v - at) @ way] for v in tri]); c.append(np.stack([np.clip(np.asarray(t) * (.62 if np.allclose(v, rib[0]) else 1.12 if np.allclose(v, rib[2]) else 1.0), 0, 1) for v in tri]))
+    m.tris(np.array(p), np.array(n), np.array(u), skin, np.array(c).reshape(-1, 3), 0)
 
 def crop_tile():
     """Seedlings for one bed: three rows of young kale and beet, a hand apart."""
-    m = Mesh(165)
+    m = Mesh(165); K = []
     for j, x in enumerate((-.47, 0, .47)):
         for i in range(12):
-            z = -2.125 + 4.25 / 12 * (i + .5) + m.rng.uniform(-.04, .04); xx = x + m.rng.uniform(-.025, .025); s = m.rng.uniform(.75, 1.2) * (1.15 if j != 1 else .95); hue = "#5f8a3a" if j != 1 else "#6d8f45"
-            if m.rng.random() < .05: continue
-            for k in range(5): a = k * 2.4 + i; leaf(m, (xx, .145, z), (math.cos(a) * .8, .95, math.sin(a) * .8), .20 * s, .085 * s, .55, dye(hue, v=m.rng.uniform(.65, 1.2)), .30, 1)
-    return m
+            if m.rng.random() < .06: continue
+            z = -2.125 + 4.25 / 12 * (i + .5) + m.rng.uniform(-.05, .05); xx = x + m.rng.uniform(-.03, .03); s = m.rng.uniform(.7, 1.25) * (1.1 if j != 1 else .9)
+            for k in range(7): a = k * 2.4 + i; up = (.55, .75, 1.0, 1.4, 2.0, 2.8, 4.0)[k]; K.append(((xx, .135, z), (math.cos(a), up, math.sin(a)), (.22, .22, .21, .19, .16, .13, .10)[k] * s, .10 * s * (1 - k * .06), .30, dye("#476f30" if j != 1 else "#5c7a3c", v=m.rng.uniform(.6, 1.2) * (1 + .10 * k))))
+    kites(m, K); return m
 
 def drain_tile():
     """The same ground being drained: a trench lined with clay pipe, spoil thrown up on one side; 2 by 4.25."""
@@ -722,8 +759,8 @@ def basin():
         wet = lambda p: np.clip(.80 - p[:, 1] * .7, .2, .8)
         for q in (-1, 1): coursed(m, Frame((0, 0, q * (z - t)), (-q, 0, 0)), [(.02, .30, -x + t, -x + t, x - t, x - t), (.30, .60, -x + t, -x + t, x - t, x - t)], .8, tint=GREY * .85, grime=wet); coursed(m, Frame((q * (x - t), 0, 0), (0, 0, q)), [(.02, .30, -z + t, -z + t, z - t, z - t), (.30, .60, -z + t, -z + t, z - t, z - t)], .8, tint=GREY * .85, grime=wet)
         for q in (-1, 1):                                                       # coping
-            L = split(m.rng, -x - .06, x + .06, .95); [KitMesh.box(m, ((a + b) / 2, .67, q * (z - t / 2)), (b - a - .010, .16, t + .16), "cut", np.clip(GREY * 1.10 * m.rng.uniform(.9, 1.08), 0, 1), None, .03, "x", .008, 1, .3) for a, b in zip(L[:-1], L[1:])]
-            L = split(m.rng, -z + t + .08, z - t - .08, .85); [KitMesh.box(m, (q * (x - t / 2), .67, (a + b) / 2), (t + .16, .16, b - a - .010), "cut", np.clip(GREY * 1.10 * m.rng.uniform(.9, 1.08), 0, 1), None, .03, "z", .008, 1, .3) for a, b in zip(L[:-1], L[1:])]
+            L = split(m.rng, -x - .06, x + .06, .95); [m.bar(((a + b) / 2, .67, q * (z - t / 2)), (b - a - .010, .16, t + .16), "cut", np.clip(GREY * 1.10 * m.rng.uniform(.9, 1.08), 0, 1), None, .03, "x", .008, 1, .3) for a, b in zip(L[:-1], L[1:])]
+            L = split(m.rng, -z + t + .08, z - t - .08, .85); [m.bar((q * (x - t / 2), .67, (a + b) / 2), (t + .16, .16, b - a - .010), "cut", np.clip(GREY * 1.10 * m.rng.uniform(.9, 1.08), 0, 1), None, .03, "z", .008, 1, .3) for a, b in zip(L[:-1], L[1:])]
         for i, (d, h) in enumerate(((.95, .19), (.62, .38), (.30, .56))): X = split(m.rng, -1.3, 1.3, .85); [m.box(((a + b) / 2, h / 2, -z - d / 2), (b - a - .008, h, d), "cut", np.clip(GREY * m.rng.uniform(.92, 1.08), 0, 1), None, .022, "x", .006, 1, .3, open=("-y", "+z")) for a, b in zip(X[:-1], X[1:])]
         cap(m, -x + t, x - t, -z + t, z - t, .03, 1.2, tint=GREY * .7, grime=.65)
     return m
@@ -741,7 +778,7 @@ def filter_beds():
     m = Mesh(173); g = lambda p: np.clip(.7 - p[:, 1] * .7, .15, .7)
     with m.push((0, 0, 4)):
         for x in (-2.3, 2.3):
-            block(m, x - .20, x + .20, .02, .56, -2.68, 2.68, .27, .8, "xX", tint=GREY, grime=g); L = split(m.rng, -2.68, 2.68, .9); [KitMesh.box(m, (x, .60, (a + b) / 2), (.52, .10, b - a - .01), "cut", np.clip(GREY * 1.1 * m.rng.uniform(.9, 1.06), 0, 1), None, .022, "z", .006, 1, .3) for a, b in zip(L[:-1], L[1:]) if abs((a + b) / 2) > .5]
+            block(m, x - .20, x + .20, .02, .56, -2.68, 2.68, .27, .8, "xX", tint=GREY, grime=g); L = split(m.rng, -2.68, 2.68, .9); [m.bar((x, .60, (a + b) / 2), (.52, .10, b - a - .01), "cut", np.clip(GREY * 1.1 * m.rng.uniform(.9, 1.06), 0, 1), None, .022, "z", .006, 1, .3) for a, b in zip(L[:-1], L[1:]) if abs((a + b) / 2) > .5]
         U, W = np.meshgrid(np.linspace(-2.1, 2.1, 9), np.linspace(-2.68, 2.68, 11), indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); H = .19 + .04 * noise3(q, .9, 4).reshape(U.shape); m.grid(np.stack([U, H, W], 2), np.stack([U, W], 2), "gravel", tn(1.3), True, .2, flip=True); m.grid(np.stack([U * 1.05 + 4.5, H + .02, W], 2), np.stack([U, W], 2), "sand", tn(1.35), True, .05, flip=True)
         for i in range(70): r = m.rng.uniform(.05, .16); m.stone((-4.5 + m.rng.uniform(-2.0, 2.0), .10 + r * .3, m.rng.uniform(-2.5, 2.5)), (r * 1.5, r, r * 1.2), "cut", GREY * m.rng.uniform(.6, 1.05), rot_y(m.rng.uniform(0, 6)), 2, .15, .1, .3)
         for i, (x, h) in enumerate(((-8.35, 1.62), (-7.85, 1.26), (-7.35, .92))): block(m, x - .28, x + .28, 0, h, -.95, .95, .32, .6, "xXzZ", top=True, tint=GREY, grime=weather(0, (), .6, .8)); [m.box((x, h + .06, q * .86), (.56, .16, .18), "cut", GREY * 1.05, None, .025, "x", .006, 1, .4) for q in (-1, 1)]
@@ -749,18 +786,23 @@ def filter_beds():
         for x in (-12.6, -10.6): y = .75 if x < -12 else 1.35; zz = -1.7 if x < -12 else -.45; m.beam((x, 0, zz - .7), (x, y + .1, zz - .15), .09, .09, tint=vary(m, WOOD)); m.beam((x, 0, zz + .7), (x, y + .1, zz + .15), .09, .09, tint=vary(m, WOOD)); m.beam((x, y - .13, zz - .8), (x, y - .13, zz + .8), .10, .10, tint=vary(m, WOOD))
     return m
 
+def turf(m, U, Y, W, k):
+    """Grass laid over the outer rows of a bank grid (the last |k| columns), its near edge torn."""
+    pick = slice(-abs(k), None) if k > 0 else slice(0, abs(k)); u, y, w = U[:, pick].copy(), Y[:, pick].copy(), W[:, pick].copy(); q = np.stack([u.ravel(), 0 * u.ravel(), w.ravel()], 1); j = 0 if k > 0 else -1; w[:, j] += np.sign(k) * (.06 + .16 * noise3(q, 2.6, 33).reshape(u.shape)[:, j]); y = y + .03 + .025 * noise3(q, 2.2, 34).reshape(u.shape); y[:, j] -= .05; m.grid(np.stack([u, y, w], 2), np.stack([u, w], 2), "grass", np.array([.44, .455, .37]) * (1 + .2 * noise3(q, 1.2, 35).reshape(u.shape))[..., None], True, np.clip(.25 + .4 * noise3(q, .9, 36).reshape(u.shape), 0, .6), flip=True)
+
 def reach():
     """A reach of the river between two culverts: shingle banks, wet stones, headwalls with low arches; water at .34."""
     m = Mesh(174); X, W0 = np.linspace(-7.0, 7.0, 36), np.array([-4.3, -3.95, -3.6, -3.25, -2.95, -2.7, -2.45, -2.15, -1.6, -.8, 0, .8, 1.6, 2.15, 2.45, 2.7, 2.95, 3.25, 3.6, 3.95, 4.3]); U, W = np.meshgrid(X, W0, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); n = noise3(q, .5, 5).reshape(U.shape); f = noise3(q, 1.9, 6).reshape(U.shape); a = np.abs(W) + .32 * n * (np.abs(W) > 1.5); Y = np.interp(a, [0, 1.6, 2.2, 2.6, 2.95, 3.4, 4.0, 4.3], [.02, .03, .12, .36, .55, .50, .14, -.08]) + .05 * f * np.clip(a - 1.8, 0, 1)
     with m.push((0, 0, 4)):
-        T = np.where((Y < .40)[..., None], np.array([.46, .43, .38]), np.array([.60, .56, .48])) * (1 + .15 * f[..., None]); m.grid(np.stack([U, Y, W], 2), np.stack([U, W], 2), "gravel", T, True, np.clip(.55 - np.abs(Y - .36) * 2.5, .05, .55), flip=True)
-        for i in range(95): e = m.rng.choice([-1, 1]); r = m.rng.uniform(.07, .34) ** 1.15; d = m.rng.normal(2.55, .32); m.stone((m.rng.uniform(-6.6, 6.6), float(np.interp(d, [2.2, 2.6, 2.95, 3.4, 4.0], [.12, .36, .55, .5, .14])) + r * .12, e * d), (r * 1.6, r * .9, r * 1.2), "rock" if i % 3 else "cut", tn(m.rng.uniform(.6, 1.2)) if i % 3 else GREY * m.rng.uniform(.7, 1.05), rot_y(m.rng.uniform(0, 6)), 2, .18, .3, .35)
+        T = np.where((Y < .40)[..., None], np.array([.46, .43, .38]), np.array([.58, .54, .46])) * (1 + .15 * f[..., None]); m.grid(np.stack([U, Y, W], 2)[:, 3:-3], np.stack([U, W], 2)[:, 3:-3], "gravel", T[:, 3:-3], True, np.clip(.55 - np.abs(Y - .36) * 2.5, .05, .55)[:, 3:-3], flip=True)
+        turf(m, U, Y, W, 5); turf(m, U, Y, W, -5)
+        for i in range(88): e = m.rng.choice([-1, 1]); r = m.rng.uniform(.07, .34) ** 1.15; d = m.rng.normal(2.62, .42); m.stone((m.rng.uniform(-6.6, 6.6), float(np.interp(d, [2.2, 2.6, 2.95, 3.4, 4.0], [.10, .34, .55, .5, .12])) + r * .12, e * d), (r * 1.6, r * .9, r * 1.2), "rock" if i % 3 else "cut", tn(m.rng.uniform(.6, 1.2)) if i % 3 else GREY * m.rng.uniform(.7, 1.05), rot_y(m.rng.uniform(0, 6)), 2, .18, .3, .35)
         g = weather(0, (), .6, .7)
         for e in (-1, 1):                                                          # headwalls: a wide low arch the water goes in and out by
             with m.push((e * 7.0, 0, 0), rot_y(-e * pi / 2)):
                 r, yi, R = 1.75, -.55, 2.10; arch(m, 0, yi, r, R, -.30, .30, 11, .33, pi - .33, faces=(1, -1), soffit=1, key=.03, tint=GREY, grime=.35); X_ = lambda y: math.sqrt(max(R * R - (y - yi) ** 2, 0))
                 for q_ in (1, -1): f_ = Frame((0, 0, q_ * .30), (q_, 0, 0)); ys = np.linspace(-.05, 1.56, 6); coursed(m, f_, sum([[(a_, b_, -3.7, -3.7, -X_(a_), -X_(b_)), (a_, b_, X_(a_), X_(b_), 3.7, 3.7)] if a_ < yi + R - .02 else [(a_, b_, -3.7, -3.7, 3.7, 3.7)] for a_, b_ in zip(ys[:-1], ys[1:])], []), .8, tint=GREY, grime=g)
-                m.flat([(-1.7, 0, -.28), (1.7, 0, -.28), (1.7, 1.2, -.28), (-1.7, 1.2, -.28)], (0, 0, 1), "smooth", dye("#0a0d0d")); L = split(m.rng, -3.8, 3.8, .95); [KitMesh.box(m, ((a_ + b_) / 2, 1.64, 0), (b_ - a_ - .01, .18, .78), "cut", np.clip(GREY * 1.08 * m.rng.uniform(.9, 1.06), 0, 1), None, .03, "x", .008, 1, .4) for a_, b_ in zip(L[:-1], L[1:])]; [block(m, *sorted((q_ * 3.7, q_ * 3.72)), -.05, 1.56, -.30, .30, .4, .6, "xX", tint=GREY, grime=g) for q_ in (-1, 1)]
+                [m.slab((q_ * 2.88, .75, 0), (1.62, 1.6, .56), "cut", GREY * .8) for q_ in (-1, 1)]; m.flat([(-1.7, 0, -.28), (1.7, 0, -.28), (1.7, 1.2, -.28), (-1.7, 1.2, -.28)], (0, 0, 1), "smooth", dye("#0a0d0d")); L = split(m.rng, -3.8, 3.8, .95); [m.bar(((a_ + b_) / 2, 1.64, 0), (b_ - a_ - .01, .18, .78), "cut", np.clip(GREY * 1.08 * m.rng.uniform(.9, 1.06), 0, 1), None, .03, "x", .008, 1, .4) for a_, b_ in zip(L[:-1], L[1:])]; [block(m, *sorted((q_ * 3.7, q_ * 3.72)), -.05, 1.56, -.30, .30, .4, .6, "xX", tint=GREY, grime=g) for q_ in (-1, 1)]
     return m
 
 def river_intake():
@@ -779,7 +821,7 @@ def dye_cloth(kind=0):
     """A length of new-dyed wool over a pole, 1.5 by 2.8, stiff with wet; two shades by kind."""
     m = Mesh(176 + kind); U, V = np.meshgrid(np.linspace(-.74, .74, 12), np.linspace(0, 1, 13), indexing="ij"); q = np.stack([U.ravel() * 2.4, V.ravel() * .5, 0 * U.ravel() + kind], 1); f = noise3(q, 1.0, 5 + kind).reshape(U.shape); c = dye(DYES[kind], "linen"); fade = (1 + .16 * f + .10 * (V - .5))[..., None]; hem = np.where(V > .93, .72, 1.0)[..., None]
     drop = 2.78 + .05 * np.sin(U * 5 + kind); Z = (.055 * np.sin(U * 9 + kind * 2 + V * 1.2) + .05 * f) * np.clip(V * 2, 0, 1) + .05; m.cloth(np.stack([U * (1 - .05 * V), 3.20 - V * drop, Z], 2), .008, "linen", np.clip(c * fade * hem, 0, 1), grime=.05); U2, V2 = U[:, :5], V[:, :5] * 3; m.cloth(np.stack([U2, 3.20 - V2 * .55, -.05 - .04 * np.sin(U2 * 8) * V2], 2), .008, "linen", np.clip(c * .95, 0, 1))
-    a = np.linspace(0, pi, 5); G = np.stack([np.stack([U[:, 0], 3.20 + .045 * math.sin(b), .05 * math.cos(b) + 0 * U[:, 0]], 1) for b in a], 1); m.grid(G, G[..., :2], "linen", np.clip(c, 0, 1), flip=False); m.grid(G, G[..., :2], "linen", np.clip(c, 0, 1), flip=True); return m
+    a = np.linspace(0, pi, 5); G = np.stack([np.stack([U[:, 0], 0 * U[:, 0] + 3.20 + .045 * math.sin(b), .05 * math.cos(b) + 0 * U[:, 0]], 1) for b in a], 1); m.grid(G, G[..., :2], "linen", np.clip(c, 0, 1), flip=False); m.grid(G, G[..., :2], "linen", np.clip(c, 0, 1), flip=True); return m
 
 def dye_rack():
     """Twelve metres of drying rail on splayed poles, at z=0, rail at 3.2."""
@@ -807,10 +849,11 @@ def dye_works():
 
 def tarn():
     """The lip of Lake Capua: twenty-four metres of rocky shore round clear water that stands at .32, shelving from z=1.4 to 13."""
-    m = Mesh(183); X, Z = np.linspace(-13.6, 13.6, 47), np.linspace(.4, 14.2, 27); U, W = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); n = noise3(q, .28, 5).reshape(U.shape); f = noise3(q, 1.1, 6).reshape(U.shape); r = np.hypot(U / 12.2, (W - 7.6) / 5.7) ** 1.0 * .8 + np.maximum(np.abs(U) / 12.2, np.abs(W - 7.6) / 5.7) * .2 + .07 * n
+    m = Mesh(183); X, Z = np.linspace(-13.6, 13.6, 47), np.linspace(.4, 14.2, 27); U, W = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); n = noise3(q, .28, 5).reshape(U.shape); f = noise3(q, 1.1, 6).reshape(U.shape); r = SHORE["tarn"](U, W)
     Y = np.interp(r, [0, .72, .86, .95, 1.02, 1.12, 1.2], [.02, .03, .14, .38, .50, .12, -.10]) + .06 * f * np.clip((r - .7) * 5, 0, 1); T = np.where((r > .97)[..., None], np.array([.50, .49, .44]), np.array([.52, .52, .48])) * (1 + .15 * f[..., None]); m.grid(np.stack([U, Y, W], 2), np.stack([U, W], 2), "gravel", T, True, np.clip(.6 - np.abs(Y - .34) * 2.2, .05, .6), flip=True)
-    for i in range(120):
-        a = m.rng.uniform(0, tau); d = m.rng.normal(.96, .06); s_ = m.rng.uniform(.10, .42) ** 1.1 * (2.6 if i % 17 == 0 and math.sin(a) > -.2 else 1); x, z = math.cos(a) * d * 11.6, 7.6 + math.sin(a) * d * 5.4
+    out = (np.minimum(np.minimum(r[:-1, :-1], r[1:, :-1]), np.minimum(r[1:, 1:], r[:-1, 1:])) > .985); G = np.stack([U, Y + .03 + .02 * f, W], 2); G[..., 1] -= .06 * (r < 1.01); a_, b_, c_, d_ = G[:-1, :-1][out], G[1:, :-1][out], G[1:, 1:][out], G[:-1, 1:][out]; tr = np.concatenate([np.stack([a_, c_, b_], 1), np.stack([a_, d_, c_], 1)]); nn = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0]); nn /= np.linalg.norm(nn, axis=1, keepdims=True); start = len(m.p); m.tris(tr, np.repeat(nn[:, None], 3, 1), tr[..., [0, 2]], "grass", np.array([.44, .455, .37]), .25); m.weld(start)
+    for i in range(110):
+        a = m.rng.uniform(0, tau); d = m.rng.normal(.97, .07); s_ = m.rng.uniform(.10, .42) ** 1.1 * (3.4 if i % 13 == 0 and math.sin(a) > -.35 else 1); x, z = math.cos(a) * d * 11.6, 7.6 + math.sin(a) * d * 5.4
         if abs(x) < 3.2 and z < 3.4 and s_ > .3: continue
         m.stone((x, .34 + s_ * .05, z), (s_ * 1.6, s_ * (1.0 if s_ < .5 else .8), s_ * 1.25), "rock" if i % 4 else "cut", tn(m.rng.uniform(.75, 1.25)) if i % 4 else GREY * m.rng.uniform(.75, 1.05), rot_y(m.rng.uniform(0, 6)), 2 if s_ < .5 else 4, .2, .35, .35)
     return m
@@ -818,7 +861,7 @@ def tarn():
 def headworks():
     """The intake at Lake Capua: a stone mouth with a screen, and the first three lengths of the bamboo main going off down the valley."""
     m = Mesh(184); g = weather(0, (), .6, .7)
-    block(m, -1.25, -.75, -.1, 1.25, -.8, .8, .33, .6, tint=GREY, grime=g, top=True); block(m, .75, 1.25, -.1, 1.25, -.8, .8, .33, .6, tint=GREY, grime=g, top=True); [KitMesh.box(m, (-.86 + .86 * i, 1.33, 0), (.85, .20, 1.9), "cut", np.clip(GREY * 1.08 * m.rng.uniform(.92, 1.06), 0, 1), None, .03, "z", .008, 1, .35) for i in range(3)]; [m.bar((-.66 + .165 * i, .62, .74), (.035, 1.25, .035), "iron", vary(m, .9), None, .005, "y") for i in range(9)]; m.flat([(-.75, 0, -.2), (.75, 0, -.2), (.75, 1.25, -.2), (-.75, 1.25, -.2)], (0, 0, 1), "smooth", dye("#0b1010"))
+    block(m, -1.25, -.75, -.1, 1.25, -.8, .8, .33, .6, tint=GREY, grime=g, top=True); block(m, .75, 1.25, -.1, 1.25, -.8, .8, .33, .6, tint=GREY, grime=g, top=True); [m.bar((-.86 + .86 * i, 1.33, 0), (.85, .20, 1.9), "cut", np.clip(GREY * 1.08 * m.rng.uniform(.92, 1.06), 0, 1), None, .03, "z", .008, 1, .35) for i in range(3)]; [m.bar((-.66 + .165 * i, .62, .74), (.035, 1.25, .035), "iron", vary(m, .9), None, .005, "y") for i in range(9)]; m.flat([(-.75, 0, -.2), (.75, 0, -.2), (.75, 1.25, -.2), (-.75, 1.25, -.2)], (0, 0, 1), "smooth", dye("#0b1010"))
     for i in (-1, 0, 1): bamboo(m, [(i * .42, .75, -.7), (i * .42, .70, -2.0), (i * .40 + .1, .42, -4.2), (i * .40 + .7, .36, -7.0), (i * .40 + 1.6, .22, -9.8), (i * .4 + 2.1, -.2, -11.0)], .15)
     for z, x in ((-2.2, 0.0), (-4.6, .2), (-7.2, .85)): m.beam((x - .95, .12, z), (x + .95, .12, z), .20, .22, tint=vary(m, 1.1), rough=.01); [m.tube([(x + k - .2, .22, z), (x + k, .62 if z > -3 else .56, z), (x + k + .2, .22, z)], .014, 5, "straw", dye(BURLAP, "straw"), caps=False) for k in (-.4, 0, .4)]
     return m
@@ -856,7 +899,7 @@ WORKS = {
     "ondol_firebox": (ondol_firebox, IN), "ondol_firebox_lit": (lambda: ondol_firebox(True), IN), "ondol_seal": (ondol_seal, IN),
     "road_peg": (road_peg, dict(ground=0)), "road_bed": (road_bed, {}), "road_setts": (road_setts, {}), "road_kerb": (road_kerb, dict(around=lambda: around_boxes((-7, 7, -.1, .05, -2.5, 2.5)))),
     "shield_frame": (shield_frame, dict(around=lambda: mine_air(), fill=.004)), "shield_lining": (shield_lining, dict(around=lambda: mine_air(), fill=.004)), "shield_spoil": (shield_spoil, dict(around=lambda: mine_air(3.3), fill=.004)), "shield_rod": (shield_rod, dict(around=lambda: mine_air(3.84), fill=.004)),
-    "swamp_bed": (swamp_bed, dict(rays=48)), "lilies": (lilies, dict(light=False)), "tussock": (tussock, dict(ground=0)), "field_tile": (field_tile, dict(around=lambda: tiles(field_tile))), "crop_tile": (crop_tile, dict(ground=.05)), "drain_tile": (drain_tile, dict(around=lambda: tiles(drain_tile))),
+    "swamp_bed": (swamp_bed, dict(rays=48)), "swamp_water": (lambda: sheet("swamp"), dict(light=False, lod=False)), "tarn_water": (lambda: sheet("tarn"), dict(light=False, lod=False)), "scum": (scum, dict(light=False)), "reedmace": (reedmace, dict(ground=0)), "field_end": (lambda: field_tile(True), dict(around=lambda: tiles(field_tile))), "lilies": (lilies, dict(light=False)), "tussock": (tussock, dict(ground=0)), "field_tile": (field_tile, dict(around=lambda: tiles(field_tile))), "crop_tile": (crop_tile, dict(ground=.05)), "drain_tile": (drain_tile, dict(around=lambda: tiles(drain_tile))),
     "sand_drain": (sand_drain, dict(ground=0)), "pile_driver": (pile_driver, dict(ground=0)), "sluice": (sluice, dict(ground=0)), "basin": (basin, dict(ground=0)), "pit_banks": (pit_banks, dict(ground=0)), "filter_beds": (filter_beds, dict(ground=0, around=lambda: around_boxes((-7.25, 7.25, 0, .7, .8, 1.3), (-7.25, 7.25, 0, .7, 6.7, 7.2)))),
     "reach": (reach, dict(rays=56)), "river_intake": (river_intake, dict(ground=0)), "dye_purple": (lambda: dye_cloth(0), dict(ground=0)), "dye_blue": (lambda: dye_cloth(1), dict(ground=0)), "dye_rack": (dye_rack, dict(ground=0)), "dye_works": (dye_works, dict(ground=0)), "tarn": (tarn, dict(rays=56)), "headworks": (headworks, dict(ground=0)),
 #LIST
