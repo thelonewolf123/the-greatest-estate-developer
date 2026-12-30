@@ -23,7 +23,7 @@ const BARE := {
 	"ice": [[-8.2, -8.8, 8.2, 7.2]], "marez": [[-16.5, -15, 16.5, 15]], "ditch": [[-11.2, -8.8, 11.2, 8.8]],
 	"farm": [[-11.2, -8.8, 11.2, 8.8]], "cistern": [[-8.6, -1, 8.6, 8.6]], "filter": [[-14, 0, 8, 8]],
 	"radona": [[-7.4, -.2, 7.4, 8.2]], "dye": [[-7.4, -3.6, 7.4, 8.2]], "capua": [[-13, .6, 13, 14]],
-	"arches": [[35, -7, 41, 2.2]], "lacona": [[-7, -10, 7, 10]],
+	"arches": [[35, -7, 41, 2.2]], "cave": [[-7.2, -5, 8.6, 5]], "lacona": [[-7, -10, 7, 10]],
 }
 
 static var _waters := {}
@@ -63,10 +63,17 @@ static func _ground(root: Node3D, x: float, z: float) -> float:
 
 ## The next piece, drawn in light where it will stand.
 static func _ghost(root: Node3D, id: String, at: Transform3D, far := 90.0) -> void:
-	if _gold == null:
-		_gold = ShaderMaterial.new()
-		_gold.shader = preload("res://assets/shaders/ghost.gdshader")
+	if _gold == null: _gold = _glow(Color(1.0, .80, .36), 1.0)
 	EstateSkin.put(root, id, at, far, _gold, false)
+
+
+## The same light in another colour, for lit glass and warded lines.
+static func _glow(hue: Color, strength: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://assets/shaders/ghost.gdshader")
+	m.set_shader_parameter("gold", Vector3(hue.r, hue.g, hue.b))
+	m.set_shader_parameter("strength", strength)
+	return m
 
 
 ## A row of transforms split into runs of `run`, so far bays may be drawn simpler than near ones.
@@ -308,6 +315,10 @@ static func site(id: String, state: int, root: Node3D, estate: Dictionary) -> vo
 		"radona": _prona(root, state, estate.get("polluted", false))
 		"dye": _wharf(root, estate.get("polluted", false))
 		"capua": _tarn(root)
+		"quarry": _quarry(root)
+		"flog": _gorge(root)
+		"cave": _laboratory(root, state)
+		"lacona": _court(root)
 
 
 ## Ground rectangles (world x/z) where no grass should grow, for Grass.set_clear_rects(list, "works").
@@ -400,6 +411,7 @@ static func _icehouse(root: Node3D, state: int) -> void:
 	_put(root, "ice_shell", Transform3D.IDENTITY)
 	_put(root, "ice_bare" if state < 12 else "ice_turf", Transform3D.IDENTITY, 240)
 	_put(root, "ice_bins_full" if state >= 20 else "ice_bins", Transform3D.IDENTITY, 40, false)
+	if state < 20: _moulds(root)
 	if state == 11 or state == 10: _ghost(root, "ice_turf", Transform3D.IDENTITY)
 	if state < 12:
 		_strew(root, [["ashlar_pile", 9.6, 4.0, PI/2], ["wheelbarrow_earth", 6.8, 7.4, .7], ["shovel", 7.5, 6.3, .4], ["stone_pile", -8.2, 4.0, 1.2], ["sack_grain", -6.6, 6.8, .3], ["bucket", 5.9, 7.2, 0], ["hay_bale", 8.4, -2.6, .3], ["scaffold", -6.9, -1.5, PI/2]], 90)
@@ -417,6 +429,15 @@ static func _icehouse(root: Node3D, state: int) -> void:
 			for i in 9: rows.append(_at(side * 3.42, 0, -3.75 + i * .93, PI if (i + side) % 3 == 0 else 0.0))
 		var ice := _many(root, "ice_stack", rows, 60, false)
 		if ice: ice.material_override = _frozen
+
+
+## Pine moulds standing in the bins, two and three deep.
+static func _moulds(root: Node3D) -> void:
+	var places := []
+	for side in [-1, 1]:
+		for i in 7:
+			for j in (2 if i % 3 else 3): places.append(_at(side * 3.38 + .02 * ((i * 5 + j) % 5 - 2), .47 + j * .34, -3.5 + i * 1.14 + .02 * ((i + j * 3) % 5 - 2), .05 * ((i * 3 + j) % 3 - 1)))
+	_many(root, "ice_mould", places, 40, false)
 
 
 ## Living turf on the icehouse: tufts and low thorn over the mound.
@@ -661,3 +682,96 @@ static func _tarn(root: Node3D) -> void:
 	_many(root, "reedmace", reeds, 90)
 	_many(root, "tussock", sedge, 90, false)
 	_strew(root, [["bucket", 1.2, .3, 0], ["bucket", 1.6, .1, 1], ["survey_arrow", 4.4, .2, 0]], 60)
+
+
+## Two walls of layered rock six metres either side of the way, up to seven high.
+static func _quarry(root: Node3D) -> void:
+	_put(root, "crag", _at(0, 0, -6.6), 260)
+	_put(root, "crag", _at(.4, 0, 6.4, PI), 260)
+	_put(root, "quarry_bench", _at(1.2, 0, -5.2), 200)
+	_put(root, "crane", _at(-3.4, 0, 2.5, PI / 2), 200)
+	_strew(root, [["ashlar_pile", 7.4, -2.4, .1], ["ashlar_pile", 6.4, 2.4, -.15], ["wheelbarrow", -2.6, -2.0, .5], ["ladder", 4.4, 3.4, PI], ["timber_pile", -4.8, -3.2, .1], ["tool_rack", 8.4, -3.4, 0], ["barrel_water", 8.6, 3.0, 0], ["wagon", 10.6, .4, 1.5]], 110)
+
+
+## The same rock left alone: a narrow gorge, wet, ferny, with cold mist in it.
+static func _gorge(root: Node3D) -> void:
+	_put(root, "crag", _at(0, 0, -6.2), 260)
+	_put(root, "crag", _at(.4, 0, 6.2, PI), 260)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ferns := []
+	var weeds := []
+	for i in 54:
+		var side := -1.0 if i % 2 else 1.0
+		var at := _at(rng.randf_range(-7.4, 7.4), .0, side * rng.randf_range(2.9, 4.3), rng.randf() * TAU, rng.randf_range(.7, 1.3))
+		(ferns if i % 3 else weeds).append(at)
+	Plants.scatter(root, "Fern_1", ferns, 70)
+	Plants.scatter(root, "wall_weeds", weeds, 60)
+	for q in [[-4.6, -4.55, 0.0], [3.4, -4.5, 0.0], [-2.6, 4.55, PI], [4.8, 4.5, PI]]: Plants.put(root, "ivy_tall", _at(q[0], .2, q[1], q[2], 1.25), 80)
+	Plants.scatter(root, "Rock_Medium_2", [_at(-6.6, -.1, 3.3, .5, .5), _at(5.8, -.1, -3.4, -.2, .42), _at(1.4, -.1, 3.6, 1.4, .3)], 110, true)
+	var fog := _smoke(Vector3(0, .5, 0), 14, 3.0, 15.0, .15)
+	fog.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fog.emission_box_extents = Vector3(7, .2, 3.4)
+	fog.gravity = Vector3(.006, .003, 0)
+	fog.initial_velocity_min = .02
+	fog.initial_velocity_max = .10
+	fog.visibility_range_end = 80
+	root.add_child(fog)
+
+
+## Ruperlan's laboratory, open to the west: warded lines across the floor until the trap is
+## broken (10), a barrier of steel at x 4 until its counterweight is let go (20).
+static func _laboratory(root: Node3D, state: int) -> void:
+	_put(root, "cave_walls", Transform3D.IDENTITY, 200)
+	_put(root, "lab", Transform3D.IDENTITY, 45, false)
+	_put(root, "lab_circle", _at(-.4, .085, 0), 45, false)
+	var glass := _put(root, "lab_glass", Transform3D.IDENTITY, 45, false)
+	if glass:
+		var lit := _glow(Color.WHITE, .85)
+		lit.set_shader_parameter("own_colour", 1.0)
+		glass.material_override = lit
+	var plates := []
+	for i in 5: plates.append(_at(-4 + i * 2.0, .05, 0))
+	_many(root, "trap_plate", plates, 45, false)
+	if state < 10:
+		var lines := _many(root, "trap_line", plates.map(func(t: Transform3D) -> Transform3D: return t.translated(Vector3(0, .012, 0))), 45, false)
+		if lines: lines.material_override = _glow(Color(1.0, .28, .55), 1.5)
+	_put(root, "cave_bars", _at(4, .04 if state < 20 else 3.35, 0), 60)
+	if state >= 10 and state < 12: _ghost(root, "cave_bars", _at(4.1, .04, 0), 50)
+	for z in [-2.97, 2.97]:
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(2.4, 1.3, z * .8)
+		lamp.light_color = Color("#7dffb0")
+		lamp.omni_range = 5.5
+		lamp.light_energy = .9
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 30
+		lamp.distance_fade_length = 10
+		root.add_child(lamp)
+	root.add_child(_smoke(Vector3(-3.1, 1.7, 3.75), 6, .22, 3.0, .16))
+
+
+## A rich viscount's court in Lacona: marble, gilding and wine-red velvet, open on three sides.
+static func _court(root: Node3D) -> void:
+	_put(root, "lac_floor", Transform3D.IDENTITY, 170)
+	_put(root, "lac_wall", Transform3D.IDENTITY, 170)
+	_put(root, "lac_roof", Transform3D.IDENTITY, 260)
+	_put(root, "lac_goods", Transform3D.IDENTITY, 90)
+	var columns := []
+	var drapes := []
+	for side in [-1, 1]:
+		for i in 5: columns.append(_at(side * 5.0, 0, i * 4 - 8, i * PI / 2))
+		for i in 4: drapes.append(_at(side * 5.0, 0, i * 4 - 6, 0.0 if side < 0 else PI))
+	_many(root, "lac_column", columns, 200)
+	_many(root, "lac_drape", drapes, 120)
+	for i in 2:
+		var glow := OmniLight3D.new()
+		glow.position = Vector3(0, 3.0, -5.0 + i * 7.0)
+		glow.light_color = Color("#ffc98a")
+		glow.omni_range = 8.0
+		glow.light_energy = .7
+		glow.distance_fade_enabled = true
+		glow.distance_fade_begin = 40
+		glow.distance_fade_length = 10
+		root.add_child(glow)
+	_strew(root, [["street_lantern", -8.4, 10.2, 0], ["street_lantern", 8.4, 10.2, 0], ["flower_pot_3", -2.4, 10.4, 0], ["flower_pot_3", 2.4, 10.4, 1]], 90)
