@@ -45,6 +45,12 @@ func _ready() -> void:
 		var t := (b - a).normalized()
 		_way.add_point(p, -t * p.distance_to(a) * .32, t * p.distance_to(b) * .32)
 	add_child(cart)
+
+
+## Made when it is first wanted; in the browser the animals arrive in the second download.
+func _made() -> bool:
+	if donkey: return true
+	if People.file("donkey.glb") == "": return false
 	_build_cart()
 	donkey = Beast.new()
 	add_child(donkey)
@@ -66,6 +72,7 @@ func _ready() -> void:
 	_rope.top_level = true
 	_rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rope)
+	return true
 
 
 func _solid(boxes: Array) -> AnimatableBody3D:
@@ -202,7 +209,7 @@ func _on(s: float) -> Vector3:
 func tick(delta: float, me: Vector3) -> void:
 	var held: bool = Crowd.here.gathered(Vector3(-48, 6, 24), 34.0)
 	if not out:
-		if _hours() and not held and Ways.here:
+		if _hours() and not held and Ways.here and me.distance_to(Vector3(-36, 6, 48)) < 110.0 and _made():
 			var from := randf_range(.12, .8) * _way.get_baked_length() if Crowd.here.fresh else 0.0
 			if _on(from).distance_to(me) > 24.0 or Crowd.here.fresh: start(from)
 		return

@@ -59,7 +59,9 @@ func tick(delta: float, me: Vector3) -> void:
 	if me.distance_to(Vector3(-36, 6, 48)) > 80.0:
 		visible = false
 		return
-	if hens.is_empty(): _hatch()
+	if hens.is_empty():
+		if People.file("hen.glb") == "" or People.file("dog.glb") == "": return
+		_hatch()
 	visible = true
 	var h := Sim.world.clock.hour_f()
 	var day := h > 6.0 and h < 19.0

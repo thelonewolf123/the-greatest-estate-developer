@@ -908,6 +908,8 @@ func _shoulders(id: String, m: Member, n: int) -> void:
 func disperse(id: String) -> void:
 	if not _events.has(id): return
 	for m: Member in _events[id][1]:
+		m.out = false
+		if _bubble_of == m: _bubble.visible = false; _bubble_left = 0.0
 		members.erase(m)
 		m.root.queue_free()
 	_events.erase(id)
