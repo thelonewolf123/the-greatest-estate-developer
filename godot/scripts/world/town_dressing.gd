@@ -5,12 +5,17 @@ extends Node3D
 const CELL := 28.0
 const ORDINARY := ["home","books","cloth","baker","potter"]
 ## Things with a body: [half width, height, half depth]. The rest can be walked through.
-const BODY := {"barrel":[.34,.9,.34],"barrel_water":[.34,.9,.34],"barrel_apples":[.34,.9,.34],"crate":[.34,.45,.26],"crate_cabbages":[.34,.45,.26],"crate_carrots":[.34,.45,.26],"firewood":[.8,.95,.22],"bench":[1.0,.5,.2],"hay_heap":[.7,.6,.7],"cart":[.9,1.1,1.3],"cart_hay":[.9,1.6,1.3],"wagon":[1.0,1.2,1.9],"washtub":[.4,.45,.4],"trough":[.9,.5,.32],"chopping_block":[.3,.5,.3],"timber_pile":[1.4,.6,.5],"plank_pile":[1.2,.5,.45],"stone_pile":[.7,.5,.6],"brick_pile":[.6,.6,.4],"handcart":[.6,.9,1.0],"handcart_sacks":[.6,.9,1.0],"notice_board":[.8,1.9,.12],"stone_bench":[.8,.5,.25],"water_pump":[.4,1.2,.4],"hitching_post":[1.1,1.0,.1],"tool_rack":[.9,1.4,.2]}
+const BODY := {"pan_rug":[.95,.5,.6],"barrel":[.34,.9,.34],"barrel_water":[.34,.9,.34],"barrel_apples":[.34,.9,.34],"crate":[.34,.45,.26],"crate_cabbages":[.34,.45,.26],"crate_carrots":[.34,.45,.26],"firewood":[.8,.95,.22],"bench":[1.0,.5,.2],"hay_heap":[.7,.6,.7],"cart":[.9,1.1,1.3],"cart_hay":[.9,1.6,1.3],"wagon":[1.0,1.2,1.9],"washtub":[.4,.45,.4],"trough":[.9,.5,.32],"chopping_block":[.3,.5,.3],"timber_pile":[1.4,.6,.5],"plank_pile":[1.2,.5,.45],"stone_pile":[.7,.5,.6],"brick_pile":[.6,.6,.4],"handcart":[.6,.9,1.0],"handcart_sacks":[.6,.9,1.0],"notice_board":[.8,1.9,.12],"stone_bench":[.8,.5,.25],"water_pump":[.4,1.2,.4],"hitching_post":[1.1,1.0,.1],"tool_rack":[.9,1.4,.2]}
+## Trades with goods out by the door: "show_<trade>_a" left of it, "_b" right.
+const TRADES := ["books","cloth","baker","potter"]
+## Big enough to be seen from down the street. Their boxes are in data/world/solids.json.
+const LARGE := ["show_","stall_","barrow_","flower_stand","grill_","cheese_","basket_seller","pan_rug","grinder","cask_stand","unload","wash_high","scaffold"]
 
 var _lists := {}
 var _body := StaticBody3D.new()
 var _puffs: Array[CPUParticles3D] = []
 var _tick := 0.0
+var _grill := Vector3.ZERO
 var _taken: Array[Rect2] = []
 
 
@@ -23,9 +28,21 @@ func _ready() -> void:
 		if list[i][0] in ORDINARY: _yard(list[i],i)
 		_weeds(list[i],i)
 	_square()
+	_market()
+	_airing()
 	_greens()
 	_flush()
-	for i in 7:
+	if _grill != Vector3.ZERO:
+		var p := _smoke()
+		p.position = _grill
+		p.amount = 14
+		p.lifetime = 4.0
+		p.initial_velocity_min = .5
+		p.initial_velocity_max = .8
+		p.scale = Vector3.ONE*.45
+		p.visibility_range_end = 45
+		add_child(p)
+	for i in 10:
 		var p := _smoke()
 		p.emitting = false
 		add_child(p)
@@ -49,7 +66,7 @@ func _put(id: String, at: Transform3D, solid := true) -> void:
 func _flush() -> void:
 	for key: String in _lists:
 		var id := key.get_slice("|",0)
-		var small := not BODY.has(id)
+		var small := not BODY.has(id) and not LARGE.any(func(k: String) -> bool: return id.begins_with(k))
 		EstateSkin.scatter(self,id,_lists[key],38.0 if small else 58.0,not small)
 	_lists.clear()
 
@@ -70,6 +87,12 @@ func _yard(b: Array, index: int) -> void:
 	var trade: Array = {"baker":["sack_slumped","basket_bread","firewood"],"potter":["crate","jug","barrel_water"],"cloth":["basket_laundry","washtub","crate"],"books":["crate","flower_pot","stool"]}.get(kind,["bucket","basket_onions","flower_pot_2"])
 	for s: int in [-1,1]:
 		var pick := rng.randi_range(0,6)
+		if kind in TRADES:
+			pick = -1
+			var middle := s*maxf((x+1.05)*.5,2.62)
+			p.call("show_%s_%s" % [kind,"a" if s < 0 else "b"],middle,z+.34)
+			p.call("litter" if s < 0 else "litter_2",middle,z+1.5,rng.randf()*TAU)
+			if s > 0: p.call("lantern",1.55,z+.62,0.0,2.62)
 		var mid: float = s*(x+1.22)*.5
 		match pick:
 			0:
@@ -131,13 +154,49 @@ func _square() -> void:
 	var g := func(id: String, x: float, z: float, yaw := 0.0) -> void: _put(id,Transform3D(Basis(Vector3.UP,yaw),Vector3(x,Game.height_at(x,z),z)))
 	# Round the market stalls.
 	for q in [["crate_cabbages",-58.2,18.4,.3],["sack_grain",-58.3,17.5,1.0],["basket_onions",-54.0,16.1,.4],["barrel_apples",-58.0,24.0,0.0],["crate",-58.3,22.9,.2],["basket_eggs",-54.0,24.1,.0],["crate_carrots",-38.0,18.0,-.2],["sack",-38.0,17.2,.4],["barrel",-42.0,16.2,.0],
-			["handcart_sacks",-60.4,20.6,1.2],["wagon",-38.2,24.6,1.45],["hay_bale",-36.4,26.6,.3],["notice_board",-55.6,14.2,.35],["stone_bench",-52.4,29.6,PI],["stone_bench",-43.6,29.6,PI],["water_pump",-57.6,28.6,.8],["trough",-59.0,30.4,.1],["hitching_post",-41.5,13.6,.0],["hay_heap",-60.6,16.0,.0],
+			["handcart_sacks",-60.4,20.6,1.2],["wagon",-38.2,24.6,1.45],["hay_bale",-36.4,26.6,.3],["notice_board",-55.6,14.2,.35],["stone_bench",-52.4,29.6,PI],["stone_bench",-43.6,29.6,PI],["water_pump",-57.6,28.6,.8],["trough",-59.0,30.4,.1],["hitching_post",-40.6,13.6,.0],["hay_heap",-60.6,16.0,.0],
 			["milestone",-51.2,91.6,0.0],["cart_hay",-58.6,84.2,.5],["barrel",-54.6,86.0,0.0],["crate",-54.7,85.1,.2],["timber_pile",-41.4,84.8,1.5],
 			["cart",-34.0,-62.2,1.5],["trough",5.0,-61.6,0.0],["hitching_post",7.6,-61.5,0.0],["stone_bench",10.4,-83.0,0.0],["stone_bench",33.6,-83.0,0.0],["archery_target",-66.0,-90.2,.0],["archery_target",-63.6,-90.2,.0],["weapon_rack",-47.0,-90.0,.0],
-			["stone_bench",16.6,31.2,0.0],["stone_bench",31.4,31.2,0.0],["scaffold",-41.2,44.6,PI/2]]:
+			["stone_bench",16.6,31.2,0.0],["stone_bench",31.4,31.2,0.0],["scaffold",-39.9,72.0,PI/2]]:
 		g.call(q[0],q[1],q[2],q[3])
 	for q in [[-39.4,41.6,1.57,3.0],[-29.0,53.0,1.57,3.0],[-66.6,52.5,1.57,3.0],[6.6,-45.0,0.0,3.0],[40.0,3.6,1.57,3.0],[-18.0,-45.0,0.0,3.0],[70.0,-37.6,0.0,3.0]]:
 		_put("washing_line",Transform3D(Basis(Vector3.UP,q[2]),Vector3(q[0],6,q[1])))
+
+
+## The stalls and small sellers of Market Street and the square, from data/world/market.json. The crowd reads
+## the same list: "seller" is where the one who sells may stand, "buyers" where people stop, each [x, z, yaw].
+static func market() -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/world/market.json"))
+
+
+func _market() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90
+	for q: Dictionary in market():
+		if q.has("stands_already"): continue
+		var at := Vector3(q.at[0],Game.height_at(q.at[0],q.at[1]),q.at[1])
+		var turn := Basis(Vector3.UP,q.yaw)
+		_put(q.id,Transform3D(turn,at))
+		if not q.has("sells"): continue
+		for i in 2: _put(["litter","litter_2"][i],Transform3D(Basis(Vector3.UP,rng.randf()*TAU),at+turn*Vector3(rng.randf_range(-.8,.8),0,.5+i*1.1)))
+		if q.id == "grill_stand": _grill = at+turn*Vector3(-.3,.98,0)
+	for q in [[-47.5,38.3,16.3,0],[-47.9,48.9,16.6,1],[-47.5,71.3,16.3,0]]:
+		_put(["wash_high","wash_high_2"][q[3]],Transform3D(Basis.from_scale(Vector3(q[2]/16.0,1,1)),Vector3(q[0],11.75,q[1])))
+	for q in [[-52.6,7.75,10.22,0.0],[-41.9,7.7,10.22,0.0]]:
+		_put("posters",Transform3D(Basis(Vector3.UP,q[3]),Vector3(q[0],q[1],q[2])))
+
+
+## Bedding over the sills, washing on poles, flowers: what an upstairs window is good for on a dry day.
+func _airing() -> void:
+	for f: Array in get_parent().fronts:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = f[2]*31+7
+		for w: Vector3 in f[1]:
+			var k := rng.randi_range(0,9)
+			var sill := w+Vector3(0,-.74,.06)
+			if k < 3: _put("sill_rug_%d" % rng.randi_range(0,3),f[0]*Transform3D(Basis.IDENTITY,sill+Vector3(rng.randf_range(-.12,.12),0,0)))
+			elif k < 5: _put("pole_wash_%d" % rng.randi_range(0,2),f[0]*Transform3D(Basis.IDENTITY,w+Vector3(.34,-.30,.04)))
+			elif k < 8: _put(["flower_box","flower_box_2","flower_box_3"][k-5],f[0]*Transform3D(Basis.IDENTITY,sill+Vector3(0,-.16,0)))
 
 
 ## Rectangles that must stay clear of trees and bushes.
@@ -232,8 +291,8 @@ static func _smoke() -> CPUParticles3D:
 	p.scale_amount_curve = grow
 	var fade := Gradient.new()
 	fade.set_color(0,Color(1,1,1,0))
-	fade.add_point(.08,Color(1,1,1,.34))
-	fade.add_point(.45,Color(1,1,1,.15))
+	fade.add_point(.08,Color(1,1,1,.52))
+	fade.add_point(.45,Color(1,1,1,.24))
 	fade.set_color(fade.get_point_count()-1,Color(1,1,1,0))
 	p.color_ramp = fade
 	var quad := QuadMesh.new()

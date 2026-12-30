@@ -48,7 +48,9 @@ func _ready() -> void:
 			var m := EstateSkin.mesh(id)
 			if m == null: print("missing ", id); continue
 			var b := m.get_aabb()
-			EstateSkin.put(self, id, Transform3D(Basis.IDENTITY, Vector3(x - b.position.x, 0, 0)), 0.0)
+			var place := Transform3D(Basis.IDENTITY, Vector3(x - b.position.x, 0, 0))
+			if "many" in args: EstateSkin.scatter(self, id, [place], 0.0, true)       # as the town does it
+			else: EstateSkin.put(self, id, place, 0.0)
 			b.position.x = x
 			x += b.size.x + gap
 			box = b if box.size == Vector3.ZERO else box.merge(b)

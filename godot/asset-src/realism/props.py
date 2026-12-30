@@ -1506,9 +1506,13 @@ def stall(seed=0, goods="vegetables", colour=RED):
         m.beam((x * 1.62, 2.92, -1.32), (x * 1.62, 2.58, 1.42), .06, .07, tint=vary(m, v), rough=.01); m.beam((x * 1.63, .62, -1.13), (x * 1.63, .62, 1.13), .05, .07, tint=vary(m, v), rough=.008); m.beam((x * 1.63, 2.05, 1.13), (x * 1.20, 2.58, 1.13), .045, .05, tint=vary(m, v))
     for z, h in ((-1.13, 2.94), (1.13, 2.60)): m.beam((-1.78, h, z), (1.78, h, z), .07, .07, tint=vary(m, v), rough=.012)
     m.add(awning(seed, 3.4, 3.1, 2.83, .13, colour))
-    for i in range(7): m.box((-1.70 + (i + .5) * 3.4 / 7, .50, .575), (3.4 / 7 - .008, .92, .024), "oak", vary(m, v * 1.1), None, .006, "y", .005, 1, .35)
+    for i in range(7): m.bar((-1.70 + (i + .5) * 3.4 / 7, .50, .575), (3.4 / 7 - .008, .785, .024), "oak", vary(m, v * 1.1), None, .006, "y", .003, 5, .35)       # their ends stop at the rails, or the light measured there would be black
     for s in (-1, 1):
         for i in range(3): m.box((s * 1.685, .50, -.42 + i * .40), (.024, .92, .39), "oak", vary(m, v * 1.05), None, .006, "y", .005, 1, .3)
+    m.slab((0, .10, .02), (3.30, .03, 1.02), "oak", vary(m, v * .9), open=("-y",)); m.slab((0, .52, .02), (3.30, .025, 1.0), "oak", vary(m, v * .9), open=("-y",))            # what the seller sees: shelves with stock
+    with coarse(.6):
+        for i in range(4): m.add([crate(seed + i, .62, .30, .45), sack(seed + i, .40, .20, "slumped"), basket(seed + i, .21, .24, None, False), crate(seed + 9 + i, .5, .28, .42)][(i + seed) % 4], (-1.22 + i * .80, .12, -.22), rot_y(m.rng.uniform(-.2, .2)))
+        for i in range(3): m.add([basket(seed + 5 + i, .20, .16, None, False), crate(seed + 5 + i, .5, .24, .36)][(i + seed) % 2], (-1.0 + i * 1.0, .535, -.24), rot_y(m.rng.uniform(-.2, .2)))
     m.box((0, .94, .60), (3.44, .10, .035), "oak", vary(m, v * .9), None, .008, "x", .004, 4); m.box((0, .06, .60), (3.44, .10, .03), "oak", vary(m, v * .8), None, .008, "x", .004, 4, .5)
     if goods in ("cloth", "pots"):
         for i in range(4): m.box((0, 1.015, -.46 + i * .31), (3.42, .032, .30), "oak", vary(m, v * 1.15), None, .007, "x", .004, 4)
