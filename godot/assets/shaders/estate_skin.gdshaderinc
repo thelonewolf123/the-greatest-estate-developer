@@ -12,6 +12,7 @@ vec3 bump(vec3 n, vec3 pos, vec2 uv, vec2 b) {
 	vec3 px = cross(dy, n), py = cross(n, dx);
 	vec3 t = px * ux.x + py * uy.x, s = px * ux.y + py * uy.y;
 	float k = inversesqrt(max(max(dot(t, t), dot(s, s)), 1e-20));
+	if (dot(cross(dx, dy), n) < 0.0) k = -k;      // the browser renderer draws upside down, which turns dFdy round
 	return normalize(t * (b.x * k) + s * (b.y * k) + n * sqrt(max(1.0 - dot(b, b), 0.05)));
 }
 
