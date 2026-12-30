@@ -29,6 +29,7 @@ const BARE := {
 static var _waters := {}
 static var _gold: ShaderMaterial
 static var _frozen: ShaderMaterial
+static var _pit: ShaderMaterial
 
 
 # --- small helpers ---------------------------------------------------------------------
@@ -304,13 +305,28 @@ static func tunnel(root: Node3D, stage: int) -> void:
 		for side in [-1, 1]:
 			rods.append(Transform3D(Basis(Vector3.RIGHT, side * .05), Vector3(i, 0, side * 3.66)))
 			heaps.append(_at(i, 0, side * 3.3, 0.0 if side < 0 else PI))
-	if stage < 3: _many(root, "shield_rod", rods, 60, false)
+	if stage < 3: _underground(_many(root, "shield_rod", rods, 60, false))
 	if stage == 2:
-		_many(root, "shield_spoil", heaps, 80)
+		_underground(_many(root, "shield_spoil", heaps, 80))
 		for i in [0, 3]: _ghost(root, "shield_frame", _at(i, 0, 0), 60)
-	if stage >= 3: _many(root, "shield_frame", frames, 90)
+	if stage >= 3: _underground(_many(root, "shield_frame", frames, 90))
 	if stage == 3: _ghost(root, "shield_lining", linings[3], 60)
-	if stage >= 4: _many(root, "shield_lining", linings, 90)
+	if stage >= 4: _underground(_many(root, "shield_lining", linings, 90))
+
+
+## In the mine the lanterns' light is measured into the models; people's lamps leave them alone.
+## Drawn with the mine's own material where the game has one (assets/shaders/mine.gdshader).
+static func _underground(node: GeometryInstance3D) -> void:
+	if node == null: return
+	node.layers = 2
+	const MINE := "res://assets/shaders/mine.gdshader"
+	if not ResourceLoader.exists(MINE): return
+	if _pit == null:
+		_pit = ShaderMaterial.new()
+		_pit.shader = load(MINE)
+		EstateSkin.dress(_pit)
+		_pit.set_shader_parameter("fire", .5)
+	node.material_override = _pit
 
 
 # --- the sites ---------------------------------------------------------------------------
@@ -516,7 +532,7 @@ static func _marsh(id: String, root: Node3D, state: int, drained: bool, sown: bo
 	_many(root, "rail_fence", fence, 90)
 	match id:
 		"marez":
-			_put(root, "sluice", _at(0, 0, -9.0))
+			_put(root, "sluice_gate", _at(0, 0, -9.0))
 			_strew(root, [["shovel", -2.6, 9.3, .5], ["bucket", -1.5, 9.4, 0], ["wheelbarrow_earth", 4.4, 9.8, 1.1], ["handcart_sacks", -8, 10.2, .3]], 80)
 		"farm":
 			if state < 10 or not sown:
@@ -604,7 +620,7 @@ static func _reservoir(root: Node3D, state: int) -> void:
 		if state == 2: _pool(root, "silt", Vector3(0, .09, 4), Vector2(12.4, 4.6))
 		return
 	_put(root, "basin", Transform3D.IDENTITY)
-	_put(root, "sluice", _at(7.0, .02, 4, PI / 2))
+	_put(root, "sluice_gate", _at(7.0, .02, 4, PI / 2))
 	_strew(root, [["barrel_water", -8.3, 1.4, 0], ["bucket", 2.2, .2, 0], ["bucket", 2.6, .35, 1], ["wheelbarrow", -9, 4, .4]], 80)
 	if state >= 10:
 		_pool(root, "good", Vector3(0, .50, 4), Vector2(13.5, 5.3))
