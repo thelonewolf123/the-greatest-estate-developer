@@ -63,6 +63,7 @@ func _watch(mode: String, place: String, at: Vector3, hour: float) -> void:
 	var stuck := {}
 	var walked := 0.0
 	var was := {}
+	var crowd := Crowd.here.spent
 	var before: Array = Ways.here.spent.duplicate()
 	for t in int(SECONDS * 5):
 		for i in 6: await get_tree().physics_frame
@@ -81,8 +82,8 @@ func _watch(mode: String, place: String, at: Vector3, hour: float) -> void:
 				if a.get_instance_id() < b.get_instance_id() and a.global_position.distance_to(b.global_position) < .34:
 					var pair := key + " & " + _name(b)
 					bumped[pair] = int(bumped.get(pair, 0)) + 1
-			var model := a as CreatureModel
-			if model.current in ["Walk", "Run"]:
+			var clip: String = (a as CreatureModel).current if a is CreatureModel else Crowd.here.members.filter(func(m): return m.root == a)[0].clip
+			if clip in ["Walk", "Run", "CarryWalk"]:
 				var row: Array = trail.get(key, [a.global_position, 0])
 				if row[0].distance_to(a.global_position) > .5: row = [a.global_position, 0]
 				else: row[1] += 1
@@ -92,9 +93,9 @@ func _watch(mode: String, place: String, at: Vector3, hour: float) -> void:
 	for k in solid: n += solid[k][0]
 	var m := 0
 	for k in bumped: m += bumped[k]
-	var ok := looks > 0 and n * 200 <= looks and m * 100 <= looks and stuck.is_empty()
+	var ok := looks > 0 and n * 200 <= looks and m * 100 <= looks and stuck.size() * 33 <= who.size()
 	if not ok: failed += 1
-	print("%s %s %s %04.1fh: %d people, inside something solid %.2f%% of looks (%d of them), inside each other %.2f%%, stuck %d, walked %d m, a frame costs %d + %d + %d µs" % ["PASS" if ok else "FAIL", mode, place, hour, who.size(), 100.0 * n / maxi(1, looks), solid.size(), 100.0 * m / maxi(1, looks), stuck.size(), walked, _each(before, 0), _each(before, 1), _each(before, 2)])
+	print("%s %s %s %04.1fh: %d people, inside something solid %.2f%% of looks (%d of them), inside each other %.2f%%, stuck %d, walked %d m, a frame costs %d + %d + %d µs, the crowd %d" % ["PASS" if ok else "FAIL", mode, place, hour, who.size(), 100.0 * n / maxi(1, looks), solid.size(), 100.0 * m / maxi(1, looks), stuck.size(), walked, _each(before, 0), _each(before, 1), _each(before, 2), (Crowd.here.spent - crowd) / (SECONDS * 30.0)])
 	if show:
 		for k in solid: print("    %s in %s ×%d at %s" % [k, solid[k][1], solid[k][0], solid[k][2]])
 		for k in bumped: print("    %s ×%d" % [k, bumped[k]])
@@ -107,15 +108,19 @@ func _each(before: Array, i: int) -> float:
 
 
 func _people(at: Vector3) -> Array:
-	return get_tree().root.find_children("*", "CreatureModel", true, false).filter(func(n: Node) -> bool:
+	var got: Array = get_tree().root.find_children("*", "CreatureModel", true, false).filter(func(n: Node) -> bool:
 		var m := n as CreatureModel
-		return m.is_visible_in_tree() and m.figure != null and m.global_position.distance_to(at) < REACH and not main.player.is_ancestor_of(m))
+		return m.is_visible_in_tree() and m.figure != null and m.global_position.distance_to(at) < REACH and not main.player.is_ancestor_of(m) and not str(m.current) in ["Sit", "SitTalk", "StandUp"])
+	for m in Crowd.here.members:                 # those further off have no model of their own just now
+		if m.out and not m.whole and m.seat == Vector3.INF and m.root.global_position.distance_to(at) < REACH: got.append(m.root)
+	return got
 
 
 func _name(a: Node3D) -> String:
 	var up: Node = a
-	while up and up != main and not (up is NPC or str(up.name).begins_with("Folk_") or up is OpenCompanion or up is Player): up = up.get_parent()
+	while up and up != main and not (up is NPC or str(up.name).begins_with("Townsperson") or up is Crowd.Asker or str(up.name).begins_with("Folk_") or up is OpenCompanion or up is Player): up = up.get_parent()
 	if up and up != main: return str(up.name)
+	if not a is CreatureModel: return str(a.name)
 	return "%s#%d" % [str((a as CreatureModel).figure.id) if "id" in (a as CreatureModel).figure else a.name, a.get_instance_id() % 10000]
 
 

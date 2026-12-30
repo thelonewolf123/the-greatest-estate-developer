@@ -369,7 +369,7 @@ func _walk_at(pos: Vector3, speed: float, delta: float) -> void:
 	velocity.x = _feet.vel.x
 	velocity.z = _feet.vel.z
 	var pace := Vector2(velocity.x, velocity.z).length()
-	if _feet.there or pace < (0.12 if _model != null and _model.current in ["Walk", "Run"] else 0.3):
+	if _feet.there or pace < (0.22 if _model != null and _model.current in ["Walk", "Run"] else 0.3):
 		if _model != null and _model.current in ["Walk", "Run"]:
 			_model.play("Idle")
 		return

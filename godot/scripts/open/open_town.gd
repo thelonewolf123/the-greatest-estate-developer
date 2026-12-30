@@ -36,7 +36,6 @@ func _ready() -> void:
 	name = "OpenTown"
 	add_to_group("open_town")
 	frontera = Game.world.get_node("Frontera")
-	frontera.crowd = false
 	_base_water = Game.world.water_level
 	_water = Game.world.get_node("Water")
 	_clear_path()
