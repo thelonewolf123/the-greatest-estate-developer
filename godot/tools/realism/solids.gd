@@ -4,6 +4,7 @@ extends Node
 ##   godot --headless --path godot res://tools/realism/solids.tscn -- [write]
 ## Prints what is missing by model. With "write" it closes the gaps: the boxes go to data/world/solids.json,
 ## which frontera.gd stands up beside its own.
+## Run it again with "write" after moving furniture or houses.
 const LOW := .42
 const HIGH := 1.45
 const CELL := .2
@@ -15,6 +16,8 @@ var _cells := {}
 
 func _ready() -> void:
 	Game.use_test_save_root("solids")
+	var write := "write" in OS.get_cmdline_user_args()
+	if write: _save([])                             # so that yesterday's boxes don't count
 	var world := World.new()
 	add_child(world)
 	var town: Node = load("res://scripts/world/frontera.gd").new()
@@ -30,6 +33,7 @@ func _ready() -> void:
 	var open := {}                                  # Vector2i of cells -> [low, high, id]
 	var by := {}                                    # id -> [open cells, all cells, a place]
 	for n: GeometryInstance3D in world.find_children("*", "GeometryInstance3D", true, false):
+		if Crowd.here and Crowd.here.is_ancestor_of(n): continue
 		var mesh: Mesh = null
 		var ats: Array[Transform3D] = []
 		if n is MeshInstance3D:
@@ -70,7 +74,7 @@ func _ready() -> void:
 				q.transform.origin = Vector3((x + .5) * CELL, 6.93, (z + .5) * CELL)
 				if space.intersect_shape(q, 1).size(): hits.append([x, z])
 		f.store_string(JSON.stringify({"hits": hits, "open": open.keys().map(func(k: Vector2i) -> Array: return [k.x, k.y, open[k][2]])}))
-	if "write" in OS.get_cmdline_user_args(): _write(open)
+	if write: _write(open)
 	get_tree().quit()
 
 
@@ -142,7 +146,10 @@ func _write(open: Dictionary) -> void:
 		var z0: float = b[2] * CELL
 		var z1: float = (b[3] + 1) * CELL
 		out.append([snappedf((x0 + x1) / 2, .01), snappedf(b[4] + b[5] / 2, .01), snappedf((z0 + z1) / 2, .01), snappedf(x1 - x0 - .06, .01), snappedf(b[5], .01), snappedf(z1 - z0 - .06, .01)])
-	var had: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/solids.json")) if FileAccess.file_exists("res://data/world/solids.json") else []
-	print("S boxes: ", out.size(), " new, ", had.size(), " before")
+	print("S boxes: ", out.size())
+	_save(out)
+
+
+func _save(boxes: Array) -> void:
 	var f := FileAccess.open("res://data/world/solids.json", FileAccess.WRITE)
-	f.store_string("[" + ",\n".join((had + out).map(func(b: Array) -> String: return JSON.stringify(b))) + "]\n")
+	f.store_string("[" + ",\n".join(boxes.map(func(b: Array) -> String: return JSON.stringify(b))) + "]\n")
