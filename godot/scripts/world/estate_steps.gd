@@ -100,7 +100,7 @@ static func _model_room(root: Node3D, n: int) -> void:
 		_put(root, "ord_desk", desk, 70)
 		_put(root, "ord_papers_few" if done else "ord_papers", desk, 30, false)
 		var slate := desk * Transform3D(Basis(Vector3.UP, .35) * Basis(Vector3.RIGHT, -.12), Vector3(-1.52, 0, .18))
-		_words(root, "HEATED FLOORS\nLarge or small\n89 rooms sold" if done else "HEATED FLOORS\nLarge or small\n10% off today\nFirst five: firewood free", slate * Transform3D(Basis.IDENTITY, Vector3(0, .93, .0155)), .085, Color("#ece6d6"), 24)
+		_words(root, "HEATED FLOORS\nlarge or small\n89 rooms sold" if done else "HEATED FLOORS\nlarge or small\n10% off today\nfirst five get\nfree firewood", slate * Transform3D(Basis.IDENTITY, Vector3(0, .93, .0155)), .062, Color("#ece6d6"), 24)
 	var bundles := []
 	for i in (2 if done else 5): bundles.append((_at(6.0, 0, -9.9) if done else _at(3.0, 0, -1.75)) * _at([-.36, 0, .36, -.18, .18][i], 0.0 if i < 3 else .30, 0, .06 * ((i * 2) % 3 - 1)))
 	_many(root, "faggot", bundles, 40, true)
