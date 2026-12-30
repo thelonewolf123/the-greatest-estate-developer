@@ -140,6 +140,7 @@ func _follow_point() -> Vector3:
 const SCENE_RATE := 3.0
 const SCENE_LENGTH := 4.6     ## closer than play (6.5) for conversations
 const SCENE_SIDE := 0.42      ## radians off the line of sight: over the shoulder
+const NOVEL_SIDE := 0.78      ## the novel's conversations stand closer: wider angle
 
 
 ## Story scenes: swing round behind Lloyd's shoulder to frame whoever is
@@ -154,7 +155,14 @@ func _frame_scene(delta: float) -> void:
 		if dist > 0.3:
 			var k := 1.0 - exp(-SCENE_RATE * delta)
 			var side := SCENE_SIDE
-			if Game.open_mode() and not focus is Enemy:
+			if Game.mode == "novel" and not focus is Enemy:
+				# Wider over the shoulder, so someone standing close in front
+				# of Lloyd is not hidden behind him; the side with a clear view.
+				if focus != _side_for:
+					_side_for = focus
+					_side = _clear_side(atan2(-to.x, -to.z), [NOVEL_SIDE, -NOVEL_SIDE, 1.05, -1.05])
+				side = _side
+			elif Game.open_mode() and not focus is Enemy:
 				if focus != _side_for:
 					_side_for = focus
 					_side = _clear_side(atan2(-to.x, -to.z))
@@ -187,16 +195,16 @@ var _side := SCENE_SIDE
 
 ## Which shoulder to look over: the first one with no post, wall or door between
 ## the lens and the two people talking.
-func _clear_side(line: float) -> float:
+func _clear_side(line: float, sides: Array = [SCENE_SIDE, -SCENE_SIDE, .95, -.95, 1.5, -1.5]) -> float:
 	var space := get_world_3d().direct_space_state
 	var them := focus.global_position + Vector3.UP * 1.5
 	var us := target.global_position + Vector3.UP * 1.3
 	var skip: Array[RID] = []
 	for node: Node in [target, focus]:
 		if node is CollisionObject3D: skip.append((node as CollisionObject3D).get_rid())
-	var best := SCENE_SIDE
+	var best: float = sides[0]
 	var best_score := -1.0
-	for side: float in [SCENE_SIDE, -SCENE_SIDE, .95, -.95, 1.5, -1.5]:
+	for side: float in sides:
 		var back := Basis(Vector3.UP, line + side) * Vector3(0, .14, 1).normalized()
 		var from := us.lerp(them, .4) + Vector3.UP * .25
 		var reach := 4.2
