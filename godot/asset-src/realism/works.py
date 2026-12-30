@@ -3,6 +3,8 @@ mine shield, cliffs, the laboratory in the cave, the viscount's court.
 
     ESTATE_RAW=/tmp/.../raw /opt/bpyenv/bin/python asset-src/realism/works.py [name,name | aq_ | all]
 
+crop_row, reedmace and tussock are plants cut from the leaf sheet: bake them to a folder of their
+own and pack that to res://assets/models/plants; everything else goes to res://assets/models/estate.
 Put up by scripts/world/estate_works.gd, stage by stage. Frame as everywhere: metres, +Y up.
 Masonry here is laid stone by stone (stones()): every block is ten triangles and eight corners,
 with a worn edge, its own height out of the wall and its own colour, so joints are real."""
@@ -672,12 +674,15 @@ def scum():
     m = Mesh(159); A = np.linspace(0, tau, 25); R = np.array([0, .35, .7, 1.0]); U, B = np.meshgrid(R, A, indexing="ij"); w = 1 + .42 * noise3(np.stack([np.cos(B).ravel() * 1.4, np.sin(B).ravel() * 1.4, 0 * B.ravel()], 1), 1.0, 7).reshape(B.shape) + .18 * noise3(np.stack([np.cos(B).ravel() * 5, np.sin(B).ravel() * 5, 0 * B.ravel()], 1), 1.0, 8).reshape(B.shape); w[:, -1] = w[:, 0]; X, Z = U * w * np.cos(B), U * w * np.sin(B); m.grid(np.stack([X, .006 * (1 - U ** 4), Z], 2), np.stack([X, Z], 2) * 2.2, "grass", np.array([.50, .54, .30]) * (1 - .25 * U[..., None]), True, 0, flip=True); return m
 
 def reedmace():
-    """Bulrushes: long blades and brown heads, 1.7 high."""
-    m = Mesh(158); K = []
-    for i in range(20):
-        a = m.rng.uniform(0, tau); d = m.rng.uniform(0, .30); x, z = math.cos(a) * d, math.sin(a) * d; L = m.rng.uniform(.9, 1.6); b = m.rng.uniform(0, tau); lean = m.rng.uniform(.06, .32); t = np.linspace(0, 1, 5); w = np.array([.9, 1, .85, .5, .02]) * .017; c = np.stack([x + math.cos(b) * lean * L * t ** 2, L * t * (1 - .10 * lean * t), z + math.sin(b) * lean * L * t ** 2], 1); s_ = np.array([-math.sin(b), 0, math.cos(b)]); m.cloth(np.stack([c - s_ * w[:, None], c + s_ * w[:, None]], 1), .001, "smooth", dye("#66763a", v=m.rng.uniform(.55, 1.15)))
+    """Bulrushes, 1.7 high: brown heads in a clump of blades from the leaf sheet. For assets/models/plants, like crop_row."""
+    import plants
+    m = Mesh(158); pl = plants.Plant(158); r = pl.r
     for i in range(5): a = i * 2.4; x, z = math.cos(a) * .14, math.sin(a) * .14; h = 1.25 + .1 * (i % 3) + .12 * (i % 2); m.tube([(x, 0, z), (x * 1.3, h, z * 1.3), (x * 1.35, h + .34, z * 1.35)], [.007, .006, .002], 4, "smooth", dye("#7a8245"), caps=False); m.lathe([(.004, 0), (.017, .02), (.018, .15), (.004, .17)], 6, "linen", dye("#4a2e1c", "linen"), (x * 1.3, h, z * 1.3))
-    return m
+    pl.solid(m, .9, lambda p: np.clip(p[:, 1] / 1.6, 0, 1) * .5)
+    for i in range(9):
+        a = i * 2.4; d = np.array([math.cos(a), 0, math.sin(a)]); h = r.uniform(.85, 1.55); f = r.random() * pi; t = np.array([.33, .37, .29]) * r.uniform(.72, 1.15) * ([1.25, 1.02, .85] if i % 4 == 3 else [1, 1, 1])
+        pl.card(d * .30 * math.sqrt(i / 9) - UP * .05, unit(UP + d * r.uniform(.04, .26)), np.array([math.cos(f), 0, math.sin(f)]), h, h * .42, "reed", t, lambda p: p * [1, 0, 1] * 1.4 + UP * .7, lambda p: np.clip(.22 + .70 * p[:, 1], .2, 1), (0, .7), .45, 2, .3)
+    return pl
 
 def lilies():
     """A raft of round leaves on still water, a flower or two."""
@@ -689,19 +694,20 @@ def lilies():
         m.lathe([(.016, .01), (.018, .035), (.0002, .042)], 6, "smooth", dye("#e2b53c"), (x, 0, z))
     return m
 
-def blades(m, at, n, h, spread, tint, w=.020, bend=.5):
-    """A tuft of sedge."""
-    for i in range(n): a = m.rng.uniform(0, tau); d = m.rng.uniform(0, 1) ** .6; L = h * m.rng.uniform(.6, 1.15); base = np.asarray(at) + [math.cos(a) * d * spread, 0, math.sin(a) * d * spread]; leaf(m, base, (math.cos(a) * d * .7, 1, math.sin(a) * d * .7), L, w, bend * m.rng.uniform(.4, 1.3), np.clip(tint * m.rng.uniform(.75, 1.2), 0, 1), .15, 3)
-
 def tussock():
-    """A hummock of sedge standing in the wet."""
-    m = Mesh(163); blob(m, (0, .05, 0), (.62, .42, .56), "mud", (.42, .40, .30), 5, 9, lump=.2, grime=.5); blades(m, (0, .16, 0), 46, .66, .22, dye("#7d8240")); return m
+    """A hummock of sedge standing in the wet. For assets/models/plants."""
+    import plants
+    m = Mesh(163); blob(m, (0, .05, 0), (.62, .42, .56), "mud", (.42, .40, .30), 5, 9, lump=.2, grime=.5); pl = plants.Plant(163); r = pl.r; pl.solid(m, .7)
+    for i in range(9):
+        a = i * 2.4; d = np.array([math.cos(a), 0, math.sin(a)]); h = r.uniform(.42, .74); f = a + pi / 2 + r.normal(0, .5); t = np.array([.35, .37, .28]) * r.uniform(.75, 1.15) * ([1.2, 1.02, .85] if i % 3 == 2 else [1, 1, 1])
+        pl.card(d * .13 * math.sqrt(i / 9) + UP * .12, unit(UP + d * r.uniform(.05, .75)), np.array([math.cos(f), 0, math.sin(f)]), h, h * 1.05, "tuft", t, lambda p: p * [1, 0, 1] * 1.5 + UP * .7, lambda p: np.clip(.25 + 1.4 * (p[:, 1] - .12), .25, 1), (0, .6), .45, 2, .5)
+    return pl
 
 BLACK = np.array([.300, .278, .255])                # drained marsh: the blackest soil of the barony
 def field_tile(end=False):
     """Two metres of ploughland by 4.25: a bed 1.5 wide in three ridges, and the furrow beside it."""
-    m = Mesh(164); X = np.array([-1.0, -.86, -.74, -.62, -.47, -.32, -.17, 0, .17, .32, .47, .62, .74, .86, 1.0]); H = np.array([.015, .018, .05, .105, .150, .095, .10, .155, .10, .095, .150, .105, .05, .018, .015]); Z = np.linspace(-2.125, 2.125, 21); U, W = np.meshgrid(X, Z, indexing="ij"); near = np.clip((2.125 - np.abs(W)) / .3, 0, 1); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); lump = (noise3(q, 4.2, 5) * .6 + noise3(q, 9.0, 6) * .4).reshape(U.shape) * near; e = np.clip((1 - np.abs(U)) / .1, 0, 1); taper = np.clip((1.95 - W + .30 * noise3(q * [3, 0, .5], 1.0, 9).reshape(U.shape)) / .55, 0, 1) if end else 1.0; Y = (H[:, None] - .015) * taper + .015 + .040 * lump * e - (.06 * (1 - taper) if end else 0); m.grid(np.stack([U + .02 * lump * e, Y, W], 2), np.stack([U, W], 2), "soil", BLACK[None, None] * (1 + .25 * lump[..., None]) * (.72 + .28 * np.clip(H / .1, 0, 1))[:, None, None], True, np.clip(.45 - H * 4, 0, .5)[:, None].repeat(21, 1), flip=True)
-    for i in range(34): x = m.rng.uniform(-.72, .72); r = m.rng.uniform(.025, .075); z = m.rng.uniform(-2, 2); m.stone((x, (.03 if end and z > 1.6 else .10) + r * .3, z), (r * 1.4, r, r * 1.1), "soil", BLACK * m.rng.uniform(.85, 1.25), rot_y(m.rng.uniform(0, 6)), 2, .3, .35)
+    m = Mesh(164); X = np.array([-1.0, -.86, -.74, -.62, -.47, -.32, -.17, 0, .17, .32, .47, .62, .74, .86, 1.0]); H = np.array([.015, .018, .05, .105, .150, .095, .10, .155, .10, .095, .150, .105, .05, .018, .015]); Z = np.linspace(-2.125, 2.125, 21); U, W = np.meshgrid(X, Z, indexing="ij"); near = np.clip((2.125 - np.abs(W)) / .3, 0, 1); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); lump = (noise3(q, 4.2, 5) * .6 + noise3(q, 9.0, 6) * .4).reshape(U.shape) * near; e = np.clip((1 - np.abs(U)) / .1, 0, 1); taper = np.clip((1.95 - W + .22 * noise3(q * [1.1, 0, .5], 1.0, 9).reshape(U.shape)) / .6, 0, 1) if end else 1.0; Y = (H[:, None] - .015) * taper + .015 + .040 * lump * e * taper - (.07 * np.clip(1 - taper / .22, 0, 1) if end else 0); m.grid(np.stack([U + .02 * lump * e, Y, W], 2), np.stack([U, W], 2), "soil", BLACK[None, None] * (1 + .25 * lump[..., None]) * (.72 + .28 * np.clip(H / .1, 0, 1))[:, None, None], True, np.clip(.45 - H * 4, 0, .5)[:, None].repeat(21, 1), flip=True)
+    for i in range(15): x = m.rng.uniform(-.72, .72); r = m.rng.uniform(.03, .08); z = m.rng.uniform(-2, 2); m.stone((x, (.03 if end and z > 1.6 else .10) + r * .3, z), (r * 1.4, r, r * 1.1), "soil", BLACK * m.rng.uniform(.85, 1.25), rot_y(m.rng.uniform(0, 6)), 2, .3, .35)
     return m
 
 def kites(m, K, skin="smooth"):
@@ -722,15 +728,20 @@ def grass_clump():
     for i in range(17): a = i * 2.4; d = .05 * math.sqrt(i); L = m.rng.uniform(.18, .38); K.append(((math.cos(a) * d, -.02, math.sin(a) * d), (math.cos(a) * (.15 + d * 2.4), 1, math.sin(a) * (.15 + d * 2.4)), L, .030, -.02 + .10 * m.rng.random(), dye("#56702c" if i % 4 else "#8a8a4a", v=m.rng.uniform(.6, 1.15))))
     kites(m, K); return m
 
-def crop_tile():
-    """Seedlings for one bed: three rows of young kale and beet, a hand apart."""
-    m = Mesh(165); K = []
+def crop_row():
+    """The young crop on one bed: beet, potatoes, beet. Cut from the leaf sheet, so it goes to assets/models/plants and is put up by Plants.scatter."""
+    import plants
+    pl = plants.Plant(165); r = pl.r
     for j, x in enumerate((-.47, 0, .47)):
-        for i in range(12):
-            if m.rng.random() < .06: continue
-            z = -2.125 + 4.25 / 12 * (i + .5) + m.rng.uniform(-.05, .05); xx = x + m.rng.uniform(-.03, .03); s = m.rng.uniform(.7, 1.25) * (1.1 if j != 1 else .9)
-            for k in range(7): a = k * 2.4 + i; up = (.55, .75, 1.0, 1.4, 2.0, 2.8, 4.0)[k]; K.append(((xx, .135, z), (math.cos(a), up, math.sin(a)), (.22, .22, .21, .19, .16, .13, .10)[k] * s, .10 * s * (1 - k * .06), .30, dye("#476f30" if j != 1 else "#5c7a3c", v=m.rng.uniform(.6, 1.2) * (1 + .10 * k))))
-    kites(m, K); return m
+        for i in range(11):
+            if r.random() < .05: continue
+            z = -2.125 + 4.25 / 11 * (i + .5) + r.uniform(-.06, .06); at = np.array([x + r.uniform(-.035, .035), .115, z]); s = r.uniform(.72, 1.22); t = np.array([.350, .385, .325] if j != 1 else [.35, .39, .31]) * r.uniform(.78, 1.14) * [r.uniform(.92, 1.14), 1, 1]
+            round_ = lambda p, at=at: (p - at) * [1, .3, 1] * 2.2 + UP * .8; deep = lambda p, at=at: np.clip(.34 + 3.2 * (p[:, 1] - at[1]), .3, 1)
+            for k in range(6 if j != 1 else 5):
+                a = i * 1.3 + k * 2.4; d = np.array([math.cos(a), 0, math.sin(a)]); side = np.array([-d[2], 0, d[0]])
+                if j != 1: h = (.27 - .02 * k) * s; pl.card(at + d * .012, unit(d * (1.05 - .15 * k) + UP * (.55 + .16 * k)), side, h, h * 1.02, "dock", t * (1 + r.normal(0, .06)), round_, deep, (0, .22), .5, 2, .8)
+                else: h = r.uniform(.27, .40) * s; pl.card(at + d * .05, unit(UP + d * r.uniform(.25, .65)), side, h, h * .62, "nettle", t * (1 + r.normal(0, .06)), round_, deep, (0, .35), .5, 1)
+    return pl
 
 def drain_tile():
     """The same ground being drained: a trench lined with clay pipe, spoil thrown up on one side; 2 by 4.25."""
@@ -1158,7 +1169,7 @@ WORKS = {
     "ondol_firebox": (ondol_firebox, IN), "ondol_firebox_lit": (lambda: ondol_firebox(True), IN), "ondol_seal": (ondol_seal, IN),
     "road_peg": (road_peg, dict(ground=0)), "road_bed": (road_bed, {}), "road_setts": (road_setts, {}), "road_kerb": (road_kerb, dict(around=lambda: around_boxes((-7, 7, -.1, .05, -2.5, 2.5)))),
     "shield_frame": (shield_frame, dict(around=lambda: mine_air(), fill=.004)), "shield_lining": (shield_lining, dict(around=lambda: mine_air(), fill=.004)), "shield_spoil": (shield_spoil, dict(around=lambda: mine_air(3.3), fill=.004)), "shield_rod": (shield_rod, dict(around=lambda: mine_air(3.84), fill=.004)),
-    "swamp_bed": (swamp_bed, dict(rays=48)), "swamp_water": (lambda: sheet("swamp"), dict(light=False, lod=False)), "tarn_water": (lambda: sheet("tarn"), dict(light=False, lod=False)), "grass_clump": (grass_clump, dict(ground=0)), "scum": (scum, dict(light=False)), "reedmace": (reedmace, dict(ground=0)), "field_end": (lambda: field_tile(True), dict(around=lambda: tiles(field_tile))), "lilies": (lilies, dict(light=False)), "tussock": (tussock, dict(ground=0)), "field_tile": (field_tile, dict(around=lambda: tiles(field_tile))), "crop_tile": (crop_tile, dict(ground=.05)), "drain_tile": (drain_tile, dict(around=lambda: tiles(drain_tile))),
+    "swamp_bed": (swamp_bed, dict(rays=48)), "swamp_water": (lambda: sheet("swamp"), dict(light=False, lod=False)), "tarn_water": (lambda: sheet("tarn"), dict(light=False, lod=False)), "grass_clump": (grass_clump, dict(ground=0)), "scum": (scum, dict(light=False)), "reedmace": (reedmace, {}), "field_end": (lambda: field_tile(True), dict(around=lambda: tiles(field_tile))), "lilies": (lilies, dict(light=False)), "tussock": (tussock, {}), "field_tile": (field_tile, dict(around=lambda: tiles(field_tile))), "crop_row": (crop_row, {}), "drain_tile": (drain_tile, dict(around=lambda: tiles(drain_tile))),
     "sand_drain": (sand_drain, dict(ground=0)), "pile_driver": (pile_driver, dict(ground=0)), "sluice_gate": (sluice, dict(ground=0)), "basin": (basin, dict(ground=0)), "pit_banks": (pit_banks, dict(ground=0)), "filter_beds": (filter_beds, dict(ground=0, around=lambda: around_boxes((-7.25, 7.25, 0, .7, .8, 1.3), (-7.25, 7.25, 0, .7, 6.7, 7.2)))),
     "reach": (reach, dict(rays=56)), "river_intake": (river_intake, dict(ground=0)), "dye_purple": (lambda: dye_cloth(0), dict(ground=0)), "dye_blue": (lambda: dye_cloth(1), dict(ground=0)), "dye_rack": (dye_rack, dict(ground=0)), "dye_works": (dye_works, dict(ground=0)), "tarn": (tarn, dict(rays=56)), "headworks": (headworks, dict(ground=0)),
     "crag": (crag, dict(ground=0, rays=56)), "quarry_bench": (quarry_bench, dict(ground=0)),
@@ -1223,6 +1234,8 @@ def thrift(name, mm=2.0):
 if __name__ == "__main__":
     want = sys.argv[1].split(",") if len(sys.argv) > 1 and sys.argv[1] != "all" else list(WORKS); want = [k for k in WORKS if any(k == w or (w.endswith("_") and k.startswith(w)) for w in want)]; total = 0
     for id_ in want:
-        fn, o = WORKS[id_]; m = fn(); o = {"rays": 72, **o}; a = o.pop("around", None); LAMPS.clear(); a = a() if a else None; m.lamps += LAMPS; p = m.arrays()[0]; lo, hi = p.min(0), p.max(0); n = m.save(id_, around=a, **o); thrift(id_, .5 if id_.startswith(("lab_c", "trap", "lilies", "scum")) else 2.0); total += n
+        fn, o = WORKS[id_]; m = fn()
+        if hasattr(m, "card"): m.save(id_); continue            # a plant: pack it to res://assets/models/plants
+        o = {"rays": 72, **o}; a = o.pop("around", None); LAMPS.clear(); a = a() if a else None; m.lamps += LAMPS; p = m.arrays()[0]; lo, hi = p.min(0), p.max(0); n = m.save(id_, around=a, **o); thrift(id_, .5 if id_.startswith(("lab_c", "trap", "lilies", "scum")) else 2.0); total += n
         print(f"{id_:16s} {n:6d} tris   {hi[0] - lo[0]:.2f} x {hi[1] - lo[1]:.2f} x {hi[2] - lo[2]:.2f}", flush=True)
     print(total, "triangles")

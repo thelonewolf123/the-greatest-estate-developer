@@ -526,7 +526,7 @@ static func _marsh(id: String, root: Node3D, state: int, drained: bool, sown: bo
 			green.append(at * Transform3D(Basis(Vector3.UP, PI if (i * 3 + j) % 4 < 2 else 0.0), Vector3.ZERO))
 	_many(root, "field_tile", beds)
 	_many(root, "field_end", ends)
-	if sown: _many(root, "crop_tile", green, 90, false)
+	if sown: Plants.scatter(root, "crop_row", green, 110, true)
 	var fence := []
 	for i in 7: fence.append(_at(-9.9 + i * 3.3, 0, -9.6))
 	_many(root, "rail_fence", fence, 90)
@@ -563,8 +563,8 @@ static func _swamp(root: Node3D, wet: bool, rng: RandomNumberGenerator) -> void:
 		if absf(c.x) < 4.4 and absf(c.y) < 4: continue
 		for j in 5: reeds.append(_at(c.x + rng.randf_range(-.9, .9), .02, c.y + rng.randf_range(-.8, .8), rng.randf() * TAU, rng.randf_range(.8, 1.25)))
 	for i in 26: pads.append(_at(rng.randf_range(-12, 12), .143, rng.randf_range(-10.5, 10.5), rng.randf() * TAU, rng.randf_range(.7, 1.4)))
-	_many(root, "tussock", sedge, 100)
-	_many(root, "reedmace", reeds, 100)
+	Plants.scatter(root, "tussock", sedge, 100)
+	Plants.scatter(root, "reedmace", reeds, 100, true)
 	if wet:
 		_many(root, "lilies", pads, 70, false)
 		var green := []
@@ -668,9 +668,9 @@ static func _banks(root: Node3D, z: float, half: float, off: float, seed_: int, 
 		if i % 5 == 0: sedge.append(at.translated(Vector3(0, -.18, 0)))
 		elif i % 3 == 0 and not foul: reeds.append(at)
 		else: tufts.append(at.translated(Vector3(0, .1, side * .4)))
-	_many(root, "reedmace", reeds, 80)
+	Plants.scatter(root, "reedmace", reeds, 80, true)
 	Plants.scatter(root, "wall_weeds", tufts, 60)
-	_many(root, "tussock", sedge, 80, false)
+	Plants.scatter(root, "tussock", sedge, 80)
 	var grass := []
 	for i in 260:
 		var side := -1.0 if i % 2 else 1.0
@@ -714,8 +714,8 @@ static func _tarn(root: Node3D) -> void:
 		var z := 7.6 + sin(a) * d * 5.5
 		if absf(x) < 4 and z < 5: continue
 		(sedge if i % 4 == 0 else reeds).append(_at(x, .12 if i % 4 == 0 else .10, z, rng.randf() * TAU, rng.randf_range(.8, 1.3)))
-	_many(root, "reedmace", reeds, 90)
-	_many(root, "tussock", sedge, 90, false)
+	Plants.scatter(root, "reedmace", reeds, 90, true)
+	Plants.scatter(root, "tussock", sedge, 90)
 	var grass := []
 	for i in 420:
 		var a := rng.randf() * TAU
