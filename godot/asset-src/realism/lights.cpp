@@ -49,21 +49,21 @@ static V hemi(V n,float u,float v){float r=std::sqrt(u),p=6.2831853f*v;V t=norm(
 // tri: 9 floats, alb: 3 floats a triangle. out: groups x 3 a point (irradiance / pi, so times albedo is what the eye sees).
 extern "C" void lights(const float*tri,int nt,const float*alb,const float*pts,const float*nrm,int np,const float*L,int nl,int groups,int direct,int rays,int bounces,float*out){
   Scene S;S.build(tri,nt);
-  auto sample=[&](V p,V n,uint32_t&seed,V thr,V*sum,int l,float w){
+  auto sample=[&](V p,V n,uint32_t&seed,V thr,V*sum,int l,float w,float close){
     const float*q=L+14*l;V c{q[0],q[1],q[2]},a{q[3],q[4],q[5]},b{q[6],q[7],q[8]};V ln=cross(a,b);float area=std::sqrt(dot(ln,ln));ln=ln*(1/area);
     V s=c+a*rnd(seed)+b*rnd(seed),d=s-p;float r2=dot(d,d),r=std::sqrt(r2);d=d*(1/r);float cp=dot(n,d),cl=-dot(ln,d);if(cp<=0||cl<=0)return;
     float t;if(S.hit(p+n*.0008f,d,r-.004f,t,true)>=0)return;
-    float g=cp*cl/(r2+1e-4f)*area*(1/3.14159265f)*w*(q[13]>1?std::pow(cl,q[13]-1):1.f);sum[(int)q[12]]=sum[(int)q[12]]+mul(thr,V{q[9],q[10],q[11]})*g;};
+    float g=cp*cl/(r2+close)*area*(1/3.14159265f)*w*(q[13]>1?std::pow(cl,q[13]-1):1.f);sum[(int)q[12]]=sum[(int)q[12]]+mul(thr,V{q[9],q[10],q[11]})*g;};
   #pragma omp parallel for schedule(dynamic,128)
   for(int i=0;i<np;i++){
     uint32_t seed=(uint32_t)i*2654435761u+977u;for(int k=0;k<4;k++)rnd(seed);
     V P{pts[3*i],pts[3*i+1],pts[3*i+2]},N=norm(V{nrm[3*i],nrm[3*i+1],nrm[3*i+2]});V sum[8]={};V one{1,1,1};
-    for(int l=0;l<nl;l++)for(int k=0;k<direct;k++)sample(P,N,seed,one,sum,l,1.f/direct);
+    for(int l=0;l<nl;l++)for(int k=0;k<direct;k++)sample(P,N,seed,one,sum,l,1.f/direct,1e-4f);
     float ju=rnd(seed);
     for(int r=0;r<rays;r++){
       V d=hemi(N,(r+rnd(seed))/rays,std::fmod(ju+r*0.61803399f,1.f)),o=P+N*.0008f,thr=one;
       for(int b=0;b<bounces;b++){float t;int k=S.hit(o,d,50,t);if(k<0)break;V a{alb[3*k],alb[3*k+1],alb[3*k+2]};thr=mul(thr,a);if(std::max(thr.x,std::max(thr.y,thr.z))<.02f)break;V n=S.n[k];if(dot(n,d)>0)n=n*-1.f;o=o+d*t+n*.0008f;
-        for(int l=0;l<nl;l++)sample(o,n,seed,thr,sum,l,1.f/rays);d=hemi(n,rnd(seed),rnd(seed));}
+        for(int l=0;l<nl;l++)sample(o,n,seed,thr,sum,l,1.f/rays,.012f);d=hemi(n,rnd(seed),rnd(seed));}
     }
     for(int g=0;g<groups;g++){out[(i*groups+g)*3]=sum[g].x;out[(i*groups+g)*3+1]=sum[g].y;out[(i*groups+g)*3+2]=sum[g].z;}
   }
