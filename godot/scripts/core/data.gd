@@ -56,7 +56,7 @@ func quest_index(id: String) -> int:
 
 
 ## Lines with their if/unless flags resolved, converted to the dialogue
-## format {speaker, text, color, choices?, bg?}.
+## format {speaker, text, color, choices?, bg?, sys?, fx?, mood?}.
 func resolve_lines(lines: Array) -> Array:
 	var out := []
 	for l in lines:
@@ -66,5 +66,9 @@ func resolve_lines(lines: Array) -> Array:
 		if l.has("choices"): d["choices"] = l.choices
 		if l.has("cut"): d.cut = l.cut
 		if l.has("bg"): d["bg"] = l.bg
+		for k in ["shot", "phone"]:
+			if l.has(k): d[k] = l[k]
+		for key in ["sys", "fx", "mood"]:
+			if l.has(key): d[key] = l[key]
 		out.append(d)
 	return out

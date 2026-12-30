@@ -56,6 +56,8 @@ func restore(old: Dictionary) -> void:
 func earn(amount: int, reason: String) -> void:
 	stats().rp = int(stats().rp) + amount
 	Events.toast.emit("+%d RP  •  %s" % [amount, reason])
+	Events.system_window.emit({"kind":"reward", "title":"Relationship Points", "body":reason,
+		"rows":[["RP gained","+%d RP" % amount], ["Balance","%d RP" % int(stats().rp)]], "auto":2.5})
 
 func complete(id: String, silent := false) -> void:
 	if Game.mode == "novel":
@@ -73,8 +75,11 @@ func complete(id: String, silent := false) -> void:
 	p.rp = int(p.rp)+change
 	for person in step.get("approval",{}):
 		p.approval[person] = int(p.approval[person])+int(step.approval[person])
+	var raised := []
 	for key in TRACKS:
 		if step.has(key):
+			if int(step[key]) > rank(key):
+				raised.append(key)
 			p.ranks[key] = maxi(rank(key),int(step[key]))
 	if step.has("unlock"):
 		if silent:
@@ -94,10 +99,19 @@ func complete(id: String, silent := false) -> void:
 		var notice := {"warrant":"Survey unlocked • E", "summon":"Ppodong • Q to dig", "duel":"Asrahan Core • Single circle",
 			"fuel":"Ground radar and Bangul unlocked", "queen":"Double circle • Energizer and Power Surge", "escape":"Power Saving Mode • +500 RP"}
 		if id == "duel" and Game.mode == "novel": notice[id] = "Shoveling • Bayonet drill"
+		var rows := []
+		if change != 0:
+			rows.append(["Relationship Points", ("+%d RP" if change > 0 else "%d RP") % change])
+		for person in step.get("approval",{}):
+			var v := int(step.approval[person])
+			rows.append(["Approval · %s" % person, ("+%d" % v) if v > 0 else str(v)])
+		for key in raised:
+			rows.append([str(TRACKS[key][0]), core_title() if key == "core" else "Lv. %d" % rank(key)])
 		if notice.has(id):
-			Events.toast.emit(notice[id])
-		elif change > 0:
-			Events.toast.emit("+%d RP • Open the System in your journal" % change)
+			rows.append(["Unlocked", notice[id]])
+		if not rows.is_empty():
+			Events.system_window.emit({"kind":"reward", "title":"Quest Reward", "rows":rows, "auto":3.5,
+				"body":"" if notice.has(id) else "Press %s to open the status window." % Inputs.label("system")})
 
 func available() -> int:
 	# Protect the automatic story purchases, including the rescue upgrades.
