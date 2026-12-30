@@ -11,6 +11,8 @@ var face: FaceRig                         ## expressions, blinking, talking
 var gaze: Gaze                            ## head and eyes
 var size := 1.0                           ## built height against the height in the cast list
 
+var makeshift := false                    ## dressed from what was at hand: the right body has not been fetched yet
+
 var _skins: Array[GeometryInstance3D] = []
 var _open := Vector4(0, 1, 0, 1)
 var _open_to := Vector4(0, 1, 0, 1)
@@ -20,6 +22,8 @@ var _was := Vector3.INF
 var _pace := 0.0
 var _far := 0                             ## 0 near enough to talk, 1 across a street, 2 down the valley, 3 out of sight
 var _under: MeshInstance3D                ## the dark between their feet and the floor
+var _lift := 0.0                          ## how far the paving stands above the ground they walk on
+var _up: Node3D
 var _owed := 0.0                          ## seconds the motions still have to catch up
 var _beat := 0
 
@@ -28,17 +32,22 @@ func build(who: String, height := 0.0) -> bool:
 	id = who
 	entry = People.cast()[who]
 	var made: Array = entry.get("parts", [who])
-	var scene := load(People.DIR + made[0] + ".glb") as PackedScene
+	if made.size() > 1:
+		var here := People.stand_in(made)
+		makeshift = here != made
+		made = here
+	var scene := load(People.file(made[0] + ".glb")) as PackedScene
 	if scene == null:
 		push_warning("Figure: '%s' has no model" % who)
 		return false
 	var root := scene.instantiate() as Node3D
 	add_child(root)
+	_up = root
 	skeleton = root.find_children("*", "Skeleton3D", true, false)[0]
 	skeleton.name = "Skeleton3D"
 	var tall := float(entry.height)
 	if made.size() > 1:
-		_put_on_head(made[1])
+		_put_on_head(made[1], made[0])
 		tall = float(People.parts()[made[0]].height)
 		if height <= 0.0: height = float(entry.height)
 	if height > 0.0:
@@ -48,7 +57,7 @@ func build(who: String, height := 0.0) -> bool:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(i, People.material(who, mi.mesh.surface_get_material(i).resource_name))
-		if mi.name in ["Eyes", "Face"] and entry.get("crowd", false): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi.name in ["Eyes", "Face", "Beard"] and entry.get("crowd", false): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mi.name == "Eyes": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_skins.append(mi)
 	player = AnimationPlayer.new()
@@ -64,7 +73,7 @@ func build(who: String, height := 0.0) -> bool:
 	for item: Array in entry.get("gear", []):
 		wear(str(item[0]), str(item[1]), item[2], item[3])
 	_under = MeshInstance3D.new()
-	_under.mesh = _patch()
+	_under.mesh = patch()
 	_under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_under.visible = false
 	add_child(_under)
@@ -76,8 +85,8 @@ func build(who: String, height := 0.0) -> bool:
 
 
 ## The head was cut for the same frame as the body, so its meshes simply join the body's skeleton.
-func _put_on_head(which: String) -> void:
-	var scene := load(People.DIR + which + ".glb") as PackedScene
+func _put_on_head(which: String, wears: String) -> void:
+	var scene := load(People.file(which + ".glb")) as PackedScene
 	if scene == null:
 		push_warning("Figure: no head '%s'" % which)
 		return
@@ -93,6 +102,8 @@ func _put_on_head(which: String) -> void:
 		skeleton.add_child(mi)
 		mi.skeleton = NodePath("..")
 	other.free()
+	# Under a wimple or a headscarf the hair is painted on the scalp; the locks would poke through.
+	if part("Hair") != null and People.parts()[wears].headgear == "hood" and not People.LOCKS_OUT.has(wears): part("Hair").visible = false
 
 
 ## Hang a thing from a bone: place in metres from the bone and turn in degrees, for a person standing upright.
@@ -109,12 +120,13 @@ func wear(what: String, bone: String, at: Array, turn: Array) -> Node3D:
 
 static var _patch_mesh: PlaneMesh
 
-static func _patch() -> Mesh:
+static func patch() -> Mesh:
 	if _patch_mesh == null:
 		_patch_mesh = PlaneMesh.new()
-		_patch_mesh.size = Vector2(1.25, 1.25)
+		_patch_mesh.size = Vector2(1.75, 1.75)
 		var m := ShaderMaterial.new()
 		m.shader = load(People.DIR + "contact.gdshader")
+		m.render_priority = 9                 # after the paving, which is drawn as a see-through layer
 		_patch_mesh.material = m
 	return _patch_mesh
 
@@ -128,8 +140,25 @@ func _touch(space: PhysicsDirectSpaceState3D) -> void:
 	var up: Vector3 = hit.normal
 	var side := up.cross(Vector3.BACK).normalized()
 	_under.top_level = false
-	_under.global_transform = Transform3D(Basis(side, up, side.cross(up)).scaled(Vector3.ONE * size), Vector3(foot.x, hit.position.y, foot.z) + up * .012)
-	_under.set_instance_shader_parameter("depth", lerpf(.62, .34, _open_to.w))
+	_lift = paving(foot) if up.y > .99 else 0.0
+	_under.global_transform = Transform3D(Basis(side, up, side.cross(up)).scaled(Vector3.ONE * size), Vector3(foot.x, hit.position.y + _lift, foot.z) + up * .012)
+	_under.set_instance_shader_parameter("strength", lerpf(1.0, .85, _open_to.w))
+
+
+## Streets are walked as flat ground, but the cobbles are laid in a crown a few centimetres above it
+## (asset-src/realism/grounds.py, streets). Without this, everybody in town stands with their toes in the paving.
+static func paving(at: Vector3) -> float:
+	if Game.world == null: return 0.0
+	var best := 0.0
+	for s: Array in Game.world.meta.get("streets", []):
+		var x := absf(at.x - s[0])
+		var z := absf(at.z - s[1])
+		var inside := minf(s[2] * .5 - x, s[3] * .5 - z)
+		if inside <= 0.0 or absf(at.y - (9.0 if s[0] < -200.0 else 6.0)) > .12: continue
+		var along: bool = s[3] > s[2]
+		var crown := 1.0 - pow((x if along else z) / ((s[2] if along else s[3]) * .5), 2.0) if minf(s[2], s[3]) <= 13.0 else 0.0
+		best = maxf(best, .012 + .055 * clampf(inside / .9, 0.0, 1.0) * (.55 + .45 * crown))
+	return best
 
 
 func part(name_: String) -> MeshInstance3D:
@@ -159,6 +188,7 @@ func _process(delta: float) -> void:
 	if not _open.is_equal_approx(_open_to):
 		_open = _open.lerp(_open_to, 1.0 - exp(-delta * 5.0))
 		for mi in _skins: mi.set_instance_shader_parameter("opening", _open)
+	if not is_equal_approx(_up.position.y, _lift): _up.position.y = lerpf(_up.position.y, _lift, 1.0 - exp(-delta * 8.0))
 	var here := get_global_transform_interpolated().origin
 	if _was != Vector3.INF and delta > 0.0:
 		var v := Vector2(here.x - _was.x, here.z - _was.z).length() / delta

@@ -32,6 +32,16 @@ func _ready() -> void:
 	for v: Dictionary in views:
 		if only.size() and only[0] != "" and not only.has(str(v.name)): continue
 		var folk: Array = []
+		for q: Dictionary in v.get("beasts", []):
+			var b := preload("res://scripts/people/beast.gd").new()
+			world.add_child(b)
+			b.setup(str(q.id))
+			b.scale = Vector3.ONE * float(q.get("scale", 1))
+			b.global_position = Vector3(q.at[0], _floor(q.at[0], q.at[1], float(v.get("floor", 0))), q.at[1])
+			b.rotation_degrees.y = float(q.get("yaw", 0))
+			b.play(str(q.get("clip", "Idle")), 0.0)
+			b.player.seek(float(q.get("t", 1.0)), true)
+			folk.append(b)
 		for p: Dictionary in v.get("people", []):
 			var m := CreatureModel.new()
 			world.add_child(m)

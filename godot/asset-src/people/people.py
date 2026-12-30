@@ -10,7 +10,7 @@ import json, os, sys, time
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 
-OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../assets/people"))
+OUT = os.environ.get("PEOPLE_OUT") or os.path.abspath(os.path.join(os.path.dirname(__file__), "../../assets/people"))
 W, A, F = "caucasian", "asian", "african"
 
 # hair colours: roots, tips
@@ -32,10 +32,10 @@ person("javier", height=1.88, skin="man_young", outfit="javier", hair="fringe", 
        macro=dict(gender=1, age=.44, muscle=.56, weight=.44, height=.75, proportions=.75, race={W: 1.}),
        head=1.07,
        face={"torso/torso-scale-horiz": -.25, "head/head-oval": .55, "chin/chin-width": -.22, "chin/chin-jaw-drop": -.10, "chin/chin-prominent": .12, "cheek/cheek-bones": .42, "cheek/cheek-volume": -.45, "eyes/eye-scale": .16, "eyes/eye-corner2": .30, "eyes/eye-height1": -.1, "nose/nose-scale-horiz": -.30, "nose/nose-width2": -.2, "nose/nose-curve": -.05, "nose/nose-greek": .15, "nose/nose-point": .12, "mouth/mouth-scale-horiz": -.06, "mouth/mouth-lowerlip-volume": .15, "mouth/mouth-cupidsbow": .2, "eyebrows/eyebrows-angle": .28, "eyebrows/eyebrows-trans": -.1, "forehead/forehead-scale-vert": -.2})
-person("baron", height=1.78, skin="man_mid", outfit="baron", hair="sidepart", colour="ash", grey=.25, beard="boxed", beard_colour="ash", brow="thick", lash="short", iris="#5a4022", red=.94, rest="warm",
+person("baron", height=1.78, skin="man_mid", outfit="baron", hair="sidepart", colour="ash", grey=.25, beard="boxed", beard_colour="ash", brow="thick", lash="short", iris="#5a4022", red=.94, rest="warm", motions=dict(Idle="Listen"),
        macro=dict(gender=1, age=.66, muscle=.52, weight=.56, height=.55, proportions=.7, race={W: .8, A: .2}),
        face={"head/head-rectangular": .25, "chin/chin-jaw-drop": .1, "cheek/cheek-bones": .15, "eyes/eye-corner2": -.25, "eyes/eye-bag": .30, "nose/nose-hump": .25, "nose/nose-scale-vert": .1, "eyebrows/eyebrows-angle": -.25, "mouth/mouth-angles": .10})
-person("baroness", height=1.66, skin="woman_mid", outfit="baroness", hair="updo", colour="dark", grey=.16, brow="soft", lash="long", iris="#59584a", lips="#e9a79c", tone="#fff6ef", red=.92, head=1.05, rest="warm",
+person("baroness", height=1.66, skin="woman_mid", outfit="baroness", hair="chignon", colour="dark", grey=.16, brow="soft", lash="long", iris="#59584a", lips="#e9a79c", tone="#fff6ef", red=.92, head=1.05, rest="warm", motions=dict(Idle="IdleFolded", Walk="WalkF"),
        macro=dict(gender=0, age=.56, muscle=.42, weight=.46, height=.5, proportions=.95, race={W: .85, A: .15}),
        face={"head/head-oval": .55, "cheek/cheek-bones": .5, "cheek/cheek-volume": -.10, "forehead/forehead-scale-vert": -.30, "eyes/eye-scale": .30, "eyes/eye-height2": .12, "eyes/eye-corner2": .15, "nose/nose-scale-horiz": -.30, "nose/nose-width1": -.20, "nose/nose-hump": .06, "mouth/mouth-angles": .35, "mouth/mouth-upperlip-volume": .25, "mouth/mouth-lowerlip-volume": .25, "chin/chin-width": -.28, "chin/chin-jaw-drop": -.10, "eyebrows/eyebrows-angle": .15})
 
@@ -48,7 +48,7 @@ FRAMES = dict(
     woman=dict(height=1.64, macro=dict(gender=0, age=.50, muscle=.42, weight=.50, height=.45, proportions=.65, race={W: 1.}), torso={}),
     oldwoman=dict(height=1.57, macro=dict(gender=0, age=.86, muscle=.36, weight=.52, height=.35, proportions=.4, race={W: 1.}), torso={}),
     child=dict(height=1.22, macro=dict(gender=.7, age=.27, muscle=.45, weight=.48, height=.5, proportions=.5, race={W: 1.}), torso={}),
-    orc=dict(height=2.12, macro=dict(gender=1, age=.55, muscle=1., weight=.78, height=.8, proportions=.55, race={W: 1.}), torso={"torso/torso-scale-horiz": .6, "torso/torso-scale-depth": .5, "torso/torso-muscle-pectoral": 1., "torso/torso-muscle-dorsi": 1., "torso/torso-vshape": .7, "arms/upperarm-muscle": 1., "arms/upperarm-shoulder-muscle": 1., "arms/lowerarm-muscle": 1., "legs/upperleg-muscle": .7, "legs/lowerleg-muscle": .8, "neck/neck-scale-horiz": 1., "neck/neck-scale-depth": .6}))
+    orc=dict(height=2.12, macro=dict(gender=1, age=.55, muscle=1., weight=.78, height=.8, proportions=.55, race={W: 1.}), torso={"torso/torso-scale-horiz": .6, "torso/torso-scale-depth": .5, "torso/torso-muscle-pectoral": 1., "torso/torso-muscle-dorsi": 1., "torso/torso-vshape": .7, "arms/upperarm-muscle": 1., "arms/upperarm-shoulder-muscle": 1., "arms/lowerarm-muscle": 1., "legs/upperleg-muscle": 1., "legs/lowerleg-muscle": 1., "legs/upperleg-scale-horiz": .9, "legs/upperleg-scale-depth": .9, "legs/lowerleg-scale-horiz": .9, "legs/lowerleg-scale-depth": .8, "legs/upperlegs-height": -.45, "legs/lowerlegs-height": -.45, "hip/hip-scale-horiz": .6, "feet/foot-scale": .8, "neck/neck-scale-horiz": 1., "neck/neck-scale-depth": .6}))
 BODIES, HEADS = {}, {}
 def body(frame, outfit, id=None, **k): BODIES[id or f"body_{frame}_{outfit}"] = dict(frame=frame, outfit=outfit, **k)
 def head(id, frame, skin, style, colour, face=None, **k): HEADS["head_" + id] = dict(frame=frame, skin=skin, hair=style, colour=colour, face=face or {}, **k)
@@ -86,11 +86,11 @@ head("maid", "woman", "woman_young", "braid", "brown", F_(round=.30, cheek=.15, 
 head("smith", "man", "man_mid", "crop", "black", F_(square=.6, jaw=.35, fat=.2, nwide=.4, nose=.2, hump=.2, brow=.1), beard="full", brow="bushy", iris="#3f3226")
 head("clerk", "man", "man_mid", "sidepart", "grey", F_(long=.25, rect=.3, jaw=-.2, bones=.2, nlong=.25, nose=-.2, bag=.3, corners=-.15), beard="moustache", brow="thin", iris="#5a6468")
 # The book's orcs are pig-headed, tusked and all muscle; it never names a colour. Ours are moss-grey, snouted and leaf-eared.
-O = dict(tone="#a3b489", red=.22, lips="#9aa58c", shapes=FACE7, head=1.06, tusk=True, snout=1.)
+O = dict(tone="#b3b88c", red=.14, lips="#8f9c78", shapes=FACE7, head=1.06, tusk=True, snout=1.)
 PIG = dict(tip=1., nwide=1., vol=.6, nose=1., ears=.7, earbig=1., high=-.45, temple=.4, browy=-.5, bones=.4)
 head("arosh", "orc", "man_mid", "tied", "black", F_(square=.8, jaw=.7, drop=.4, chin=.35, eyes=-.30, mouth=.6, lip=.5, corners=.15, brow=.2, **PIG), brow="bushy", iris="#c08a2a", **O)
-head("akush", "orc", "man_old", "long_man", "ash", F_(square=.9, jaw=.9, drop=.5, chin=.3, hump=.3, lids=-.6, bag=.5, eyes=-.35, mouth=.7, lip=.6, corners=-.2, brow=.15, fat=.3, **PIG), beard="full", brow="bushy", iris="#1f7a42", **{**O, "tusk": 1.3, "snout": 1.15, "tone": "#94a384"})
-head("orc", "orc", "man_mid", "crop", "dark", F_(square=.6, jaw=.6, drop=.3, chin=.25, eyes=-.25, mouth=.5, lip=.4, **PIG), brow="thick", iris="#a5832f", **{**O, "tone": "#b4b183"})
+head("akush", "orc", "man_old", "long_man", "ash", F_(square=.9, jaw=.9, drop=.5, chin=.3, hump=.3, lids=-.6, bag=.5, eyes=-.35, mouth=.7, lip=.6, corners=-.2, brow=.15, fat=.3, **PIG), beard="full", brow="bushy", iris="#1f7a42", **{**O, "tusk": 1.3, "snout": 1.15, "tone": "#a3a684"})
+head("orc", "orc", "man_mid", "crop", "dark", F_(square=.6, jaw=.6, drop=.3, chin=.25, eyes=-.25, mouth=.5, lip=.4, **PIG), brow="thick", iris="#a5832f", **{**O, "tone": "#b4b27e"})
 # the people of the barony
 C = dict(shapes=("Blink", "Open", "Smile", "BrowUp", "BrowDown"), budget=.34)
 head("m1", "man", "man_young", "tousled", "brown", F_(oval=.2, nwide=.1, ears=.2, corners=.1), shadow=.3, iris="#5c4a30", **C)
@@ -109,27 +109,31 @@ head("g1", "oldwoman", "woman_old", "grey_bun", "grey", F_(round=.3, nose=.2, ch
 head("k1", "child", "man_young", "kid_messy", "brown", F_(round=.2, ears=.35, tip=.2), iris="#5a4630", tone="#fff4ee", **C)
 head("k2", "child", "woman_young", "kid_pigtails", "red", F_(round=.3, eyes=.1, tip=.25), iris="#5f7464", tone="#fff4ee", **C)
 
-who("maid", "woman_maid", "maid", height=1.62, rest="warm", names=["Maid", "Servant"])
-who("publican", "oldman_tradesman", "publican", height=1.70, rest="worried", names=["Publican"], motions=dict(Walk="Walk"))
-who("mother", "oldwoman_goodwife", "mother", height=1.54, names=["Publican’s mother"], motions=dict(Walk="WalkOld"))
-who("foreman", "man_knight", "bayern", height=1.82, names=["Sir Bayern", "Corps foreman"])
-who("ulrich", "man_knight", "ulrich", height=1.76, names=["Sir Ulrich"], dye=dict(tabard="#4d5a44"))
-who("newman", "man_knight", "neumann", height=1.86, names=["Sir Neumann", "Sir Newman", "Newman"], dye=dict(tabard="#6a2a2e"), motions=dict(Walk="WalkProud"))
-who("curno", "man_knight", "curno", height=1.80, names=["Sir Curno"], dye=dict(tabard="#4b3556"))
-who("lender", "man_lender", "shylo", height=1.84, names=["Creditor", "Shylo"])
-who("shylo", "man_lender", "shylo", height=1.84, names=["Shylo"])
-who("mitrosh", "stout_merchant", "mitrosh", height=1.68, names=["Mitrosh"])
-who("lacona", "man_lacona", "lacona", height=1.80, names=["Viscount Lacona"], motions=dict(Walk="WalkProud"))
-who("ruperlan", "man_ruperlan", "ruperlan", height=1.82, names=["Ruperlan"])
-who("tordes", "man_lender", "tordes", height=1.77, names=["Tordes"], dye=dict(coat="#5a4a36", waistcoat="#7a5a2c"))
-who("administrator", "man_lender", "clerk", height=1.74, names=["Administrator", "Physician"], dye=dict(coat="#3f4a4c"))
-who("smith", "man_tradesman", "smith", height=1.80, names=["Blacksmith"])
-who("soldier", "man_guard", "m4", height=1.78, names=["Soldier"])
-who("arosh", "orc_orc", "arosh", height=2.12, names=["Arosh", "Arash"])
-who("akush", "orc_orc", "akush", height=2.28, names=["Chief Akush", "Chief"])
-who("orc", "orc_orc", "orc", height=2.06, names=["Orc"])
-who("shepherd", "child_child", "k1", height=1.32, names=["Shepherd boy", "Child"])
-who("sister", "woman_sister", "w3", height=1.65, names=["Sister Amabel"])
+SWORD = [["Scabbard", "hips", [.225, -.02, .03], [-24, 0, 7]], ["Sword", "hips", [.225, .075, -.017], [66, 0, 7]]]
+who("maid", "woman_maid", "maid", height=1.62, rest="warm", names=["Maid", "Servant"], motions=dict(Idle="IdleFolded", Walk="WalkF"))
+who("publican", "oldman_tradesman", "publican", height=1.70, rest="worried", names=["Publican"], motions=dict(Idle="IdleFolded", Walk="Walk"))
+who("mother", "oldwoman_goodwife", "mother", height=1.54, rest="kind", names=["Publican’s mother"], motions=dict(Idle="IdleFolded", Walk="WalkOld"))
+who("foreman", "man_knight", "bayern", height=1.82, rest="earnest", names=["Sir Bayern", "Corps foreman"], motions=dict(Idle="IdleHilt"), gear=SWORD)
+who("ulrich", "man_knight", "ulrich", height=1.76, rest="proud", names=["Sir Ulrich"], dye=dict(tabard="#4d5a44"), motions=dict(Idle="Idle_2"), gear=SWORD)
+who("newman", "man_knight", "neumann", height=1.86, rest="stern", names=["Sir Neumann", "Sir Newman", "Newman"], dye=dict(tabard="#6a2a2e"), motions=dict(Idle="IdleHilt", Walk="WalkProud"), gear=SWORD)
+who("curno", "man_knight", "curno", height=1.80, rest="stern", names=["Sir Curno"], dye=dict(tabard="#4b3556"), motions=dict(Idle="IdleCrossed"), gear=SWORD)
+who("lender", "man_lender", "shylo", height=1.84, rest="sly", names=["Creditor", "Shylo"], motions=dict(Idle="IdleBehind"))
+who("shylo", "man_lender", "shylo", height=1.84, rest="sly", names=["Shylo"], motions=dict(Idle="IdleBehind"))
+who("mitrosh", "stout_merchant", "mitrosh", height=1.68, rest="smug", names=["Mitrosh"], motions=dict(Idle="Idle_2"))
+who("lacona", "man_lacona", "lacona", height=1.80, rest="proud", names=["Viscount Lacona"], motions=dict(Idle="Idle_2", Walk="WalkProud"))
+who("ruperlan", "man_ruperlan", "ruperlan", height=1.82, rest="weary", names=["Ruperlan"])
+who("tordes", "man_lender", "tordes", height=1.77, rest="jolly", names=["Tordes"], dye=dict(coat="#5a4a36", waistcoat="#7a5a2c"), motions=dict(Idle="IdleFolded"))
+who("administrator", "man_lender", "clerk", height=1.74, rest="proud", names=["Administrator", "Physician"], dye=dict(coat="#3f4a4c"), motions=dict(Idle="IdleBehind"))
+who("smith", "man_tradesman", "smith", height=1.80, rest="calm", names=["Blacksmith"], motions=dict(Idle="IdleCrossed"))
+who("soldier", "man_guard", "m4", height=1.78, rest="earnest", names=["Soldier"], motions=dict(Idle="IdleHilt"), gear=SWORD)
+who("arosh", "orc_orc", "arosh", height=2.12, rest="proud", names=["Arosh", "Arash"], motions=dict(Idle="IdleBrute"))
+who("akush", "orc_orc", "akush", height=2.28, rest="brute", names=["Chief Akush", "Chief"], motions=dict(Idle="IdleCrossed"))
+who("orc", "orc_orc", "orc", height=2.06, rest="brute", names=["Orc"], motions=dict(Idle="IdleBrute"))
+who("shepherd", "child_child", "k1", height=1.32, rest="earnest", names=["Shepherd boy", "Child"])
+who("villager", "woman_goodwife", "w1", height=1.63, rest="warm", names=["Villager"], motions=dict(Idle="IdleFolded", Walk="WalkF"))
+who("worker", "man_labourer", "m1", height=1.75, rest="weary", names=["Worker", "Woodcutter"], motions=dict(Idle="Idle_2"))
+who("craftsman", "man_tradesman", "m3", height=1.74, rest="calm", names=["Craftsman"], motions=dict(Idle="IdleCrossed"))
+who("sister", "woman_sister", "w2", height=1.65, rest="kind", names=["Sister Amabel"], motions=dict(Idle="IdleFolded", Walk="WalkF"))
 
 
 def spec(id):
@@ -153,11 +157,15 @@ def sealed(frame, face, head_=1., shapes=FACE7):
 def snout(p, k=1.):
     """Turns a wide human nose into a boar's: pushed out, cut off flat, with the nostrils looking forward; and the ears into leaves."""
     from person import N, vnormals
-    v = p.v[:13380]; face = (np.abs(v[:, 0]) < .012) & (v[:, 1] > p.J[4][1] + .06); tip = v[face][np.argmax(v[face][:, 2])].copy(); d = v - tip; r = np.sqrt((d[:, 0] / .030) ** 2 + ((d[:, 1] - .004) / .030) ** 2 + (d[:, 2] / .045) ** 2)
-    w = np.exp(-r ** 2.4)[:, None]; v += w * np.array([0, .007, .026]) * k; v[:, 0] += w[:, 0] * d[:, 0] * .42 * k                                      # out, up and broader
-    top = tip + np.array([0, .007, .026]) * k; n = np.array([0, .34, 1.]); n /= np.linalg.norm(n); disc = np.exp(-(((v[:, 0] - top[0]) / .030) ** 2 + ((v[:, 1] - top[1] + .004) / .024) ** 2) ** 2) * (v[:, 2] > tip[2] - .030)
-    h = (v - top) @ n + .013; flat = np.where(h > 0, h, 0) * disc; v -= flat[:, None] * n * .9                                                          # the flat of the snout
-    rim = np.exp(-((np.hypot((v[:, 0] - top[0]) / 1.25, v[:, 1] - top[1] + .003) - .019) / .0055) ** 2) * (np.abs((v - top) @ n + .012) < .012); v += (rim * .0045 * k)[:, None] * n
+    v = p.v[:13380]; face = (np.abs(v[:, 0]) < .012) & (v[:, 1] > p.J[4][1] + .06); tip = v[face][np.argmax(v[face][:, 2])].copy()
+    m = np.exp(-(((v[:, 0] - tip[0]) / .036) ** 2 + ((v[:, 1] - tip[1] + .022) / .034) ** 2) ** 1.5) * np.clip((v[:, 2] - tip[2] + .085) / .05, 0, 1); muz = np.array([0, -.002, .020]) * k; v += m[:, None] * muz; tip = tip + muz; p.muzzle = lambda q: np.exp(-(((q[:, 0] - tip[0]) / .036) ** 2 + ((q[:, 1] - tip[1] + .024) / .034) ** 2) ** 1.5)[:, None] * muz      # the whole muzzle comes forward, teeth and all
+    for part in ("teeth", "tongue"): ids = np.unique(p.q[np.char.find(p.g.astype(str), part) >= 0]); p.v[ids] += p.muzzle(p.v[ids]) if len(ids) else 0
+    n = np.array([0, .24, 1.]); n /= np.linalg.norm(n); up = np.array([0, 1., 0]) - n * n[1]; up /= np.linalg.norm(up); c = tip - n * .030 - up * .001; d = v - c                      # the nose laid out as a disc seen from the front
+    px, py, h = d[:, 0] / 1.28, d @ up, d @ n; deep = vnormals(p.v, p.q[p.g == "body"])[:13380] @ n < -.25; rho = np.hypot(px, py * np.where(py < 0, 1.22, .92)); on = (h > -.016) & (rho < .060); st = lambda x, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((x - lo) / (hi - lo), 0, 1))
+    R = np.interp(rho, [0, .007, .015, .021, .028, .040, .060], [0, .0110, .0205, .0250, .0285, .040, .060]) / np.maximum(rho, 1e-6); L = .030 + .013 * k; w = (1 - st(rho, .026, .048)) * on
+    H_ = L * (1 - .04 * (rho / .02) ** 2) * (1 - st(rho, .0165, .036)) + h * st(rho, .0165, .036); X, U = px * R, py * R
+    H_ += .0026 * np.exp(-((np.hypot(X, U) - .0215) / .0038) ** 2); hole = np.exp(-(((np.abs(X) - .0088) / .0052) ** 2 + ((U + .001 - .10 * np.abs(X)) / .0078) ** 2) ** 2); H_ -= .0125 * hole + .010 * deep * (rho < .024)                 # a raised rim, two round nostrils that look forward
+    new = c + np.outer(X * 1.28, [1., 0, 0]) + np.outer(U, up) + np.outer(H_, n); v = v + (new - v) * w[:, None]; p.dark = np.zeros(len(p.v)); p.dark[:13380] = hole * w
     for sg in (1, -1):                                                                                                                                     # leaf ears: the upper outer edge drawn out to a point
         e = v[(v[:, 0] * sg > .066) & (v[:, 1] > tip[1] - .03) & (v[:, 1] < tip[1] + .07) & (v[:, 2] < tip[2] - .07)]
         if not len(e): continue
@@ -171,8 +179,8 @@ def tusks(p, size=1.):
     ids, _, _ = teeth(p.v, "lower"); P = p.v[ids]; out = []; k = np.ptp(P[:, 0]); lip = p.v[:13380][(np.abs(p.v[:13380, 0]) < .03) & (np.abs(p.v[:13380, 1] - P[:, 1].max()) < .03)][:, 2].max()
     top = P[:, 1].max(); body = p.v[:13380]
     for sg in (1, -1):
-        x = P[:, 0].mean() + sg * k * .44; j = int(np.argmin(np.abs(P[:, 0] - x))); t = np.linspace(0, 1, 9); near = body[(np.hypot(body[:, 0] - x, body[:, 1] - top) < .010) & (body[:, 2] > 0)]; z = near[:, 2].max(); L = .036 * size
-        path = np.stack([x + sg * (.002 * t + .010 * t ** 2), top - .006 + L * t ** 1.15, z - .012 + .017 * np.sin(np.clip(t * 3.2, 0, 1) * np.pi / 2) + .004 * t], 1); r = .0068 * size * (1 - t ** 1.9) + .0004; s_ = 10; th = np.linspace(0, 2 * np.pi, s_ + 1); d = np.stack([np.cos(th), 0 * th, np.sin(th)], 1)
+        x = P[:, 0].mean() + sg * k * .40; j = int(np.argmin(np.abs(P[:, 0] - x))); t = np.linspace(0, 1, 9); near = body[(np.hypot(body[:, 0] - x, body[:, 1] - top) < .010) & (body[:, 2] > 0)]; z = near[:, 2].max(); L = .058 * size
+        path = np.stack([x + sg * (.004 * t + .020 * t ** 2), top - .006 + L * t ** 1.15, z - .012 + .017 * np.sin(np.clip(t * 3.2, 0, 1) * np.pi / 2) + .010 * t], 1); r = .0092 * size * (1 - t ** 1.9) + .0004; s_ = 10; th = np.linspace(0, 2 * np.pi, s_ + 1); d = np.stack([np.cos(th), 0 * th, np.sin(th)], 1)
         V = (path[:, None] + r[:, None, None] * d[None]).reshape(-1, 3); n = np.tile(d, (9, 1)); i = np.arange(9 * (s_ + 1)).reshape(9, s_ + 1); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); tri = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); W = np.zeros((len(V), len(p.J))); W[:, p.INDEX_head] = 1
         out.append(dict(mat="Tusk", pos=V, nrm=n, uv=np.zeros((len(V), 2)), tri=tri, W=W, morph={s: np.tile(m[ids[j]], (len(V), 1)) for s, m in p.sd.items()}))
     return out
@@ -203,11 +211,11 @@ def build_head(id, out=OUT):
     if s.get("snout"): snout(p, s["snout"])
     mane = _list(hair(p, s["hair"], seed=s.get("seed", 1), budget=s.get("budget", .45))) if not bald else []
     col = np.ones((N, 4)); col[:, 1] = 0 if bald else scalp_mask(p, s["hair"]); col[:, 2] = beard_mask(p, s["beard"]) if s.get("beard") else beard_mask(p, "full") * s.get("shadow", 0.) if p.male else 0; col[:, 3] = 0
-    col[:, 0] = p.occ([(q["pos"], q["tri"], .55) for q in mane]); p.skin(np.arange(N) < 13380, col, only=headfaces()[p.q].any(1))
+    col[:, 0] = p.occ([(q["pos"], q["tri"], .55) for q in mane]) * (1 - .9 * getattr(p, "dark", np.zeros(len(p.v)))[:N]); p.skin(np.arange(N) < 13380, col, only=headfaces()[p.q].any(1))
     for q in p.meshes.pop("Body", []): q.pop("morph", None); p.add("Scalp", q)
     p.eyes(); p.mouth(); eye = p.J[[INDEX["eye_L"], INDEX["eye_R"]]].mean(0)
     for q in mane: q["uv2"] = np.stack([q["pos"][:, 1] - eye[1], q["pos"][:, 2] - eye[2]], 1); p.add("Hair", q)
-    if s.get("beard"): [p.add("Face", q) for q in _list(beard(p, s["beard"]))]
+    if s.get("beard"): [p.add("Beard", q) for q in _list(beard(p, s["beard"]))]
     [p.add("Face", q) for q in _list(brows(p, s.get("brow", "soft")))]
     if s.get("tusk"): p.INDEX_head = INDEX["head"]; [p.add("Face", q) for q in tusks(p, s["tusk"] if s["tusk"] is not True else 1.)]
     if s.get("lash", "soft") != "none": [p.add("Face", q) for q in _list(lashes(p, s.get("lash", "short" if p.male else "soft")))]
@@ -221,7 +229,13 @@ def looks(s, bald):
                 Eye=dict(iris=s.get("iris", "#4a3420")), Hair=dict(colour=h[0], tips=h[1], grey=s.get("grey", 0.), shine=s.get("shine", 1.)), Beard=dict(colour=b[0], tips=b[1], grey=s.get("grey", 0.)), Brow=dict(colour=dark(b[0], s.get("brow_dark", .85)), tips=b[0], thin=.78 if s.get("man", True) else .55))
 
 
+# Who only turns up in later chapters: exported as a pack of their own (tools/export_web.sh), so the title comes up sooner.
+LATER = {"body_" + b for b in ("man_guard", "man_knight", "man_lender", "man_ruperlan", "man_lacona", "stout_merchant", "oldman_elder", "woman_sister", "orc_orc")} | \
+        {"head_" + h for h in ("bayern", "ulrich", "neumann", "curno", "shylo", "mitrosh", "lacona", "ruperlan", "tordes", "clerk", "smith", "arosh", "akush", "orc", "m2", "m4", "e1", "e2", "w4", "k2")}
+
+
 def build(id, out=OUT):
+    if id in LATER: out = out + "/later"; os.makedirs(out, exist_ok=True)
     if id in BODIES: return build_body(id, out)
     if id in HEADS: return build_head(id, out)
     if "parts" in CAST.get(id, {}): return id, dict(CAST[id])
@@ -247,7 +261,7 @@ def build(id, out=OUT):
     keep = ~o["hide"][:N]; nk = p.J[INDEX["neck"]]; keep |= s.get("open", .02) is not None and (np.abs(p.v[:, 0]) < .088) & (p.v[:, 1] > nk[1] - (s.get("open", .02) or 0)) & (p.v[:, 2] > nk[2] - .02) & (np.arange(N) < 13380)      # no torn skin edge inside a loose collar
     p.skin(keep, col); p.eyes(); p.mouth()
     if s.get("beard"):
-        for q in _list(beard(p, s["beard"])): p.add("Face", q)
+        for q in _list(beard(p, s["beard"])): p.add("Beard", q)
     for q in _list(brows(p, s.get("brow", "soft"))): p.add("Face", q)
     if s.get("lash", "soft") != "none":
         for q in _list(lashes(p, s.get("lash", "soft"))): p.add("Face", q)
@@ -301,7 +315,7 @@ if __name__ == "__main__":
         for k in old:
             if k in HEADS: h = HEADS[k]; old[k].update(clean(looks(dict(h, man=FRAMES[h["frame"]]["macro"]["gender"] > .5), h["hair"] == "bald")))
             elif k in CAST and "parts" in CAST[k]: old[k] = clean(CAST[k])
-            elif k in CAST: h = spec(k); old[k].update(clean(looks(dict(h, man=h["macro"]["gender"] > .5), h.get("hair") in (None, "bald"))))
+            elif k in CAST: h = spec(k); old[k].update(clean({**looks(dict(h, man=h["macro"]["gender"] > .5), h.get("hair") in (None, "bald")), **{q: h[q] for q in ("motions", "rest") if h.get(q)}}))
         json.dump(old, open(path, "w"), indent=1); sys.exit()
     ids = sys.argv[1:] or list(BODIES) + list(HEADS) + list(CAST); path = f"{OUT}/cast.json"
     import fcntl, traceback

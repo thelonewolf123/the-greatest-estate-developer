@@ -395,6 +395,32 @@ def pauldron(b, side, metal, trim=None, plates=((.075, .165, .020), (.030, .110,
     return W
 
 
+def fauld(b, y, metal, trim=None, lames=3, depth=.050, k=40, flare=.007):
+    """Hoops of plate below the breastplate, each tucked under the one above. Returns the lowest edge (points, outward)."""
+    k = b.q(k, 24); edge = None
+    for i in range(lames):
+        a, z = y - (i * depth - .006) * b.k, y - ((i + 1) * depth + .008) * b.k; rows = []
+        for t in np.linspace(0, 1, 4): P, out = girdle(b, a + (z - a) * t, 0, k, .010 + (lames - i) * .0022 + flare * (i + t)); rows.append(P)
+        G = np.array(rows); W = np.stack([hip_weights(b, r, .85) for r in rows]); b.slab(G, metal, W, N_=np.tile(out, (4, 1, 1)), th=.0030, closed=True, wear=.6); edge = (G[-1], out, W[-1])
+        if trim is not None: b.tube(G[-1] + out * .001, .0026, trim, W[-1] / W[-1].sum(1, keepdims=True), seg=5, closed=True, wear=.6)
+    return edge
+
+
+def tassets(b, y, metal, leather, trim=None, length=.20, at=.62, span=.46, cols=11, plates=3):
+    """Thigh plates hung from the fauld on straps; they swing with the leg."""
+    k = 48
+    for sg, q in ((1, "L"), (-1, "R")):
+        a = sg * at + np.linspace(-span, span, cols); w = np.zeros(len(b.J)); w[INDEX["hips"]] = .42; w[INDEX[f"thigh_{q}"]] = .58; L = length * b.k / plates
+        for i in range(plates):
+            rows = []
+            for t in np.linspace(0, 1, 5):
+                h = y - (i * L - .010 * b.k * (i > 0)) - (L + .012 * b.k) * t; P, dr = girdle(b, h, 0, k, .020 + .0026 * (plates - i) + .010 * (i + t) / plates); an = np.arctan2(dr[:, 0], dr[:, 2]); r = np.linalg.norm((P - [0, 0, b.J[INDEX["hips"]][2]])[:, [0, 2]], axis=1)
+                aa = a if i < plates - 1 else sg * at + (a - sg * at) * (1 - .30 * t ** 2); rr = np.interp(aa, an, r, period=2 * np.pi); d = np.stack([np.sin(aa), 0 * aa, np.cos(aa)], 1); X = d * rr[:, None]; X[:, 1] = h - .012 * b.k * (1 - ((a - sg * at) / span) ** 2) * t; X[:, 2] += b.J[INDEX["hips"]][2]; rows.append(X)
+            G = np.array(rows); b.slab(G, metal, w, N_=np.tile(d, (5, 1, 1)), th=.0032, wear=.6)
+            if trim is not None: b.tube(G[-1] + d * .001, .0026, trim, w, seg=5, wear=.6)
+            [b.dome(G[1][j] + d[j] * .002, d[j], trim if trim is not None else metal, w, r=.0055, h=.0035, seg=6) for j in (1, cols - 2)]
+
+
 def sash(b, y, reg, width=.10, tails=True, side=1, folds=4, k=40, tilt=.0):
     """A soft waist sash with rolled folds, knotted at the hip."""
     P, out = girdle(b, y, tilt, k, .006); W = hip_weights(b, P, .6); m = 11; v = np.linspace(-1, 1, m); a = np.arctan2(out[:, 0], out[:, 2]); pr = np.stack([np.stack([.007 * (1 - v0 ** 2) + .0035 * np.cos(v0 * np.pi * folds + 1.1 * np.sin(a * 2) + .6 * np.sin(a * 5)), np.full(k, -v0 * width / 2) + .006 * np.sin(a + v0 * 2)], 1) for v0 in v]); G = b.flange(P, out, np.broadcast_to(Y_, P.shape), pr, reg, W, closed=True, th=.004, sense=None, wear=.3); b.wear(Surf(G.reshape(-1, 3), mesh(G, True)[1], np.tile(W, (m, 1))), cloth_only=True)

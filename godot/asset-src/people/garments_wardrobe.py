@@ -84,10 +84,11 @@ def furcollar(b, d, reg, size=1., low=1.02, k=54, th=.012):
 
 @recipe
 def baroness(b):
-    b.lining = "#4a4238"; skirted(b)
+    b.lining = "#a59a84"; skirted(b)
     silk = b.stuff("gown", "#3f5a58", "damask", "#33494a", scale=1.0, depth=.45, sheen=.7, wear=.2, rough=.62); under = b.stuff("petticoat", "#b3a68c", "linen", "#8d8067", scale=.8, stitch=1, sheen=.3, wear=.4); lace = b.stuff("lace", "#cbc3b1", "linen", "#b0a791", scale=1.6, depth=1.3, sheen=.3, wear=.1); wool = b.stuff("shawl", "#35202a", "damask", "#452a36", scale=.8, depth=.35, sheen=1., wear=.1); gold = b.stuff("metal", "#c39a4a", "steel", metal=.6, sheen=0, rough=.36, scale=.6, depth=.5); hide = b.stuff("leather", "#33251c", "leather", "#7a5d3e", stitch=1, sheen=.05, rough=.45); H, Nk, k = JAZ(b)
     shoes(b, hide, hide, 1.9, heel=.022, tri=500); gown_skirt(b, silk, y=1.045, length=.98, flare=.42, fullness=1.6, tri=3600, bend=1.6)
-    d = bodice(b, silk, hem=1.045, sleeve=1.35, neck=(.045, .045), tri=1700, points=.045, sleeve_ease=.012, bend=5.); G = bib(b, under, H[1] + .10 * k, Nk[1] - .145 * k, w0=.06 * k, w1=.17 * k, lift=.009, th=.002, rows=8, cols=7); lacing(b, Surf(*mesh(G, False), W=b.surf().snap(G.reshape(-1, 3))[2]), H[1] + .14 * k, Nk[1] - .165 * k, .10 * k, wool, n=7)
+    d = bodice(b, silk, hem=1.045, sleeve=1.35, neck=(.045, .045), tri=1700, points=.045, sleeve_ease=.012, bend=5.)
+    q = front_line(b, b.surf(), H[1] + .09 * k, Nk[1] - .150 * k, 0, 9); Q, qn, qw = b.surf().snap(q, .001); [b.dome(Q[i], qn[i], gold, qw[i], r=.0062, h=.0042, seg=8) for i in range(9)]      # gold buttons down the front
     P, out, W = neck_path(b, d, 1.28, 40); b.flange(P, out, np.broadcast_to(Y_, P.shape), np.array([np.stack([np.full(40, x), y + z * np.sin(np.arange(40) * 1.9)], 1) for x, y, z in ((-.003, -.006, 0), (-.002, .012, .0), (.002, .022, .0035))]), lace, W, closed=False, th=.001, clear=(b.body, slice(0, None)), gap=.002)
     for q in "LR":
         hd, el = b.J[INDEX[f"hand_{q}"]], b.J[INDEX[f"forearm_{q}"]]; lp, _ = d.loop(near=el * .7 + hd * .3); p, w = resample(d.Y[lp], 30, True, d.W[lp]); w /= w.sum(1, keepdims=True); c = p.mean(0); ax = unit(hd - el); o = p - c; o -= np.outer(o @ ax, ax); o = unit(o); a = np.arange(30) * 2 * np.pi / 30
@@ -102,10 +103,11 @@ def knight(b):
     quilt = b.stuff("gambeson", "#7a6a4c", "linen", "#5c4e36", scale=1.3, stitch=1, sheen=.3, wear=.8); steel = b.stuff("metal", "#a7abb2", "steel", metal=.6, sheen=0, rough=.36, scale=1.1, depth=.8, wear=.5); tab = b.stuff("tabard", "#3d4c5a", "twill", "#b79c5c", scale=.9, stitch=1, sheen=.45, wear=.6); hide = b.stuff("leather", "#4b3322", "leather", "#8f6c45", stitch=1, sheen=.05, wear=.8); dark = b.stuff("breeches", "#4a4034", "homespun", scale=.8, stitch=1, sheen=.3, wear=.8); mail_ = b.stuff("mail", "#8f939a", "mail", metal=.5, sheen=0, rough=.42, scale=.8, depth=.9, wear=.2); brass = b.stuff("brass", "#a8854a", "steel", metal=.55, sheen=0, rough=.42, scale=.6, depth=.5); H, Nk, k = JAZ(b)
     trousers(b, dark, 1.35, tri=500); boots(b, hide, hide, 1.10, tri=1100, slouch=.8, straps=(1.35, 1.62), metal=brass)
     d = robe(b, quilt, follow=.95, length=.34, waist=1.05, sleeve=1.80, ease=.016, sleeve_ease=.004, flare=.24, tri=1700, bend=6., quilt=("channels", .036, .0035), creases=.5, grow=1.0); stand_collar(b, d, quilt, h=.046 * k, th=.006)
-    c = cuirass(b, steel, hide, brass, y0=1.09, tri=900, ease=.030, arm=.044, neck=(.012, .016)); y = H[1] + .085 * k
-    for at, w, L in ((0., .30, .50), (np.pi, .32, .50)): panel_down(b, tab, y, follow=.95, width=w * k, length=L * k, at=at, spread=.06, tri=450, gather=.2, cols=15)
-    bl = belt(b, y, hide, brass, width=.048); pouch(b, bl, -1.3, hide, brass, w=.085, h=.095)
-    for q in "LR": pauldron(b, q, steel, trim=brass, rivets=False); gauntlet(b, q, steel, width=.120, flare=.26, lift=.013)
+    c = cuirass(b, steel, hide, brass, y0=1.022, tri=1000, ease=.030, arm=.040, neck=(.012, .016)); y = H[1] + .085 * k
+    for at, w, L in ((0., .17, .56), (np.pi, .30, .56)): panel_down(b, tab, y - .02 * k, follow=.95, width=w * k, length=L * k, at=at, spread=.05, tri=420, gather=.25, cols=13)
+    fauld(b, y + .012 * k, steel, None); tassets(b, y - .135 * k, steel, hide, brass)
+    bl = belt(b, y + .010 * k, hide, brass, width=.050, pad=.018); pouch(b, bl, -1.9, hide, brass, w=.080, h=.090)
+    for q in "LR": pauldron(b, q, steel, trim=brass, rivets=False); gauntlet(b, q, steel, width=.115, flare=.15, lift=.011)
     gloves(b, hide, tri=700)
 
 

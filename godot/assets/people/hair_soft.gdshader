@@ -24,7 +24,7 @@ void fragment() {
 	vec2 px = UV * vec2(textureSize(strand_tex, 0)); vec2 gx = dFdx(px); vec2 gy = dFdy(px);
 	float mip = max(0.0, 0.5 * log2(max(min(dot(gx, gx), dot(gy, gy)), 1e-6)) + 0.5);
 	float a = clamp(t.a * (1.0 + mip * 0.30) * 1.12, 0.0, 1.0);         // thin strands average away in small mips
-	if (on_face < 0.5) a *= smoothstep(-0.01, 0.11, COLOR.b);                                      // hair thins out where it leaves the skin
+	if (on_face < 0.5) a *= smoothstep(0.0, 0.24, COLOR.a + 0.03);                                              // hair thins out where it leaves the skin
 	if (on_face > 0.5) a *= smoothstep(0.02, 0.50, COLOR.b) * smoothstep(1.02, 0.70, COLOR.b);          // no hard ends in a beard
 #ifdef SOFT
 	ALPHA = a * thin;

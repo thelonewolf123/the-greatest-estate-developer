@@ -6,7 +6,15 @@ extends Node
 const MOODS := {
 	"calm": {},
 	"worried": {"BrowSad": .55, "Frown": .15, "BrowUp": .15},
-	"warm": {"Smile": .30, "Squint": .10, "BrowUp": .10},
+	"warm": {"Smile": .30, "Squint": .14, "BrowUp": .10, "Press": .14},
+	"kind": {"Smile": .24, "BrowSad": .20, "Squint": .10, "Press": .12},
+	"jolly": {"Smile": .48, "Squint": .22, "BrowUp": .18},
+	"earnest": {"BrowUp": .26, "Smile": .10, "Wide": .10},
+	"weary": {"Blink": .15, "BrowSad": .32, "Frown": .12},
+	"stern": {"BrowDown": .34, "Press": .28, "Squint": .10},
+	"proud": {"BrowUp": .16, "Blink": .13, "Press": .18, "Frown": .10},
+	"sly": {"Smirk": .42, "Squint": .24, "BrowOne": .28},
+	"brute": {"BrowDown": .42, "Frown": .30, "Squint": .12},
 	"grin": {"Smile": .85, "Squint": .25, "Teeth": .22, "BrowUp": .15},
 	"shock": {"Wide": 1.0, "BrowUp": 1.0, "Open": .55},
 	"deadpan": {"Blink": .24, "Press": .35, "BrowDown": .12},
@@ -18,6 +26,8 @@ const MOODS := {
 }
 
 var figure: Figure
+var beard: MeshInstance3D                 ## moves with the jaw and the corners of the mouth
+var _rides := {}
 var mesh: MeshInstance3D
 var names: Array = []                     ## how the story calls this person
 var mood := "calm": set = feel
@@ -45,6 +55,9 @@ func _ready() -> void:
 		var n := String(mesh.mesh.get_blend_shape_name(i))
 		_index[n] = i
 		_now[n] = 0.0
+	beard = figure.part("Beard")
+	if beard != null:
+		for i in beard.get_blend_shape_count(): _rides[String(beard.mesh.get_blend_shape_name(i))] = i
 	names = figure.entry.get("names", [figure.id.capitalize()])
 	_blink_in = randf_range(.6, 4.0)
 	Events.dialogue_line_shown.connect(_on_line)
@@ -124,4 +137,6 @@ func _process(delta: float) -> void:
 			"Round": v = clampf(v + _round, 0.0, 1.0)
 			"Wide", "Squint": v *= 1.0 - lid
 			"Teeth": v *= 1.0 - .5 * _round
-		if absf(mesh.get_blend_shape_value(_index[n]) - v) > .002: mesh.set_blend_shape_value(_index[n], v)
+		if absf(mesh.get_blend_shape_value(_index[n]) - v) > .002:
+			mesh.set_blend_shape_value(_index[n], v)
+			if beard != null and _rides.has(n): beard.set_blend_shape_value(_rides[n], v)

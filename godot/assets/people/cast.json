@@ -763,6 +763,7 @@
   }
  },
  "baron": {
+  "rest": "warm",
   "height": 1.78,
   "male": true,
   "Cloth": {
@@ -980,7 +981,7 @@
    "scalp": "#4b443d",
    "scalp_mix": 0.85,
    "stubble": "#4b443d",
-   "stubble_mix": 1.0,
+   "stubble_mix": 0.6,
    "lips": "#ffffff"
   },
   "Eye": {
@@ -1001,9 +1002,16 @@
    "colour": "#3f3933",
    "tips": "#4b443d",
    "thin": 0.78
+  },
+  "motions": {
+   "Idle": "Listen"
   }
  },
  "baroness": {
+  "motions": {
+   "Idle": "IdleFolded",
+   "Walk": "WalkF"
+  },
   "rest": "warm",
   "height": 1.66,
   "male": false,
@@ -1209,9 +1217,9 @@
     ]
    ],
    "lining": [
-    0.2902,
-    0.2588,
-    0.2196,
+    0.6471,
+    0.6039,
+    0.5176,
     1.0
    ]
   },
@@ -1255,7 +1263,11 @@
   "names": [
    "Maid",
    "Servant"
-  ]
+  ],
+  "motions": {
+   "Idle": "IdleFolded",
+   "Walk": "WalkF"
+  }
  },
  "publican": {
   "parts": [
@@ -1268,6 +1280,7 @@
    "Publican"
   ],
   "motions": {
+   "Idle": "IdleFolded",
    "Walk": "Walk"
   }
  },
@@ -1277,10 +1290,12 @@
    "head_mother"
   ],
   "height": 1.54,
+  "rest": "kind",
   "names": [
    "Publican\u2019s mother"
   ],
   "motions": {
+   "Idle": "IdleFolded",
    "Walk": "WalkOld"
   }
  },
@@ -1290,9 +1305,43 @@
    "head_bayern"
   ],
   "height": 1.82,
+  "rest": "earnest",
   "names": [
    "Sir Bayern",
    "Corps foreman"
+  ],
+  "motions": {
+   "Idle": "IdleHilt"
+  },
+  "gear": [
+   [
+    "Scabbard",
+    "hips",
+    [
+     0.225,
+     -0.02,
+     0.03
+    ],
+    [
+     -24,
+     0,
+     7
+    ]
+   ],
+   [
+    "Sword",
+    "hips",
+    [
+     0.225,
+     0.075,
+     -0.017
+    ],
+    [
+     66,
+     0,
+     7
+    ]
+   ]
   ]
  },
  "ulrich": {
@@ -1301,12 +1350,46 @@
    "head_ulrich"
   ],
   "height": 1.76,
+  "rest": "proud",
   "names": [
    "Sir Ulrich"
   ],
   "dye": {
    "tabard": "#4d5a44"
-  }
+  },
+  "motions": {
+   "Idle": "Idle_2"
+  },
+  "gear": [
+   [
+    "Scabbard",
+    "hips",
+    [
+     0.225,
+     -0.02,
+     0.03
+    ],
+    [
+     -24,
+     0,
+     7
+    ]
+   ],
+   [
+    "Sword",
+    "hips",
+    [
+     0.225,
+     0.075,
+     -0.017
+    ],
+    [
+     66,
+     0,
+     7
+    ]
+   ]
+  ]
  },
  "newman": {
   "parts": [
@@ -1314,6 +1397,7 @@
    "head_neumann"
   ],
   "height": 1.86,
+  "rest": "stern",
   "names": [
    "Sir Neumann",
    "Sir Newman",
@@ -1323,8 +1407,39 @@
    "tabard": "#6a2a2e"
   },
   "motions": {
+   "Idle": "IdleHilt",
    "Walk": "WalkProud"
-  }
+  },
+  "gear": [
+   [
+    "Scabbard",
+    "hips",
+    [
+     0.225,
+     -0.02,
+     0.03
+    ],
+    [
+     -24,
+     0,
+     7
+    ]
+   ],
+   [
+    "Sword",
+    "hips",
+    [
+     0.225,
+     0.075,
+     -0.017
+    ],
+    [
+     66,
+     0,
+     7
+    ]
+   ]
+  ]
  },
  "curno": {
   "parts": [
@@ -1332,12 +1447,46 @@
    "head_curno"
   ],
   "height": 1.8,
+  "rest": "stern",
   "names": [
    "Sir Curno"
   ],
   "dye": {
    "tabard": "#4b3556"
-  }
+  },
+  "motions": {
+   "Idle": "IdleCrossed"
+  },
+  "gear": [
+   [
+    "Scabbard",
+    "hips",
+    [
+     0.225,
+     -0.02,
+     0.03
+    ],
+    [
+     -24,
+     0,
+     7
+    ]
+   ],
+   [
+    "Sword",
+    "hips",
+    [
+     0.225,
+     0.075,
+     -0.017
+    ],
+    [
+     66,
+     0,
+     7
+    ]
+   ]
+  ]
  },
  "lender": {
   "parts": [
@@ -1345,10 +1494,14 @@
    "head_shylo"
   ],
   "height": 1.84,
+  "rest": "sly",
   "names": [
    "Creditor",
    "Shylo"
-  ]
+  ],
+  "motions": {
+   "Idle": "IdleBehind"
+  }
  },
  "shylo": {
   "parts": [
@@ -1356,9 +1509,13 @@
    "head_shylo"
   ],
   "height": 1.84,
+  "rest": "sly",
   "names": [
    "Shylo"
-  ]
+  ],
+  "motions": {
+   "Idle": "IdleBehind"
+  }
  },
  "mitrosh": {
   "parts": [
@@ -1366,9 +1523,13 @@
    "head_mitrosh"
   ],
   "height": 1.68,
+  "rest": "smug",
   "names": [
    "Mitrosh"
-  ]
+  ],
+  "motions": {
+   "Idle": "Idle_2"
+  }
  },
  "lacona": {
   "parts": [
@@ -1376,10 +1537,12 @@
    "head_lacona"
   ],
   "height": 1.8,
+  "rest": "proud",
   "names": [
    "Viscount Lacona"
   ],
   "motions": {
+   "Idle": "Idle_2",
    "Walk": "WalkProud"
   }
  },
@@ -1389,6 +1552,7 @@
    "head_ruperlan"
   ],
   "height": 1.82,
+  "rest": "weary",
   "names": [
    "Ruperlan"
   ]
@@ -1399,12 +1563,16 @@
    "head_tordes"
   ],
   "height": 1.77,
+  "rest": "jolly",
   "names": [
    "Tordes"
   ],
   "dye": {
    "coat": "#5a4a36",
    "waistcoat": "#7a5a2c"
+  },
+  "motions": {
+   "Idle": "IdleFolded"
   }
  },
  "administrator": {
@@ -1413,12 +1581,16 @@
    "head_clerk"
   ],
   "height": 1.74,
+  "rest": "proud",
   "names": [
    "Administrator",
    "Physician"
   ],
   "dye": {
    "coat": "#3f4a4c"
+  },
+  "motions": {
+   "Idle": "IdleBehind"
   }
  },
  "smith": {
@@ -1427,9 +1599,13 @@
    "head_smith"
   ],
   "height": 1.8,
+  "rest": "calm",
   "names": [
    "Blacksmith"
-  ]
+  ],
+  "motions": {
+   "Idle": "IdleCrossed"
+  }
  },
  "soldier": {
   "parts": [
@@ -1437,8 +1613,42 @@
    "head_m4"
   ],
   "height": 1.78,
+  "rest": "earnest",
   "names": [
    "Soldier"
+  ],
+  "motions": {
+   "Idle": "IdleHilt"
+  },
+  "gear": [
+   [
+    "Scabbard",
+    "hips",
+    [
+     0.225,
+     -0.02,
+     0.03
+    ],
+    [
+     -24,
+     0,
+     7
+    ]
+   ],
+   [
+    "Sword",
+    "hips",
+    [
+     0.225,
+     0.075,
+     -0.017
+    ],
+    [
+     66,
+     0,
+     7
+    ]
+   ]
   ]
  },
  "arosh": {
@@ -1447,10 +1657,14 @@
    "head_arosh"
   ],
   "height": 2.12,
+  "rest": "proud",
   "names": [
    "Arosh",
    "Arash"
-  ]
+  ],
+  "motions": {
+   "Idle": "IdleBrute"
+  }
  },
  "akush": {
   "parts": [
@@ -1458,10 +1672,14 @@
    "head_akush"
   ],
   "height": 2.28,
+  "rest": "brute",
   "names": [
    "Chief Akush",
    "Chief"
-  ]
+  ],
+  "motions": {
+   "Idle": "IdleCrossed"
+  }
  },
  "orc": {
   "parts": [
@@ -1469,9 +1687,13 @@
    "head_orc"
   ],
   "height": 2.06,
+  "rest": "brute",
   "names": [
    "Orc"
-  ]
+  ],
+  "motions": {
+   "Idle": "IdleBrute"
+  }
  },
  "shepherd": {
   "parts": [
@@ -1479,20 +1701,70 @@
    "head_k1"
   ],
   "height": 1.32,
+  "rest": "earnest",
   "names": [
    "Shepherd boy",
    "Child"
   ]
  },
+ "villager": {
+  "parts": [
+   "body_woman_goodwife",
+   "head_w1"
+  ],
+  "height": 1.63,
+  "rest": "warm",
+  "names": [
+   "Villager"
+  ],
+  "motions": {
+   "Idle": "IdleFolded",
+   "Walk": "WalkF"
+  }
+ },
+ "worker": {
+  "parts": [
+   "body_man_labourer",
+   "head_m1"
+  ],
+  "height": 1.75,
+  "rest": "weary",
+  "names": [
+   "Worker",
+   "Woodcutter"
+  ],
+  "motions": {
+   "Idle": "Idle_2"
+  }
+ },
+ "craftsman": {
+  "parts": [
+   "body_man_tradesman",
+   "head_m3"
+  ],
+  "height": 1.74,
+  "rest": "calm",
+  "names": [
+   "Craftsman"
+  ],
+  "motions": {
+   "Idle": "IdleCrossed"
+  }
+ },
  "sister": {
   "parts": [
    "body_woman_sister",
-   "head_w3"
+   "head_w2"
   ],
   "height": 1.65,
+  "rest": "kind",
   "names": [
    "Sister Amabel"
-  ]
+  ],
+  "motions": {
+   "Idle": "IdleFolded",
+   "Walk": "WalkF"
+  }
  },
  "body_man_labourer": {
   "part": "body",
@@ -5963,13 +6235,13 @@
   "tusk": true,
   "Skin": {
    "skin": "man_mid",
-   "tone": "#a3b489",
-   "redness": 0.22,
+   "tone": "#b3b88c",
+   "redness": 0.14,
    "scalp": "#1d1916",
    "scalp_mix": 0.85,
    "stubble": "#1d1916",
    "stubble_mix": 0.0,
-   "lips": "#9aa58c"
+   "lips": "#8f9c78"
   },
   "Eye": {
    "iris": "#c08a2a"
@@ -5997,13 +6269,13 @@
   "tusk": true,
   "Skin": {
    "skin": "man_old",
-   "tone": "#94a384",
-   "redness": 0.22,
+   "tone": "#a3a684",
+   "redness": 0.14,
    "scalp": "#4b443d",
    "scalp_mix": 0.85,
    "stubble": "#4b443d",
    "stubble_mix": 0.6,
-   "lips": "#9aa58c"
+   "lips": "#8f9c78"
   },
   "Eye": {
    "iris": "#1f7a42"
@@ -6031,13 +6303,13 @@
   "tusk": true,
   "Skin": {
    "skin": "man_mid",
-   "tone": "#b4b183",
-   "redness": 0.22,
+   "tone": "#b4b27e",
+   "redness": 0.14,
    "scalp": "#261b15",
    "scalp_mix": 0.85,
    "stubble": "#261b15",
    "stubble_mix": 0.0,
-   "lips": "#9aa58c"
+   "lips": "#8f9c78"
   },
   "Eye": {
    "iris": "#a5832f"
