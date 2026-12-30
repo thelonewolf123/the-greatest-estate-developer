@@ -900,7 +900,7 @@ static func _grounds(root: Node3D) -> void:
 	_put(root, "lac_paving", _at(0, .012, 13.6), 130, false)
 	_put(root, "lac_fountain", _at(0, .02, 13.8), 150)
 	_many(root, "lac_bed", [on.call(-8.6, 13.0), on.call(8.6, 16.0 - 3.0, PI)], 110)
-	_many(root, "lac_bed_2", [on.call(-12.6, 9.6, .5), on.call(12.6, 9.6, -.5)], 110)
+	_many(root, "lac_bed", [on.call(-12.6, 9.6, .5), on.call(12.6, 9.6, -.5)], 110)
 	_many(root, "lac_urn", [on.call(-3.3, 10.1), on.call(3.3, 10.1), on.call(15.6, -3.1), on.call(15.6, 3.1), on.call(6.9, -1.9), on.call(6.9, 1.9)], 110)
 	var cones := []
 	for x in [9.0, 11.6, 14.0]: for s in [-1, 1]: cones.append(on.call(x, s * 2.4, x))

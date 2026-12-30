@@ -138,7 +138,7 @@ def paving(seed=0, L=12.0, W=8.0):
     return m
 
 EXPORT = {k: (globals()[f], dict(k_=q, **o)) for k, (f, q, o) in {
-    "lac_rail": ("rail", .7, {}), "lac_gate": ("gate", .8, {}), "lac_urn": ("urn", .8, {}), "lac_fountain": ("fountain", 1, {}), "lac_hedge": ("hedge", 1, {}), "lac_cone": ("cone", 1, {}), "lac_bed": ("bed", 1, {}), "lac_bed_2": ("bed", 1, dict(seed=2)),
+    "lac_rail": ("rail", .7, {}), "lac_gate": ("gate", .8, {}), "lac_urn": ("urn", .8, {}), "lac_fountain": ("fountain", 1, {}), "lac_hedge": ("hedge", 1, {}), "lac_cone": ("cone", 1, {}), "lac_bed": ("bed", .55, {}),
     "lac_tent": ("tent", .7, {}), "lac_coach": ("coach", .8, {}), "lac_standard": ("standard", .8, {}), "lac_paving": ("paving", 1, {}), "lac_path": ("paving", 1, dict(seed=3, L=10.0, W=3.0))}.items()}
 P_.EXPORT = EXPORT; P_.INDOOR = []
 
