@@ -71,7 +71,7 @@ func _tunnel() -> void:
 	var dark := EstateSkin.put(self, "dark_door", Transform3D(Basis(Vector3.UP, -PI / 2).scaled(Vector3(1, 2.4, 4.6)), Vector3(WEST + 6, FLOOR, MID)), 420.0, null, false)
 	if dark: dark.visibility_range_begin = WEST + 5 - SEEN
 	EstateSkin.put(self, "mine_portal", Transform3D(Basis.IDENTITY, Vector3(WEST, FLOOR, MID)), 380.0)
-	for side in [-1, 1]: solid(Transform3D(Basis.IDENTITY, Vector3(WEST + .3, FLOOR + 3.8, MID + side * 7.85)), Vector3(1.3, 8.6, 5.9))      # the wing walls
+	for side in [-1, 1]: solid(Transform3D(Basis.IDENTITY, Vector3(WEST + .3, FLOOR + 3.8, MID + side * 7.5)), Vector3(1.3, 8.6, 5.4))      # the wing walls
 	for q in [[278.5, true], [280.4, true], [318.0, false]]:
 		var at := Transform3D(Basis.IDENTITY, Vector3(q[0], FLOOR + .04, MID - 2.6))
 		_in("ore_cart" if q[1] else "ore_cart_empty", at, 60.0, false)

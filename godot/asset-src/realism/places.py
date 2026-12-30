@@ -712,7 +712,7 @@ def hurdle(seed=0, w=2.0, h=1.05):
     """Woven hazel."""
     m = Mesh(seed + 4721); n = 7
     for i in range(n): x = -w / 2 + w * i / (n - 1); m.tube([(x, -.12, 0), (x + .01, h + (.12 if i in (0, n - 1) else .04), 0)], .020 if i not in (0, n - 1) else .028, 6, "oak", vary(m, .95))
-    for r in range(12): y = .10 + r * (h - .12) / 11; X = np.linspace(-w / 2, w / 2, 13); m.tube(np.stack([X, y + m.rng.uniform(-.012, .012, 13), .030 * np.cos((X + w / 2) / (w / (n - 1)) * pi + r * pi)], 1), .021, 4, "bark" if r % 3 else "oak", vary(m, 1.0, .3), caps=False)
+    for r in range(12): y = .10 + r * (h - .12) / 11; X = np.linspace(-w / 2, w / 2, 13); m.tube(np.stack([X, y + m.rng.uniform(-.012, .012, 13), .030 * np.cos((X + w / 2) / (w / (n - 1)) * pi + r * pi)], 1), .021, 4, "oak", vary(m, 1.15 if r % 3 else .85, .3), caps=False)
     return m
 
 def field_gate(seed=0, w=3.0):
@@ -752,8 +752,11 @@ def stook(seed=0):
     for i in range(6):
         a = i * tau / 6; R = rot_y(-a) @ rot_z(.26); c = dye("#ad9c66", "straw", m.rng.uniform(.85, 1.15))
         with m.push((math.cos(a) * .42, 0, math.sin(a) * .42), R):
-            m.lathe([(.20, 0), (.15, .22), (.085, .52), (.13, .82), (.20, 1.06), (.12, 1.13), (.0002, 1.10)], 9, "straw", c, wobble=.05); m.lathe([(.092, .49), (.10, .52), (.092, .55)], 9, "linen", dye(BURLAP, "linen")); 
-            for k in range(9): b = k * tau / 9; m.flat([(math.cos(b) * .16, .98, math.sin(b) * .16), (math.cos(b + .25) * .16, .98, math.sin(b + .25) * .16), (math.cos(b) * .27, 1.24, math.sin(b) * .27)], (math.cos(b), .2, math.sin(b)), "straw", c * 1.1)
+            m.lathe([(.21, 0), (.15, .22), (.082, .54), (.105, .76), (.135, .93), (.10, .95), (.0002, .90)], 9, "straw", c, wobble=.07); m.lathe([(.088, .51), (.098, .54), (.088, .57)], 9, "linen", dye(BURLAP, "linen"))
+            for k in range(30):                                    # the ears nod outwards
+                b = m.rng.uniform(0, tau); r = .13 * math.sqrt(m.rng.random()); o = np.array([math.cos(b), 0, math.sin(b)]); w = np.array([-math.sin(b), 0, math.cos(b)]) * .006; p0 = o * r + [0, .88, 0]; p1 = o * (r * 1.7 + .02) + [0, m.rng.uniform(1.06, 1.20), 0]; e = p1 + o * m.rng.uniform(.02, .07) + [0, m.rng.uniform(.05, .10), 0]; q = c * m.rng.uniform(.85, 1.2)
+                for f in (1, -1): m.flat([p0 - w, p0 + w, p1 + w, p1 - w], (o + [0, .3, 0]) * f, "straw", q * .9); m.flat([p1 - w, p1 * .5 + e * .5 + w * 3, e, p1 * .5 + e * .5 - w * 3], (o + [0, .5, 0]) * f, "straw", q)
+            for k in range(14): b = m.rng.uniform(0, tau); y = m.rng.uniform(.02, .3); r = .22 - y * .3; o = np.array([math.cos(b), 0, math.sin(b)]); w = np.array([-math.sin(b), 0, math.cos(b)]) * .005; m.flat([o * r + [0, y + .2, 0] - w, o * r + [0, y + .2, 0] + w, o * (r + m.rng.uniform(.03, .10)) + [0, y - .02, 0]], o, "straw", c * 1.1)
     return m
 
 def skeps(seed=0):
