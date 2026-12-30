@@ -1,72 +1,134 @@
 extends Node3D
-## Small procedural rigs. Local +Z is the front of an enemy model.
-var species := ""
-var legs: Array[Node3D] = []
-var segments: Array[Node3D] = []
-var clock := 0.0
-var materials := {}
+## The estate's animals and the beast ant. Callers ask for them by the names the
+## story uses; the bodies come from assets/people. Local +Z is the front.
+##
+## Left alone they look after themselves: an ant follows its enemy's state, a
+## summon digs where it is put and runs when it is moved, and on a story panel it
+## sits and looks at you. `act("Sleep")` holds one clip until `act("")`.
 
-func part(at: Vector3, radii: Vector3, color: String, tilt := 0.0) -> MeshInstance3D:
-	var item := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radial_segments = 12
-	mesh.rings = 7
-	mesh.height = 2
-	mesh.radius = 1
-	item.mesh = mesh
-	if not materials.has(color):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(color)
-		mat.roughness = .65
-		materials[color] = mat
-	item.material_override = materials[color]
-	add_child(item)
-	item.position = at
-	item.scale = radii
-	item.rotation.z = tilt
-	return item
+const Animal := preload("res://scripts/people/beast.gd")
+const MODELS := {"Ppodong": "hamster", "Bangul": "ore_serpent", "Hamang": "pool_hippo", "wild_ant": "beast_ant"}
+## Metres a second at which each gait's feet stay planted.
+const STRIDE := {"hamster": {"Walk": .75, "Run": 3.0}, "ore_serpent": {"Walk": .85}, "pool_hippo": {"Walk": .36, "Run": 1.35}, "beast_ant": {"Walk": .83, "Run": 2.55}}
+## Joints that `legs` and `segments` follow.
+const LIMBS := {"hamster": ["hand_L", "hand_R", "foot_L", "foot_R"], "pool_hippo": ["hand_L", "hand_R", "foot_L", "foot_R"],
+	"beast_ant": ["tibia0_L", "tibia0_R", "tibia1_L", "tibia1_R", "tibia2_L", "tibia2_R"]}
+
+var species := ""
+var legs: Array[Node3D] = []         ## markers on the limbs
+var segments: Array[Node3D] = []     ## markers down the serpent's back
+var clock := 0.0
+var animal: Node3D
+var pose := ""                       ## a clip somebody asked for by name
+var _joints: PackedInt32Array = []
+var _was := Vector3.INF
+var _pace := 0.0
+var _host: Node
+var _dead := false
+
 
 func build(id: String) -> void:
 	species = id
-	if id == "wild_ant":
-		part(Vector3(0,.65,-.62),Vector3(.44,.45,.58),"#492737")
-		part(Vector3(0,.58,0),Vector3(.31,.32,.47),"#772e2a")
-		part(Vector3(0,.64,.57),Vector3(.46,.4,.39),"#9b4434")
-		for s in [-1,1]:
-			part(Vector3(.25*s,.77,.87),Vector3(.105,.085,.075),"#ffbc40",.5*s)
-			part(Vector3(.22*s,.43,1),Vector3(.09,.12,.32),"#e2c29a").rotation.y=-.42*s
-			part(Vector3(.24*s,1.13,.68),Vector3(.027,.33,.034),"#392331",-.55*s)
-			for i in 3:
-				var z := (i-1)*.42
-				legs.append(part(Vector3(s*.48,.63,z),Vector3(.36,.08,.08),"#5a2825",s*.42))
-				legs.append(part(Vector3(s*.86,.39,z),Vector3(.07,.43,.08),"#372431",s*.36))
-	elif id == "Ppodong":
-		part(Vector3(0,.85,0),Vector3(.83,.88,.7),"#cb7838")
-		part(Vector3(0,.77,.39),Vector3(.68,.72,.44),"#ffdfad")
-		part(Vector3(0,1.42,.21),Vector3(.89,.73,.65),"#e19747")
-		for s in [-1,1]:
-			part(Vector3(s*.58,1.98,.18),Vector3(.24,.25,.14),"#ad5b38")
-			part(Vector3(s*.58,1.98,.27),Vector3(.16,.18,.09),"#fcac9d")
-			part(Vector3(s*.34,1.55,.804),Vector3(.098,.125,.062),"#291d23")
-			part(Vector3(s*.32,1.60,.856),Vector3.ONE*.034,"#ffffff")
-			part(Vector3(s*.36,1.27,.74),Vector3(.38,.23,.18),"#fff1cc")
-			legs.append(part(Vector3(s*.65,.65,.66),Vector3(.17,.33,.17),"#e49a4f",s*.4))
-			part(Vector3(s*.43,.13,.29),Vector3(.23,.14,.29),"#f6ae85")
-		part(Vector3(0,1.36,.92),Vector3(.102,.066,.05),"#693632")
-	else:
-		for i in 16:
-			var u := float(i)/15.0
-			segments.append(part(Vector3(.38*sin(u*6),.23+1.07*u*u,1.9*u-1.1),
-				Vector3.ONE*(.13+.16*u),"#467f91" if i%3 else "#f7bd65"))
-		part(Vector3(-.11,1.47,.89),Vector3(.48,.36,.45),"#579bae")
-		part(Vector3(-.11,1.36,1.04),Vector3(.41,.2,.36),"#f9dea3")
-		for s in [-1,1]:
-			part(Vector3(-.11+s*.26,1.59,1.23),Vector3(.075,.09,.04),"#192336")
+	var kind: String = MODELS.get(id, "ore_serpent")
+	animal = Animal.new()
+	add_child(animal)
+	animal.setup(kind)
+	# Stepped from _process, so that stopping that stops the animal too.
+	animal.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var names: Array = LIMBS.get(kind, [])
+	if kind == "ore_serpent":
+		for i in range(25, 1, -3): names.append("s%d" % i)
+	for n: String in names:
+		var mark := Node3D.new()
+		mark.name = "At_" + n
+		add_child(mark)
+		(segments if kind == "ore_serpent" else legs).append(mark)
+		_joints.append(animal.skeleton.find_bone(n))
+	animal.play("Idle", 0.0)
+	animal.player.seek(fmod(float(get_instance_id() % 97) * .13, 4.0), true)
+	_mark()
+
+
+## Hold a clip by name (Idle, Walk, Run, Dig, Eat, Sleep, Happy); "" lets go of it.
+func act(clip: String) -> void: pose = clip
+
+
+func _mark() -> void:
+	var list := segments if legs.is_empty() else legs
+	for i in list.size(): list[i].position = animal.skeleton.get_bone_global_pose(_joints[i]).origin
+
 
 func _process(delta: float) -> void:
+	if animal == null: return
 	clock += delta
-	for i in legs.size():
-		var lift := sin(clock*11+floori(i*0.5)*PI)
-		legs[i].position.y = (.63 if i%2==0 else .39)+.08*lift if species=="wild_ant" else .74+.23*lift
-	for i in segments.size():
-		segments[i].position.x = .38*sin(i*.4+clock*4*(1-i/15.0))
+	if _host == null: _find_host()
+	_choose(delta)
+	animal.player.advance(delta)
+	_mark()
+
+
+## An enemy stops its model's _process when it dies; the last clip still has to play.
+func _physics_process(_delta: float) -> void:
+	if _dead or animal == null or not _is_enemy(_host) or _host.state != "DEAD": return
+	_dead = true
+	animal.play("Death", .1)
+	animal.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+
+
+## Told by its methods: enemy.gd loads this script, so naming its class here would be a circle.
+static func _is_enemy(n: Node) -> bool: return n != null and n.has_method("take_hit") and "state" in n and "velocity" in n
+
+
+func _find_host() -> void:
+	if not is_inside_tree(): return
+	var n := get_parent()
+	while n != null and not _is_enemy(n): n = n.get_parent()
+	_host = n if n != null else get_viewport()
+
+
+func _choose(delta: float) -> void:
+	if pose != "":
+		animal.play(pose)
+	elif _is_enemy(_host):
+		_fight(_host)
+	elif _host is SubViewport or not is_inside_tree():
+		animal.play("Idle")
+	else:
+		_work(delta)
+
+
+func _gait(pace: float) -> void:
+	var stride: Dictionary = STRIDE[animal.species]
+	var go := "Run" if stride.has("Run") and pace > float(stride.Walk) * 2.4 else "Walk"
+	animal.play(go, .15, clampf(pace / maxf(.1, float(stride[go]) * maxf(.2, global_basis.get_scale().y)), .6, 2.4))
+
+
+## A summon in the field: face the way it is carried, then set to with both paws.
+func _work(delta: float) -> void:
+	var at := global_position
+	if _was == Vector3.INF or delta <= 0.0: _was = at
+	var step := at - _was
+	step.y = 0.0
+	_was = at
+	_pace = lerpf(_pace, step.length() / maxf(delta, .001), 1.0 - exp(-14.0 * delta))
+	if step.length() > .002:
+		var want := atan2(step.x, step.z) - global_rotation.y
+		animal.rotation.y = lerp_angle(animal.rotation.y, want, 1.0 - exp(-12.0 * delta))
+	if _pace > .4: _gait(_pace)
+	else: animal.play("Dig" if animal.has_clip("Dig") else "Eat" if animal.has_clip("Eat") else "Idle", .15)
+
+
+func _fight(e: Node) -> void:
+	var pace := Vector2(e.velocity.x, e.velocity.z).length()
+	match e.state:
+		"WINDUP":
+			animal.play("Attack", .08)
+			if animal.player.current_animation_position > .19: animal.player.speed_scale = 0.0     # reared up, jaws wide
+		"ATTACK":
+			animal.play("Attack", .05)
+			animal.player.speed_scale = 1.0
+		"HURT", "STUNNED":
+			animal.play("HitReact", .05)
+		_:
+			if pace > .15: _gait(pace)
+			else: animal.play("Idle", .25)

@@ -248,18 +248,12 @@ func _show_line(index: int) -> void:
 	var color_text := str(line.get("color", "#ffd58a"))
 	var thought := speaker_text.ends_with("(thought)")
 	_speaker.text = speaker_text
-	_portrait.visible = speaker_text in ["Lloyd", "Lloyd (thought)", "Javier"]
-	if _portrait.visible:
-		var crop := AtlasTexture.new()
-		if speaker_text == "Javier":
-			crop.atlas = preload("res://assets/portraits/javier.png")
-			crop.region = Rect2(194, 26, 126, 148)
-			_speaker.text = "Javier Asrahan"
-		else:
-			crop.atlas = preload("res://assets/portraits/lloyd.png")
-			crop.region = Rect2(367, 40, 430, 507)
-			_speaker.text = "Lloyd Frontera" + (" (thought)" if thought else "")
-		_portrait.texture = crop
+	var picture := People.portrait(speaker_text)
+	_portrait.visible = picture != null
+	if picture != null:
+		_portrait.texture = picture
+		if speaker_text == "Javier": _speaker.text = "Javier Asrahan"
+		elif speaker_text.begins_with("Lloyd"): _speaker.text = "Lloyd Frontera" + (" (thought)" if thought else "")
 	_speaker.add_theme_color_override("font_color", Color.from_string(color_text, SPEAKER_COLOR))
 	var system := speaker_text == "System"
 	if system:

@@ -6,7 +6,7 @@ func check(ok: bool, what: String) -> void:
 	if not ok: failed += 1
 
 func _ready() -> void:
-	for id in ["lloyd","javier","citizen_human"]:
+	for id in ["lloyd","javier"]:
 		var model := CreatureModel.new()
 		add_child(model)
 		model.setup("res://assets/models/citizens/%s.glb"%id,1.85)

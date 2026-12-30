@@ -51,24 +51,8 @@ static func attach(model: CreatureModel) -> SwordArm:
 
 ## Grip at the origin, blade along +Z, edge up and down.
 static func make_sword() -> Node3D:
-	var root := Node3D.new()
-	root.name = "Sword"
-	for p in [[Vector3(.018, .058, .78), Vector3(0, 0, .5), "cfd9df"], [Vector3(.026, .018, .7), Vector3(0, 0, .46), "aebac2"], [Vector3(.036, .24, .04), Vector3(0, 0, .1), "9c7a3c"],
-		[Vector3(.032, .036, .19), Vector3.ZERO, "4a3020"], [Vector3(.05, .05, .05), Vector3(0, 0, -.11), "9c7a3c"]]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = FolkBody.mesh("box", p[0].x, p[0].y, p[0].z)
-		mi.material_override = FolkBody.mat(p[2], .35)
-		mi.position = p[1]
-		root.add_child(mi)
-	var tip := MeshInstance3D.new()
-	var cone := PrismMesh.new()
-	cone.size = Vector3(.058, .12, .018)
-	tip.mesh = cone
-	tip.material_override = FolkBody.mat("cfd9df", .35)
-	tip.position = Vector3(0, 0, .95)
-	tip.rotation = Vector3(PI / 2, 0, PI / 2)
-	root.add_child(tip)
-	return root
+	return Hands.thing("Sword")
+
 
 
 func _target() -> Array:
@@ -106,13 +90,20 @@ func _process_modification_with_delta(delta: float) -> void:
 	_aim(sk, "forearm_R", _pose[1])
 	_aim(sk, "upper_arm_L", _pose[3])
 	_aim(sk, "forearm_L", _pose[4])
-	var hand := sk.get_bone_global_pose(_bones.forearm_R)
 	var z: Vector3 = (_pose[2] as Vector3).normalized()
 	var up := (_pose[1] as Vector3).cross(z)
 	up = Vector3.UP if up.length() < .05 else z.cross(up.normalized()).normalized()
 	if absf(up.dot(z)) > .95: up = Vector3.RIGHT
 	var x := up.cross(z).normalized()
-	sword.transform = Transform3D(Basis(x, z.cross(x), z), hand * Vector3(0, .272, 0))
+	# The fist closes round the hilt, thumb towards the guard, as near the forearm's line as the cut allows.
+	var hi := sk.find_bone("hand_R")
+	var h := sk.get_bone_global_pose(hi)
+	var fore := sk.get_bone_global_pose(_bones.forearm_R).basis.y.normalized()
+	if absf(fore.dot(z)) < .985:
+		h.basis = h.basis.orthonormalized().slerp(Hands.frame(-z, fore), weight)
+		sk.set_bone_global_pose(hi, h)
+	Hands.curl(sk, "R", "fist", weight)
+	sword.transform = Transform3D(Basis(x, z.cross(x), z), h * Hands.GRIP)
 
 
 func _turn(sk: Skeleton3D, bone: String, by: Basis) -> void:

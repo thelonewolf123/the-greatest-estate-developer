@@ -128,92 +128,30 @@ static func stone(seed_value: int, detail := 1) -> ArrayMesh:
 	return _stones[key]
 
 
+## The animal itself. The clips in gravelback.glb do the muscles; this turns the
+## fight's states into clips and throws the whole body over when a rush is parried.
 class Rig:
 	extends Node3D
+	const Animal := preload("res://scripts/people/beast.gd")
+	const STRIDE := {"Walk": .55, "Run": 1.84}      ## metres a second each gait was made for
 	var beast: Gravelback
+	var animal: Node3D
 	var body: Node3D
-	var head: Node3D
-	var shell: Array[Node3D] = []
-	var legs: Array[Node3D] = []
-	var eyes: Array[Node3D] = []
 	var clock := 0.0
 	var low := 1.0               ## 1 tucked up like a boulder, 0 standing
 	var roll := 0.0
 	var lunge := 0.0
-	static var _mats := {}
-
-	static func mat(c: String, rough := .95, glow := 0.0) -> StandardMaterial3D:
-		if _mats.has(c): return _mats[c]
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(c)
-		m.roughness = rough
-		if glow > 0.0:
-			m.emission_enabled = true
-			m.emission = Color(c)
-			m.emission_energy_multiplier = glow
-		_mats[c] = m
-		return m
-
-	func rock(root: Node3D, at: Vector3, size: Vector3, c: String, seed_value: int, turn := Vector3.ZERO) -> MeshInstance3D:
-		var mi := MeshInstance3D.new()
-		mi.mesh = Gravelback.stone(seed_value)
-		mi.material_override = mat(c)
-		root.add_child(mi)
-		mi.position = at
-		mi.scale = size
-		mi.rotation = turn
-		return mi
 
 	func _ready() -> void:
 		body = Node3D.new()
 		add_child(body)
-		rock(body, Vector3(0, .42, 0), Vector3(.62, .3, .86), "b9a486", 3)                       # soft underneath
-		shell.append(rock(body, Vector3(0, .72, -.02), Vector3(.86, .56, .74), "75716b", 11, Vector3(0, .4, 0)))
-		shell.append(rock(body, Vector3(0, .68, .5), Vector3(.7, .42, .44), "85807a", 12, Vector3(.25, 1.2, 0)))
-		shell.append(rock(body, Vector3(0, .6, -.66), Vector3(.64, .4, .46), "66625d", 13, Vector3(-.3, 2.0, 0)))
-		for s in [-1, 1]:
-			shell.append(rock(body, Vector3(s * .62, .56, .22), Vector3(.3, .34, .4), "7c766f", 14 + s, Vector3(0, s * .6, s * -.35)))
-			shell.append(rock(body, Vector3(s * .58, .52, -.34), Vector3(.28, .32, .38), "6d6963", 17 + s, Vector3(0, s * -.4, s * -.35)))
-		# Old meals: lime crusted along the seams, and moss where nobody can reach to wash.
-		for q in [[Vector3(.24, 1.12, .3), Vector3(.24, .07, .15)], [Vector3(-.36, 1.08, -.16), Vector3(.19, .08, .26)], [Vector3(.06, 1.0, -.6), Vector3(.28, .07, .11)]]:
-			rock(body, q[0], q[1], "e6dcc4", 21)
-		for q in [[Vector3(-.12, 1.22, .1), Vector3(.3, .1, .24)], [Vector3(.42, 1.0, -.3), Vector3(.2, .09, .22)], [Vector3(-.5, .86, .36), Vector3(.15, .08, .17)]]:
-			rock(body, q[0], q[1], "667f3c", 24)
-		head = Node3D.new()
-		body.add_child(head)
-		head.position = Vector3(0, .44, .86)
-		rock(head, Vector3(0, .06, .14), Vector3(.34, .25, .36), "93866f", 31)
-		rock(head, Vector3(0, -.1, .38), Vector3(.4, .09, .27), "a89a80", 32)                     # a jaw like a trowel
-		rock(head, Vector3(0, -.05, .6), Vector3(.35, .045, .09), "efe7d2", 33)
-		for s in [-1, 1]:
-			rock(head, Vector3(s * .2, .27, .22), Vector3(.085, .13, .085), "93866f", 34)
-			var eye := MeshInstance3D.new()
-			var ball := SphereMesh.new()
-			ball.radius = .068
-			ball.height = .136
-			ball.radial_segments = 10
-			ball.rings = 6
-			eye.mesh = ball
-			eye.material_override = mat("ffb638", .3, .8)
-			head.add_child(eye)
-			eye.position = Vector3(s * .215, .36, .28)
-			eyes.append(eye)
-			var slit := MeshInstance3D.new()
-			var bar := BoxMesh.new()
-			bar.size = Vector3(.018, .09, .02)
-			slit.mesh = bar
-			slit.material_override = mat("241a14")
-			eye.add_child(slit)
-			slit.position = Vector3(0, 0, .062)
-			for z in [.46, -.48]:
-				var leg := Node3D.new()
-				body.add_child(leg)
-				leg.position = Vector3(s * .5, .4, z)
-				rock(leg, Vector3(s * .06, -.16, 0), Vector3(.17, .26, .19), "93866f", 36)
-				rock(leg, Vector3(s * .08, -.35, .07), Vector3(.19, .07, .24), "7d715e", 37)
-				legs.append(leg)
-		for i in 3: rock(body, Vector3(0, .4 - i * .07, -1.02 - i * .22), Vector3.ONE * (.19 - i * .045), "7c766f", 40 + i)
+		animal = Animal.new()
+		body.add_child(animal)
+		animal.setup("gravelback")
+		clock = float(get_instance_id() % 97) * .1       # neighbours do not breathe together
 		if beast and not beast.dormant: low = 0.0
+		animal.play("Boulder" if low > 0.0 else "Idle", 0.0)
+		if animal.player: animal.player.seek(fmod(clock, 4.0), true)
 
 	func _process(delta: float) -> void:
 		if beast == null or body == null: return
@@ -224,18 +162,21 @@ class Rig:
 		low = move_toward(low, 1.0 if beast.dormant else 0.0, delta * 2.6)
 		roll = lerpf(roll, 1.0 if s == "STUNNED" else 0.0, 1.0 - exp(-13.0 * delta)) if not dead else lerpf(roll, .82, 1.0 - exp(-6.0 * delta))
 		lunge = lerpf(lunge, 1.0 if s == "ATTACK" else -.5 if s == "WINDUP" else 0.0, 1.0 - exp(-(22.0 if s == "ATTACK" else 9.0) * delta))
-		var pitch := -.3 if s == "CHARGE_WINDUP" else .16 if s == "CHARGING" else -.14 * clampf(-lunge, 0, 1) + .12 * clampf(lunge, 0, 1)
-		body.rotation.x = lerpf(body.rotation.x, pitch, 1.0 - exp(-10.0 * delta))
+		_act(s, pace, dead)
+		body.rotation.x = lerpf(body.rotation.x, -.14 if s == "CHARGE_WINDUP" else .10 if s == "CHARGING" else .06 * clampf(lunge, 0, 1), 1.0 - exp(-10.0 * delta))
 		body.rotation.z = roll * PI + (0.0 if roll < .5 or dead else sin(clock * 9.0) * .12)
-		body.position.y = -.3 * low + roll * 1.02 + absf(sin(clock * pace * 2.4)) * .05 * clampf(pace, 0, 1)
-		var rattle := .02 if s in ["CHARGE_WINDUP", "WINDUP"] else 0.0
-		for i in shell.size(): shell[i].position.x += sin(clock * 70.0 + i * 2.0) * rattle * .3
-		head.position = Vector3(0, .44, .86 - .5 * low + .3 * lunge)
-		head.rotation.x = sin(clock * 1.7) * .05 + (.3 if s == "CHARGING" else 0.0)
-		for e in eyes: e.scale.y = .08 if beast.dormant or dead else (.12 if fmod(clock + beast.get_instance_id() % 7, 4.3) < .12 else 1.0)
-		for i in legs.size():
-			var phase := clock * (4.0 + pace * 3.4) + (PI if i in [0, 3] else 0.0)
-			var kick := clampf(pace * .3, 0, 1) if roll < .5 else (0.0 if dead else 1.2)
-			legs[i].rotation.x = sin(phase) * .7 * kick
-			legs[i].position.y = .4 + maxf(0.0, cos(phase)) * .1 * kick
-			legs[i].scale = Vector3.ONE * (1.0 - .55 * low)
+		body.position = Vector3(sin(clock * 70.0) * (.006 if s in ["CHARGE_WINDUP", "WINDUP"] else 0.0), roll * 1.02, .14 * lunge)
+
+	func _act(s: String, pace: float, dead: bool) -> void:
+		if beast.dormant: animal.play("Boulder", .4)
+		elif dead: animal.play("Death", .15)
+		elif s == "STUNNED": animal.play("Flipped", .12)
+		elif s in ["WINDUP", "CHARGE_WINDUP"]:
+			animal.play("Windup", .12)
+			if animal.player.current_animation_position > .95: animal.player.speed_scale = 0.0      # coiled, waiting to go
+		elif s == "ATTACK": animal.play("Attack", .06)
+		elif s == "HURT": animal.play("HitReact", .06)
+		elif s == "CHARGING": animal.play("Run", .1, clampf(pace / STRIDE.Run, .8, 2.6))
+		elif pace > 2.0: animal.play("Run", .2, clampf(pace / STRIDE.Run, .7, 2.6))
+		elif pace > .15: animal.play("Walk", .2, clampf(pace / STRIDE.Walk, .6, 3.0))
+		else: animal.play("Idle", .35)
