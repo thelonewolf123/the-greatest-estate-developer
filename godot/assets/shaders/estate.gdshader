@@ -61,12 +61,14 @@ void fragment() {
 		} else if (layer < 61.5) {                // the same window from the room
 			albedo = vec3(0.02);
 			vec3 out_ = mix(sky_ground * 1.6 + sky_horizon * 0.25, sky_horizon * 1.1 + sky_glow, smoothstep(-0.15, 0.25, cloud(UV * 3.0) * 0.3 - 0.1 + fract(-UV.y) * 0.3));
-			glow = out_ * (0.62 + 0.30 * odd + 0.25 * cloud(UV * 19.0)) * vec3(0.96, 1.0, 0.90) * (1.0 - came) * 1.25;
+			glow = out_ * (0.62 + 0.30 * odd + 0.25 * cloud(UV * 19.0)) * vec3(0.96, 1.0, 0.90) * (1.0 - came) * 0.95;
 			ao = 0.2;
 		} else {                                  // flame, embers
 			albedo = vec3(0.0);
 			float flick = 0.86 + 0.14 * sin(TIME * 11.0 + at.x * 9.0) * sin(TIME * 7.3 + at.z * 5.0);
-			glow = (layer < 62.5 ? vec3(4.2, 2.0, 0.55) : vec3(1.7, 0.34, 0.05) * (0.35 + cloud(UV * 24.0 + TIME * 0.12))) * flick * fire;
+			float lick = cloud(vec2(at.x + at.z, at.y * 0.55) * 26.0 - vec2(0.0, TIME * 3.4));
+			vec3 burn = mix(vec3(1.5, 0.30, 0.025), vec3(2.9, 1.25, 0.24), smoothstep(0.25, 0.75, lick + 0.25 * (1.0 - abs(dot(n, VIEW))) - 0.1));
+			glow = (layer < 62.5 ? burn : vec3(1.5, 0.27, 0.03) * (0.15 + 1.1 * cloud(UV * 24.0 + TIME * 0.12))) * flick * fire;
 		}
 	} else {
 		vec3 colour; vec4 relief;
