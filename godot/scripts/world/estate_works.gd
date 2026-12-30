@@ -51,7 +51,7 @@ static func _strew(root: Node3D, things: Array, far := 60.0) -> void:
 	for t in things:
 		if not kinds.has(t[0]): kinds[t[0]] = []
 		var at := _at(t[1], t[4] if t.size() > 4 else 0.0, t[2], t[3])
-		if t[0] in ["shovel", "pick", "rake"]: at = at * Transform3D(Basis(Vector3.RIGHT, .20), Vector3(0, -.10, 0))       # stuck in the earth
+		if t[0] in ["shovel", "pick", "rake"]: at = at * Transform3D(Basis(Vector3.RIGHT, .20), Vector3(0, -.17, 0))       # stuck in the earth
 		kinds[t[0]].append(at)
 	for id in kinds: _many(root, id, kinds[id], far)
 
@@ -126,6 +126,17 @@ static func _pool(root: Node3D, kind: String, middle: Vector3, size: Vector2, fa
 	var sheet := PlaneMesh.new()
 	sheet.size = size
 	return _surface(root, sheet, kind, middle, far)
+
+
+## Water in a half-round basin: flat side at z=0, `deep` times its radius out.
+static func _half_round(r: float, deep: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.add_vertex(Vector3.ZERO)
+	for i in 17: st.add_vertex(Vector3(cos(i * PI / 16) * r, 0, sin(i * PI / 16) * r * deep))
+	for i in 16:
+		for k in [0, i + 1, i + 2]: st.add_index(k)
+	return st.commit()
 
 
 ## A sheet of falling water: leaves `lip` along `out`, falls `drop` metres.
@@ -367,7 +378,7 @@ static func _arches(root: Node3D, state: int) -> void:
 	if state >= 12:
 		_pool(root, "channel", Vector3(0, 16.2, Z), Vector2(74, .84), FAR_ARCHES)
 		_fall(root, Vector3(38.05, -3.72, Z + 2.95), Vector3(0, 0, 1), 1.1, .78)
-		_pool(root, "good", Vector3(38.05, -4.5, Z + 3.55), Vector2(4.6, 2.5))
+		_surface(root, _half_round(2.42, .9), "good", Vector3(38.05, -4.5, Z + 2.35), 130)
 		_pool(root, "channel", Vector3(38.05, -4.82, Z + 9.2), Vector2(.8, 9.0))
 	if state >= 20: return
 	# --- the building yard
@@ -410,8 +421,8 @@ static func _icehouse(root: Node3D, state: int) -> void:
 		return
 	_put(root, "ice_shell", Transform3D.IDENTITY)
 	_put(root, "ice_bare" if state < 12 else "ice_turf", Transform3D.IDENTITY, 240)
-	_put(root, "ice_bins_full" if state >= 20 else "ice_bins", Transform3D.IDENTITY, 40, false)
-	if state < 20: _moulds(root)
+	if state >= 10: _put(root, "ice_bins_full" if state >= 20 else "ice_bins", Transform3D.IDENTITY, 40, false)
+	if state >= 10 and state < 20: _moulds(root)
 	if state == 11 or state == 10: _ghost(root, "ice_turf", Transform3D.IDENTITY)
 	if state < 12:
 		_strew(root, [["ashlar_pile", 9.6, 4.0, PI/2], ["wheelbarrow_earth", 6.8, 7.4, .7], ["shovel", 7.5, 6.3, .4], ["stone_pile", -8.2, 4.0, 1.2], ["sack_grain", -6.6, 6.8, .3], ["bucket", 5.9, 7.2, 0], ["hay_bale", 8.4, -2.6, .3], ["scaffold", -6.9, -1.5, PI/2]], 90)
@@ -447,18 +458,18 @@ static func _sod(root: Node3D) -> void:
 	var tufts := []
 	var weeds := []
 	var thorn := []
-	for i in 520:
+	for i in 640:
 		var x := rng.randf_range(-7.7, 7.7)
 		var z := rng.randf_range(-8.2, 5.4)
 		if absf(x) < .7 and (absf(z + 3.1) < .7 or absf(z - 2.3) < .7): continue
-		var at := _at(x, _mound(x, z) - .04, z, rng.randf() * TAU, rng.randf_range(.45, 1.0))
-		(tufts if i % 9 else weeds).append(at)
+		var at := _at(x, _mound(x, z) - .04, z, rng.randf() * TAU, rng.randf_range(.7, 1.5))
+		(weeds if i % 25 == 0 else tufts).append(at)
 	for i in 14:
 		var side := -1.0 if i % 2 else 1.0
 		var x := side * rng.randf_range(4.9, 6.9)
 		var z := rng.randf_range(-6.6, 4.4)
 		thorn.append(_at(x, _mound(x, z) - .1, z, rng.randf() * TAU, rng.randf_range(.38, .62)))
-	Plants.scatter(root, "wall_grass", tufts, 70)
+	_many(root, "grass_clump", tufts, 80, false)
 	Plants.scatter(root, "wall_weeds", weeds, 60)
 	Plants.scatter(root, "Bush_Common", thorn, 90)
 
@@ -644,6 +655,14 @@ static func _banks(root: Node3D, z: float, half: float, off: float, seed_: int, 
 	_many(root, "reedmace", reeds, 80)
 	Plants.scatter(root, "wall_weeds", tufts, 60)
 	_many(root, "tussock", sedge, 80, false)
+	var grass := []
+	for i in 260:
+		var side := -1.0 if i % 2 else 1.0
+		var x := rng.randf_range(-half - .1, half + .1)
+		var d := rng.randf_range(2.95, 4.05)
+		if side < 0 and absf(x) < 1.9 and d < 4.0 and not foul: continue
+		grass.append(_at(x, lerpf(.56, .12, clampf((d - 3.1) / .95, 0, 1)), z + side * d, rng.randf() * TAU, rng.randf_range(.6, 1.25)))
+	_many(root, "grass_clump", grass, 60, false)
 
 
 ## The dyers' wharf: six lengths drying behind it, and what runs off going straight into the river.
@@ -681,6 +700,15 @@ static func _tarn(root: Node3D) -> void:
 		(sedge if i % 4 == 0 else reeds).append(_at(x, .12 if i % 4 == 0 else .10, z, rng.randf() * TAU, rng.randf_range(.8, 1.3)))
 	_many(root, "reedmace", reeds, 90)
 	_many(root, "tussock", sedge, 90, false)
+	var grass := []
+	for i in 420:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(1.01, 1.12)
+		var x := cos(a) * d * 12.2
+		var z := 7.6 + sin(a) * d * 5.7
+		if absf(x) < 2.6 and z < 4: continue
+		grass.append(_at(x, lerpf(.46, .10, (d - 1.01) / .11), z, rng.randf() * TAU, rng.randf_range(.7, 1.4)))
+	_many(root, "grass_clump", grass, 70, false)
 	_strew(root, [["bucket", 1.2, .3, 0], ["bucket", 1.6, .1, 1], ["survey_arrow", 4.4, .2, 0]], 60)
 
 

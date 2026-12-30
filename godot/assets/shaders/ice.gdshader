@@ -47,13 +47,16 @@ void fragment() {
 	float crack = smoothstep(0.022, 0.0, abs(k.a - 0.5)) * smoothstep(0.4, 0.62, k.r);
 	float frost = clamp(veil * 0.36 + bub * 0.30, 0.0, 1.0);
 	float nv = clamp(dot(n, VIEW), 0.02, 1.0);
-	vec3 deep = mix(vec3(0.095, 0.26, 0.30), vec3(0.24, 0.47, 0.50), 1.0 - nv);
-	vec3 albedo = mix(deep, vec3(0.62, 0.80, 0.86), frost) + vec3(0.30, 0.36, 0.38) * crack;
+	float edge = clamp(length(fwidth(NORMAL)) * 1.4, 0.0, 1.0);                    // light gathers where a block is worn round
+	float thin = smoothstep(0.30, 0.75, inside((p + into * 0.16) * 0.42 + 0.2, facing).b);
+	vec3 deep = mix(mix(vec3(0.13, 0.30, 0.34), vec3(0.34, 0.55, 0.58), thin), vec3(0.52, 0.72, 0.75), pow(1.0 - nv, 1.5));
+	vec3 albedo = mix(deep, vec3(0.62, 0.80, 0.86), frost) + vec3(0.30, 0.36, 0.38) * crack + vec3(0.34, 0.38, 0.38) * edge;
 	vec3 fire = lamplight * lamp * (0.75 + 0.35 * wn.y);
 	// light goes in at the top and comes out of the sides, bluer for the way it went
 	vec3 glow = albedo * fire + vec3(0.05, 0.16, 0.19) * (1.0 - frost) * (lamp * 0.5 + open_sky * 0.6);
-	float spark = pow(max(dot(reflect(-view, wn), normalize(vec3(0.5 - at.x * 0.0, 0.55, 0.65))), 0.0), 60.0);
-	glow += (lamplight * lamp * 1.6 + sky_horizon * open_sky) * (spark * 1.2 + 0.22 * pow(1.0 - nv, 4.0));
+	vec3 back = reflect(-view, wn);
+	float spark = pow(max(dot(back, normalize(vec3(0.45, 0.60, 0.65))), 0.0), 40.0) + pow(max(dot(back, normalize(vec3(-0.55, 0.45, -0.60))), 0.0), 40.0) + 0.5 * pow(max(back.y, 0.0), 6.0);
+	glow += (lamplight * lamp * 1.6 + sky_horizon * open_sky) * (spark * 0.9 + 0.35 * pow(1.0 - nv, 4.0));
 	NORMAL = n;
 	Lit o = estate(albedo, n, 0.12 + 0.35 * frost, 0.0, open_sky, glow, VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);
 	ESTATE_DONE(o);
