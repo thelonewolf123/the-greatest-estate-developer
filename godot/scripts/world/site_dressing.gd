@@ -57,15 +57,63 @@ func all(list: Array) -> void:
 	for q: Array in list: place(q[0], q[1], q[2], q[3] if q.size() > 3 else 0.0, q[4] if q.size() > 4 else 1.0, q[5] if q.size() > 5 else 0.0)
 
 
-## Draw everything placed so far. Small things vanish at `near`, big ones at `far`.
+## Draw everything placed so far. Small things vanish at `near`, big ones at `far`. What is under
+## three metres is baked together by the cell, so a yard full of barrels and stools is two draws.
 func flush(near := 45.0, far := 95.0) -> void:
+	var yards := {}
 	for key: String in _lists:
 		var id := key.get_slice("|", 0)
 		var shape := EstateSkin.mesh(id)
 		if shape == null: continue
+		var places: Array = _lists[key]
 		var big := shape.get_aabb().get_longest_axis_size()
-		EstateSkin.scatter(self, id, _lists[key], near if big < 1.0 else far if big < 5.0 else far * 2.2, big > .9)
+		if big < 3.4 and places.size() < 5:
+			var yard := key.trim_prefix(id) + ("|small" if big < 1.0 else "")
+			if not yards.has(yard): yards[yard] = []
+			for at: Transform3D in places: yards[yard].append([shape, at])
+		else: EstateSkin.scatter(self, id, places, near if big < 1.0 else far if big < 5.0 else far * 2.2, big > .9)
+	for yard: String in yards:
+		var small := yard.ends_with("small")
+		var node := MeshInstance3D.new()
+		node.mesh = _one(yards[yard])
+		node.material_override = EstateSkin.material()
+		node.visibility_range_end = (near if small else far * .62) + CELL * .5         # measured from the middle of the cell
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if small else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(node)
 	_lists.clear()
+
+
+## Many meshes [mesh, transform] as one. (SurfaceTool can't carry the baked light along.)
+static func _one(list: Array) -> ArrayMesh:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colours := PackedColorArray()
+	var light := PackedByteArray()
+	var index := PackedInt32Array()
+	for q: Array in list:
+		var at: Transform3D = q[1]
+		var from: Array = (q[0] as Mesh).surface_get_arrays(0)
+		var first := points.size()
+		points.append_array(at * (from[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		normals.append_array(Transform3D(at.basis.orthonormalized(), Vector3.ZERO) * (from[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+		uvs.append_array(from[Mesh.ARRAY_TEX_UV])
+		colours.append_array(from[Mesh.ARRAY_COLOR])
+		light.append_array(from[Mesh.ARRAY_CUSTOM0])
+		var its: PackedInt32Array = from[Mesh.ARRAY_INDEX]
+		for i in its.size(): its[i] += first
+		index.append_array(its)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_CUSTOM0] = light
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	return mesh
 
 
 ## Baked trees and bushes that would stand in the way.
