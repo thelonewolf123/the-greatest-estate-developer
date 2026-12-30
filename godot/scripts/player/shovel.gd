@@ -16,6 +16,7 @@ var skeleton: Skeleton3D
 var what := "SteelShovel"                ## which shovel: "Shovel" or "SteelShovel"
 var packed := false: set = pack           ## true: no shovel anywhere, he is empty-handed
 var stride := 0.0
+var cock := -.48                          ## the left wrist, cocked so that the fingers come over the shaft towards him
 var guard_ := 0.0                         ## 1 while he blocks with the shaft
 var rig: Skeleton3D                       ## the first-person arms
 var _root: Node3D
@@ -37,12 +38,12 @@ var KEYS := {
 	"rest": [Vector3(.200, -.195, -.475), Vector3(-.80, .04, -.60), .407, Vector3(-.05, -1, 0), Vector3(-.51, -.85, .09)],
 	"run": [Vector3(.215, -.212, -.455), Vector3(-.82, .20, -.54), .412, Vector3(0, -1, 0), Vector3(-.51, -.85, .09)],
 	"lift": [Vector3(.215, -.200, -.445), Vector3(-.44, .70, -.56), .390, Vector3(.80, .10, .40), Vector3(-.80, -.60, .30)],
-	"strike": [Vector3(.150, -.092, -.460), Vector3(-.23, -.29, -.93), .396, Vector3(.20, -.97, .05), Vector3(-.51, -.85, .09)],
+	"strike": [Vector3(.128, -.050, -.630), Vector3(-.23, -.29, -.93), .396, Vector3(.20, -.97, .05), Vector3(-.51, -.85, .09)],
 	"guard": [Vector3(.200, -.190, -.460), Vector3(-.74, .42, -.52), .480, Vector3(.10, -1, .10), Vector3(-.75, -.62, .23)],
 }
 const SWORD_POS := Vector3(.21, -.215, -.46)
 const SWORD_DIR := Vector3(-.30, .62, -.72)
-const MODEL_FOV := 56.0                   ## the lens the arms are drawn with
+const MODEL_FOV := 61.0                   ## the lens the arms are drawn with
 const LEAN := Vector3(0, -.03, -.17)
 
 
@@ -156,7 +157,7 @@ func pose_raw(phase: float, speed: float, delta: float, air := false) -> void:
 	if sword:
 		Hands.reach(rig, "L", Vector3(.30, .95, .05), Basis(), Vector3(0, -1, -.3))
 	else:
-		_reach("L", fist + along * float(key[2]), along, to.basis * (key[4] as Vector3))
+		_reach("L", fist + along * float(key[2]), along, to.basis * (key[4] as Vector3), cock)
 	Hands.clasp(rig, "L")
 
 
@@ -168,7 +169,7 @@ static func _blend(a: Array, b: Array, w: float) -> Array:
 
 
 ## Nobody sees the shoulders, so one that is too far away simply comes along.
-func _reach(side: String, grip: Vector3, x: Vector3, pole: Vector3) -> void:
+func _reach(side: String, grip: Vector3, x: Vector3, pole: Vector3, roll := 0.0) -> void:
 	var i := rig.find_bone("upper_arm_" + side)
 	var s := rig.get_bone_global_pose(i)
 	var far := s.origin.distance_to(grip) - .50 * _size
@@ -177,7 +178,7 @@ func _reach(side: String, grip: Vector3, x: Vector3, pole: Vector3) -> void:
 		far = s.origin.distance_to(grip) - .50 * _size
 		s.origin += (grip - s.origin).normalized() * far
 		rig.set_bone_global_pose(i, s)
-	Hands.hold(rig, side, grip, x, pole, 1.0, _size, true)
+	Hands.hold(rig, side, grip, x, pole, 1.0, _size, true, roll)
 
 
 ## Swap the shovel for the sword in Lloyd's hands (open world, first person).

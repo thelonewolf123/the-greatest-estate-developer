@@ -49,6 +49,7 @@ func _ready() -> void:
 	sh._fit(eye)
 	if A.has("sword"): sh._arm_with(true)
 	if A.has("block"): sh.guard_ = 1.0
+	if A.has("cock"): sh.cock = deg_to_rad(float(A.cock))
 	if A.has("up"): sh._up = float(A.up)
 	if A.has("clasp"):
 		var v: Array = Array((A.clasp as String).split_floats(","))
@@ -59,6 +60,8 @@ func _ready() -> void:
 			sh.KEYS[k][0] = Vector3(v[0], v[1], v[2])
 			sh.KEYS[k][1] = Vector3(v[3], v[4], v[5])
 			if v.size() > 6: sh.KEYS[k][2] = v[6]
+			if v.size() > 9: sh.KEYS[k][3] = Vector3(v[7], v[8], v[9])
+			if v.size() > 12: sh.KEYS[k][4] = Vector3(v[10], v[11], v[12])
 	if A.has("rod"):                      # a plain bar of that radius in place of the tool, to judge the fit
 		var rod := MeshInstance3D.new()
 		var c := CylinderMesh.new()

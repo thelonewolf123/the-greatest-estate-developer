@@ -60,7 +60,8 @@ static func frame(x: Vector3, y: Vector3) -> Basis:
 
 
 ## Bring a fist round a shaft at `grip` running along `x` (the hand's X axis). Elbow leans towards `pole`.
-static func hold(sk: Skeleton3D, side: String, grip: Vector3, x: Vector3, pole: Vector3, w := 1.0, k := 1.0, fitted := false) -> void:
+## roll: how far the wrist is cocked back (+) or in, round the shaft, in radians.
+static func hold(sk: Skeleton3D, side: String, grip: Vector3, x: Vector3, pole: Vector3, w := 1.0, k := 1.0, fitted := false, roll := 0.0) -> void:
 	var u := sk.find_bone("upper_arm_" + side)
 	var s := sk.get_bone_global_pose(u).origin
 	var f := (grip - s + Vector3(0, -.15, 0)).normalized()
@@ -70,7 +71,7 @@ static func hold(sk: Skeleton3D, side: String, grip: Vector3, x: Vector3, pole: 
 	var slant := Basis(Vector3.BACK, deg_to_rad(CLASP.tilt) * (1.0 if side == "R" else -1.0)) if fitted else Basis()
 	x = x.normalized()
 	for i in 4:
-		h = frame(x, f) * slant
+		h = Basis(x, roll) * frame(x, f) * slant
 		wrist = grip - h * (at * k)
 		f = (f + (wrist - elbow(sk, side, wrist, pole)).normalized()).normalized()
 	reach(sk, side, wrist, h, pole, w)
@@ -98,7 +99,7 @@ static func reach(sk: Skeleton3D, side: String, wrist: Vector3, h: Basis, pole: 
 	var u := sk.get_bone_global_pose(ui)
 	var ub := u.basis.orthonormalized()
 	var aim := Basis(Quaternion(ub.y, (e - u.origin).normalized())) * ub
-	sk.set_bone_global_pose(ui, Transform3D(ub.slerp(aim, w), u.origin))
+	sk.set_bone_global_pose(ui, Transform3D(ub.slerp(aim.orthonormalized(), w), u.origin))
 	var f := sk.get_bone_global_pose(fi)
 	var fb := f.basis.orthonormalized()
 	var fy := (wrist - f.origin).normalized()
@@ -108,7 +109,7 @@ static func reach(sk: Skeleton3D, side: String, wrist: Vector3, h: Basis, pole: 
 	aim = Basis(fy, turn * .55) * aim
 	sk.set_bone_global_pose(fi, Transform3D(fb.slerp(aim.orthonormalized(), w), f.origin))
 	var hp := sk.get_bone_global_pose(hi)
-	sk.set_bone_global_pose(hi, Transform3D(hp.basis.orthonormalized().slerp(h, w), hp.origin))
+	sk.set_bone_global_pose(hi, Transform3D(hp.basis.orthonormalized().slerp(h.orthonormalized(), w), hp.origin))
 
 
 ## Middle of a shaft held in this hand.
