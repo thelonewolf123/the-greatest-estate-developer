@@ -4,6 +4,7 @@ extends RefCounted
 ## walls, roofs, furniture and clutter, so a whole house is a single draw.
 const DIR := "res://assets/textures/estate/"
 const MESHES := "res://assets/models/estate/"
+const LATER := "res://assets/models/later/"
 
 static var _stacks := {}
 static var _shared: ShaderMaterial
@@ -65,10 +66,21 @@ static func room(id: String, sun := false) -> ShaderMaterial:
 	return _rooms[key]
 
 
+## What a player can only reach a while after the start lies in LATER, which the web build downloads behind the
+## title screen (ExtraPacks). Until then such a thing is null; await_later says when to ask again.
 static func mesh(id: String) -> Mesh:
 	if not _meshes.has(id):
-		_meshes[id] = load(MESHES + id + ".res") if ResourceLoader.exists(MESHES + id + ".res") else null
+		for d: String in [MESHES, LATER]:
+			if ResourceLoader.exists(d + id + ".res"): _meshes[id] = load(d + id + ".res"); break
+		if not _meshes.has(id):
+			if still_coming(): return null
+			_meshes[id] = null
 	return _meshes[id]
+
+
+static func still_coming() -> bool:
+	var packs := ExtraPacks.instance()
+	return packs != null and (packs.base != "" or OS.has_feature("web")) and not packs.loaded.has("later.pck") and not packs.failed.has("later.pck")
 
 
 ## Put one thing in the world. `far` is where it stops being drawn.

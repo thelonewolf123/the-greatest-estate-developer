@@ -20,6 +20,7 @@ var street_mats: Array[ShaderMaterial] = []   ## [Market Street and square, ever
 var street_lamps: Array[OmniLight3D] = []
 var lantern_views: Array = []                 ## per street lamp: [lit, dark]
 var chimneys: Array[Vector3] = []
+var _unfurnished: Array = []                  ## rooms still being downloaded, see _inside
 var fronts: Array = []                        ## ordinary houses: [where, its upstairs front windows as [x, y, z], its number]
 var _materials := {}
 var _smoke: Array[CPUParticles3D] = []
@@ -37,6 +38,7 @@ func _ready() -> void:
 		_house(b[0], b[3], b[4], absi(int(b[1]*13+b[2]*31)), n)
 		n += 1
 	frame = Transform3D.IDENTITY
+	if _unfurnished.size() and ExtraPacks.instance(): ExtraPacks.instance().pack_loaded.connect(_rooms_arrived)
 	_fortifications()
 	_streets()
 	_residents()
@@ -147,17 +149,12 @@ func _dress(kind: String, w: float, d: float, seed: int, index: int, floors: int
 	far.visibility_range_begin = NEAR+reach
 	var shade := EstateSkin.put(self,id+"_shade",at,130.0,null,true)
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	var inside := EstateSkin.put(self,room+"_in",at,ROOM+reach,EstateSkin.room(room+"_in"),false)
-	if inside:
-		inside.layers = 2
-		for s in inside.mesh.get_meta("solids",[]):
-			_solid(Vector3(s[0][0]*wide,s[0][1],s[0][2]),Vector3(s[1][0],s[1][1],s[1][2]))
-		if kind == "manor":
-			var chamber := LloydRoom.new()
-			chamber.transform = at
-			add_child(chamber)
-		var top := float(inside.mesh.get_meta("ceiling",99.0))
-		if top < floors*3.6-.3: _solid(Vector3(0,top+.1,0),Vector3(w,.2,d),0,lids)
+	var there := [room+"_in",at,ROOM+reach,wide,floors*3.6-.3,Vector2(w,d),door,frame]
+	if not _inside(there) and EstateSkin.still_coming(): _unfurnished.append(there+[_shut(d,door)])
+	if kind == "manor":
+		var chamber := LloydRoom.new()
+		chamber.transform = at
+		add_child(chamber)
 	# From further off the open door shows only a dark hall.
 	var dark := EstateSkin.put(self,"dark_door",frame*Transform3D(Basis.from_scale(Vector3(door/1.22,1,1)),Vector3(0,0,d*.5-.30)),NEAR+reach+90,null,false)
 	if dark: dark.visibility_range_begin = ROOM+reach-1.0
@@ -165,6 +162,37 @@ func _dress(kind: String, w: float, d: float, seed: int, index: int, floors: int
 		var s: Array = near.mesh.get_meta("smoke")
 		chimneys.append(at*Vector3(s[0],s[1],s[2]))
 	_signs(kind,w,d,door,style)
+
+
+## Walls, furniture and light of a room. False while its mesh is still being downloaded.
+func _inside(q: Array) -> bool:
+	var inside := EstateSkin.put(self,q[0],q[1],q[2],EstateSkin.room(q[0]),false)
+	if inside == null: return false
+	inside.layers = 2
+	var here := frame
+	frame = q[7]
+	for s in inside.mesh.get_meta("solids",[]):
+		_solid(Vector3(s[0][0]*q[3],s[0][1],s[0][2]),Vector3(s[1][0],s[1][1],s[1][2]))
+	var top := float(inside.mesh.get_meta("ceiling",99.0))
+	if top < q[4]: _solid(Vector3(0,top+.1,0),Vector3(q[5].x,.2,q[5].y),0,lids)
+	frame = here
+	return true
+
+
+## A house whose rooms haven't arrived yet keeps its door barred, with the dark hall behind it.
+func _shut(d: float, door: float) -> StaticBody3D:
+	var bar := StaticBody3D.new()
+	_solid(Vector3(0,1.4,d*.5-.1),Vector3(door*2,2.8,.2),0,bar)
+	EstateSkin.put(bar,"dark_door",frame*Transform3D(Basis.from_scale(Vector3(door/1.22,1,1)),Vector3(0,0,d*.5-.05)),40,null,false)
+	add_child(bar)
+	return bar
+
+
+func _rooms_arrived(_pack := "") -> void:
+	for q: Array in _unfurnished.duplicate():
+		if not _inside(q): continue
+		q[8].queue_free()
+		_unfurnished.erase(q)
 
 
 func _paint(seed: int, washed: bool) -> ShaderMaterial:
