@@ -88,6 +88,11 @@ func _ready() -> void:
 			if weather != null: weather.show_rain(r > 0, 5.0 if i == 0 else .07)
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
+		if "pace" in args:                    # what a frame costs here: for comparing one shader with another
+			var many := 14
+			var t1 := Time.get_ticks_usec()
+			for i in many: await RenderingServer.frame_post_draw
+			print("PACE %s %.0f ms a frame" % [k, (Time.get_ticks_usec() - t1) / 1000.0 / many])
 		var name_ := "%s/%s_%s%s.png" % [out, k, str(h).replace(".", "_"), "_rain" if r > 0 else ""]
 		get_viewport().get_texture().get_image().save_png(name_)
 		print("SHOT %s  %d ms  draws %d  prims %d" % [name_, Time.get_ticks_msec() - t0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])

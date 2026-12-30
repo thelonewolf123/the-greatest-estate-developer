@@ -48,6 +48,57 @@ void read(int k, vec2 p, vec2 dx, vec2 dy, float far, out vec3 c, out vec4 r) {
 	}
 }
 
+// Rock in one direction, at three sizes: buttresses, blocks, and close by the grain. b is how it leans.
+void rock_side(vec2 p, vec2 dx, vec2 dy, float close, out vec3 c, out vec4 r) {
+	const mat2 T = mat2(vec2(0.83, 0.56), vec2(-0.56, 0.83));
+	vec2 m = T * p / 13.0 + 0.37, mx = T * dx / 13.0, my = T * dy / 13.0;
+	vec4 mid = textureGrad(reliefs, vec3(m, 13.0), mx, my);
+	vec4 wide = textureGrad(reliefs, vec3(p / 37.0 + 0.3, 13.0), dx / 37.0, dy / 37.0);
+	c = lin(textureGrad(skins, vec3(m, 13.0), mx, my).rgb) * 0.55 + lin(textureGrad(skins, vec3(p / 37.0 + 0.3, 13.0), dx / 37.0, dy / 37.0).rgb) * 0.45;
+	vec2 b = (wide.xy - 0.5) * 0.50 + ((mid.xy - 0.5) * T) * 0.40;
+	r = vec4(0.0, 0.0, mid.z, 0.35 + 0.65 * wide.w * mid.w);
+	if (close > 0.0) {
+		float full = min(close, 1.0);
+		vec4 near = textureGrad(reliefs, vec3(p / 5.0, 13.0), dx / 5.0, dy / 5.0);
+		c = mix(c, lin(textureGrad(skins, vec3(p / 5.0, 13.0), dx / 5.0, dy / 5.0).rgb), full * 0.6);
+		b += (near.xy - 0.5) * 0.42 * full;
+		r.w *= mix(1.0, near.w, full * 0.8);
+		r.z = mix(r.z, near.z, full);
+		if (close > 1.0) {                    // underfoot: the grain itself
+			vec2 g = T * p / 1.7 + 0.61, gx = T * dx / 1.7, gy = T * dy / 1.7;
+			vec4 grain = textureGrad(reliefs, vec3(g, 13.0), gx, gy);
+			vec3 speckled = lin(textureGrad(skins, vec3(g, 13.0), gx, gy).rgb);
+			float k = min(close - 1.0, 1.0);
+			c *= mix(vec3(1.0), clamp(speckled / 0.155, 0.35, 1.9), 0.55 * k);
+			b += ((grain.xy - 0.5) * T) * 0.36 * k;
+			r.w *= mix(1.0, grain.w, 0.7 * k);
+		}
+	}
+	r.xy = clamp(b + 0.5, 0.05, 0.95);
+}
+
+// Rock is laid on from the two sides it faces most, so that it never stretches, whichever way the ground leans.
+void rock(vec3 up, vec3 pos, vec3 n, float away, out vec3 c, out vec4 r, out vec3 nn) {
+	vec3 q = abs(up), ax = dFdx(at), ay = dFdy(at);
+	float close = 2.0 - smoothstep(9.0, 22.0, away) - smoothstep(28.0, 75.0, away);     // 2 underfoot, 1 across the road, 0 far off
+	int first = q.x > q.y ? (q.x > q.z ? 0 : 2) : (q.y > q.z ? 1 : 2);
+	int last = q.x < q.y ? (q.x < q.z ? 0 : 2) : (q.y < q.z ? 1 : 2);
+	int second = 3 - first - last;
+	vec2 w = q[second] < 0.5 ? vec2(1.0, 0.0) : pow(clamp((vec2(q[first], q[second]) - 0.5) / 0.5, 0.0, 1.0), vec2(2.0));
+	w /= w.x + w.y;
+	vec2 p1 = first == 0 ? vec2(at.z, -at.y) : first == 1 ? at.xz : vec2(at.x, -at.y);
+	rock_side(p1, first == 0 ? vec2(ax.z, -ax.y) : first == 1 ? ax.xz : vec2(ax.x, -ax.y), first == 0 ? vec2(ay.z, -ay.y) : first == 1 ? ay.xz : vec2(ay.x, -ay.y), close, c, r);
+	nn = bump(n, pos, p1, r.xy * 2.0 - 1.0);
+	if (w.y > 0.02) {
+		vec2 p2 = second == 0 ? vec2(at.z, -at.y) : second == 1 ? at.xz : vec2(at.x, -at.y);
+		vec3 c2; vec4 r2;
+		rock_side(p2 + 11.3, second == 0 ? vec2(ax.z, -ax.y) : second == 1 ? ax.xz : vec2(ax.x, -ax.y), second == 0 ? vec2(ay.z, -ay.y) : second == 1 ? ay.xz : vec2(ay.x, -ay.y), close, c2, r2);
+		nn = normalize(nn * w.x + bump(n, pos, p2, r2.xy * 2.0 - 1.0) * w.y);
+		c = c * w.x + c2 * w.y;
+		r = r * w.x + r2 * w.y;
+	}
+}
+
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	vec3 up = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
@@ -102,39 +153,51 @@ void fragment() {
 	}
 	float far = smoothstep(9.0, 60.0, away);
 	vec2 p = at.xz;
-	if (steep > 0.30) { vec3 q = abs(up); p = q.x > q.z ? vec2(at.z, -at.y) : vec2(at.x, -at.y); }
 	vec2 dx = dFdx(at.xz), dy = dFdy(at.xz);
-	if (steep > 0.30) { vec3 ax = dFdx(at), ay = dFdy(at), q = abs(up); dx = q.x > q.z ? vec2(ax.z, -ax.y) : vec2(ax.x, -ax.y); dy = q.x > q.z ? vec2(ay.z, -ay.y) : vec2(ay.x, -ay.y); }
-	vec3 c; vec4 r;
-	read(a, p, dx, dy, far, c, r);
-	c = lin(c);
+	vec3 lie = cross(dFdy(at), dFdx(at));       // how the land really lies here: its smoothed normal can be far off at the lip of a bank
+	lie = normalize(lie * sign(lie.y) / max(length(lie), 1e-9) * 1.2 + up);
+	vec3 q = abs(lie);
+	if (max(q.x, q.z) > q.y) {
+		vec3 ax = dFdx(at), ay = dFdy(at);
+		bool east = q.x > q.z;
+		p = east ? vec2(at.z, -at.y) : vec2(at.x, -at.y);
+		dx = east ? vec2(ax.z, -ax.y) : vec2(ax.x, -ax.y); dy = east ? vec2(ay.z, -ay.y) : vec2(ay.x, -ay.y);
+	}
 	vec3 green = meadow(broad, near_);
-	if (a == 0) c *= green; else if (a == 6) { c = vec3(0.70, 0.74, 0.80) * (0.9 + 0.2 * n1); r = mix(r, vec4(0.5, 0.5, 0.7, 1.0), 0.75); }
+	float calm = 1.0 - smoothstep(30.0, 140.0, away) * 0.75;
+	vec3 rc = vec3(0.0), rn = n; vec4 rr = vec4(0.5, 0.5, 0.9, 1.0);
+	if (a == 5 || (b == 5 && wb > -0.5)) {    // cliffs: broad beds, runs of damp, turf on the ledges
+		rock(lie, VERTEX, n, away, rc, rr, rn);
+		float bed = texture(clouds_, vec2(broad.b * 0.35 + 0.3, at.y / 38.0 + near_.r * 0.16)).g;
+		float run = texture(clouds_, vec2((q.x > q.z ? at.z : at.x) / 17.0 + near_.g * 0.12, at.y / 95.0)).r;
+		rc *= (0.66 + 0.55 * bed) * mix(vec3(1.0), vec3(1.10, 1.0, 0.88), broad.a) * mix(vec3(1.10), vec3(0.62, 0.60, 0.58), smoothstep(0.50, 0.74, run) * (1.0 - up.y));
+		float ledge = smoothstep(0.80, 0.93, up.y + (n1 - 0.5) * 0.25) * (1.0 - smoothstep(38.0, 62.0, at.y + n1 * 14.0));
+		rc = mix(rc, vec3(0.075, 0.085, 0.030) * green, ledge * 0.8);
+	}
+	vec3 c = rc; vec4 r = rr;
+	vec3 lean = rn;
+	if (a != 5) {
+		read(a, p, dx, dy, far, c, r);
+		c = lin(c);
+		if (a == 0) c *= green; else if (a == 6) { c = vec3(0.70, 0.74, 0.80) * (0.9 + 0.2 * n1); r = mix(r, vec4(0.5, 0.5, 0.7, 1.0), 0.75); }
+		lean = bump(n, VERTEX, p, (r.xy * 2.0 - 1.0) * calm);
+	}
 	if (wb > -0.5 && b != a) {
-		vec3 c2; vec4 r2;
-		read(b, p, dx, dy, far, c2, r2);
-		c2 = lin(c2);
-		if (b == 0) c2 *= green; else if (b == 6) { c2 = vec3(0.70, 0.74, 0.80); r2 = mix(r2, vec4(0.5, 0.5, 0.7, 1.0), 0.75); }
+		vec3 c2 = rc, lean2 = rn; vec4 r2 = rr;
+		if (b != 5) {
+			read(b, p, dx, dy, far, c2, r2);
+			c2 = lin(c2);
+			if (b == 0) c2 *= green; else if (b == 6) { c2 = vec3(0.70, 0.74, 0.80); r2 = mix(r2, vec4(0.5, 0.5, 0.7, 1.0), 0.75); }
+			lean2 = bump(n, VERTEX, p, (r2.xy * 2.0 - 1.0) * calm);
+		}
 		float soft = a + b == 5 ? 0.42 : mid < 5.0 ? 0.24 : 0.10;                 // bare earth and trodden path are one thing, wearing into each other
 		float t = smoothstep(-soft, soft, (wb - wa) * 0.9 + (r2.w - r.w) * 0.16 + 0.02);
-		c = mix(c, c2, t); r = mix(r, r2, t);
+		c = mix(c, c2, t); r = mix(r, r2, t); lean = normalize(mix(lean, lean2, t));
 		if (t > 0.5) a = b;
-	}
-	if (a == 5) {                             // cliffs: broad beds and stains, so mountains keep their shape far off
-		vec3 wide = texture(skins, vec3(p / 34.0 + 0.3, 13.0)).rgb;
-		vec4 wr = texture(reliefs, vec3(p / 34.0 + 0.3, 13.0));
-		float bed = texture(clouds_, vec2(broad.b * 0.35 + 0.3, at.y / 38.0 + near_.r * 0.16)).g;
-		c = mix(c, lin(wide), 0.45) * (0.70 + 0.55 * bed) * mix(vec3(1.0), vec3(1.10, 1.0, 0.88), broad.a);
-		r.xy += (wr.xy - 0.5) * 1.1;
-		r.w *= 0.55 + 0.6 * wr.w;
-		// lichen and turf on ledges
-		float ledge = smoothstep(0.80, 0.93, up.y + (n1 - 0.5) * 0.25) * (1.0 - smoothstep(38.0, 62.0, at.y + n1 * 14.0));
-		c = mix(c, vec3(0.075, 0.085, 0.030) * green, ledge * 0.8);
 	}
 	if (a == 3) { c = c * vec3(1.62, 1.42, 1.22) + vec3(0.016, 0.012, 0.007); r.w = mix(r.w, 0.8, 0.5); }          // trodden ground is dusty and pale
 	if (a == 2) c = c * 1.45 + vec3(0.010, 0.007, 0.004);
-	float calm = 1.0 - smoothstep(30.0, 140.0, away) * (a == 5 ? 0.2 : 0.75);
-	n = bump(n, VERTEX, p, (r.xy * 2.0 - 1.0) * calm * vec2(1.0, 1.0));
+	n = lean;
 	if (rut > 0.01) {                         // pressed in, darker and damper
 		n = normalize(n + (VIEW_MATRIX * vec4(sides.x, 0.0, sides.y, 0.0)).xyz);
 		c *= 1.0 - 0.32 * rut;

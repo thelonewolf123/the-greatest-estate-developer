@@ -66,6 +66,15 @@ void fragment() {
 		rough = 0.95;                          // dull towards the sky, or a crown goes milky
 		// Each leaf was painted with its own tilt; let the light feel it.
 		float tip = (c.g - 0.42) * 2.6;
+		vec2 cell = UV * vec2(4.0, 3.0);
+		if (cell.y < 1.0 || cell.y >= 2.0 || (cell.x >= 1.0 && cell.x < 2.0)) {
+			// A spray is a cushion of leaves, not a board: round to the light, dark towards its twig and between its leaves.
+			vec2 q = fract(cell) - 0.5;
+			n = bump(n, VERTEX, UV, q * 1.25);
+			float deep = smoothstep(0.62, 0.05, q.y + 0.5 - abs(q.x) * 0.35);
+			ao *= mix(0.42, 1.12, deep) * mix(0.55, 1.10, smoothstep(0.18, 0.50, c.g));
+			albedo *= mix(vec3(0.80, 0.86, 0.84), vec3(1.14, 1.08, 0.94), speck(floor(at.xz * 2.3 + at.y * 1.7)));
+		}
 		n = normalize(n + vec3(tip * 0.5, tip, tip * 0.3) * 0.55);
 		albedo += albedo * bloom * pale * 0.6;
 	} else {

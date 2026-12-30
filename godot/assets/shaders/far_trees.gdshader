@@ -38,7 +38,11 @@ void fragment() {
 	vec3 n = normalize(right_ * side * 1.5 + vec3(0.0, high * 1.1 - 0.15, 0.0) + fw * 0.62);
 	n = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	NORMAL = n;
-	Lit o = estate(lin(c.rgb) * mood, n, 0.9, 0.0, 0.55 + 0.45 * high, vec3(0.0), VERTEX, VIEW, INV_VIEW_MATRIX, 0.35);
+	// The gaps between the sprays go dark, as they do on the trees near by.
+	vec3 leaf = lin(c.rgb);
+	float lit = smoothstep(0.02, 0.16, dot(leaf, vec3(0.30, 0.59, 0.11)));
+	n = normalize(n + (VIEW_MATRIX * vec4(0.0, lit * 0.7 - 0.45, 0.0, 0.0)).xyz);
+	Lit o = estate(leaf * mix(0.42, 1.0, lit) * mood, n, 0.9, 0.0, (0.38 + 0.50 * high) * mix(0.55, 1.0, lit), vec3(0.0), VERTEX, VIEW, INV_VIEW_MATRIX, 0.28);
 	ESTATE_DONE(o);
 }
 #include "estate_light_pass.gdshaderinc"
