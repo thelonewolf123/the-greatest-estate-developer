@@ -84,8 +84,8 @@ export default {
     intro_scene: 'talk',
     intro_with: 'javier',
     plan: [
-      ['stake', 'Read the red notices', [[-18.4, 4.4], [-10.3, -0.4], [-12.0, -3.3]], 3],
-      ['stake', 'Look in the mirror', [[-15.4, -3.2]]],
+      ['stake', 'Read the red notices', [[-18.1, 4.9], [-10.0, -3.1], [-11.9, 5.6]], 3],
+      ['stake', 'Look in the mirror', [[-15.4, -2.9]]],
     ],
     floor: 9.6,
     work: [

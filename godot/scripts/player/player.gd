@@ -252,7 +252,7 @@ func _process(delta: float) -> void:
 		shovel.pose(self,swing_time/swing_length if swing_length>0 else 0.0,delta)
 		if building(): shovel.visible = false
 		# The novel's Lloyd wakes up empty-handed; the shovel comes with work.
-		shovel.packed = Game.mode == "novel" and Game.story != null and str(Game.story.current().get("id", "")) in ["seoul", "road", "meet"]
+		shovel.packed = Game.mode == "novel" and Game.story != null and str(Game.story.current().get("id", "")) in ["seoul", "road", "hall"]
 	_animate_body(delta)
 	_regen(delta)
 	if not input_locked:
