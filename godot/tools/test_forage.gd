@@ -32,6 +32,10 @@ func nearest_of(kind: String, at: Vector3) -> int:
 	return best
 
 func _ready() -> void:
+	# This test drives the camp campaign (quest c2_store, the woodcutter, the settlement).
+	# The Dec 24 rebuild (2397c22) took that campaign out, so there is nothing left to test.
+	if not get_tree().root.get_node("Data").quests.any(func(q): return q.get("id") == "c2_store"):
+		print("SKIP camp campaign removed in 2397c22"); get_tree().quit(0); return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	G = get_tree().root.get_node("Game")
 	G.use_test_save_root("test_forage")

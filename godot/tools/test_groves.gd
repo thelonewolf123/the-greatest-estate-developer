@@ -11,6 +11,13 @@ func _ready() -> void:
 	Game.mode = "novel"
 	main.menus._start(true)
 	await frames(12)
+	# The novel opens on the Seoul prologue, which holds Lloyd still: start after it.
+	main.story.debug_jump("contract")
+	for c in main.get_children():
+		if c is PrologueSet: c._show(false)
+	for i in 400:
+		if not main.dialogue.is_open() and not main.player.input_locked: break
+		Input.action_press("advance"); await frames(2); Input.action_release("advance"); await frames(4)
 	var groves = main.get_node("GroveWalk")
 	var trail = main.get_node("Wayfinding")
 	main.rig.first_person = false
