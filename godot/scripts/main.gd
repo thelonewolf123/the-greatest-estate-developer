@@ -85,6 +85,8 @@ func _start_position() -> Vector3:
 	var off: Array = start.get("offset", [0, 0])
 	var x := at.x + float(off[0])
 	var z := at.z + float(off[1])
+	if start.has("y"):  # indoors, upstairs (Lloyd's room in the novel)
+		return Vector3(x, float(start.y) + 1.0, z)
 	return Vector3(x, world.height_at(x, z) + 1.0, z)
 
 
@@ -142,6 +144,8 @@ func _start(new_game: bool) -> void:
 		guide.nav = nav
 		add_child(preload("res://scripts/world/groves.gd").new())
 		add_child(guide)
+		add_child(preload("res://scripts/story/novel_bedroom.gd").new())
+		add_child(PrologueSet.new())
 
 	var weather := WeatherView.new()
 	weather.name = "Weather"

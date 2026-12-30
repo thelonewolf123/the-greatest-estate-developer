@@ -42,7 +42,7 @@ func _ready() -> void:
 				push_error("Lake Capua is unreachable")
 				get_tree().quit(1)
 				return
-		if int(quest.cue) <= cue or not main.nav.is_walkable(destination) or main.nav.find_path(previous, destination).is_empty():
+		if int(quest.cue) < cue or not main.nav.is_walkable(destination) or main.nav.find_path(previous, destination).is_empty():
 			push_error("Unreachable or out-of-sequence quest " + str(quest.id))
 			get_tree().quit(1)
 			return
@@ -69,9 +69,9 @@ func _ready() -> void:
 	await f(2)
 	var ok: bool = e.workers==(120 if novel else 12) and e.soldiers==30 and e.cash>=0 and not Sim.world.flags.has("settlement")
 	if novel:
-		ok = ok and last == 55 and e.done.size() == 56 and e.get("farmland",false) and e.get("polluted",true) == false
+		ok = ok and last == Data.quests.size()-1 and e.done.size() == Data.quests.size() and e.get("farmland",false) and e.get("polluted",true) == false
 		main.menus._read_chapter("replay-1")
-		ok = ok and main.subtitles.is_busy() and int(G.state.quest_index) == 56
+		ok = ok and main.subtitles.is_busy() and int(G.state.quest_index) == Data.quests.size()
 		print("Novel ledger ", e.cash, " silver, ", e.workers, " workers, ", e.done.size(), " quests")
 	for key in G.Estate.COST:
 		var site = main.get_node("EstateProjects").ground.get_node_or_null(NodePath(key))

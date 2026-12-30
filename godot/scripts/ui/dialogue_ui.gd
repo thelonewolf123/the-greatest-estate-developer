@@ -270,7 +270,8 @@ func _show_line(index: int) -> void:
 		_body.remove_theme_color_override("default_color")
 	if _panel_sb != null:
 		_panel_sb.border_color = Color(SYSTEM_NAME_COLOR, 0.45) if system else Color("#ffffff22")
-	_set_backdrop(str(line.get("bg", "")))
+	var bg := str(line.get("bg", ""))
+	_set_backdrop("" if bg == "seoul" else bg)  # the Seoul room draws itself
 
 	var body_text := _format(str(line.get("text", "")), system)
 	_body.text = "[i]" + body_text + "[/i]" if thought else body_text

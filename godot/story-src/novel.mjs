@@ -139,20 +139,59 @@ const quests = rows.map((row,i)=>{
  return q
 })
 if(quests.length!==56||new Set(quests.map(q=>q.id)).size!==56)throw Error('Expected 56 distinct chapters')
+
+// --- Full scenes (story-src/novel/scenes-*.mjs) ------------------------------
+const scenes = {}
+for (const f of ['scenes-01','scenes-02-14','scenes-15-28','scenes-29-42','scenes-43-56'])
+  Object.assign(scenes, (await import(new URL('./novel/'+f+'.mjs', import.meta.url))).default)
+for (const q of quests) {
+  const sc = scenes[q.id]
+  if (!sc) continue
+  for (const k of ['intro','outro','quips','work','react']) if (sc[k]) q[k] = sc[k]
+  if (sc.after) q.after = sc.after
+  // A full scene is spoken by whoever is standing there, not as subtitles.
+  if (sc.outro) { delete q.outro_scene; delete q.outro_with }
+  if (sc.plan && !q.plan && !existing.has(q.id)) {
+    const n = sc.plan.length
+    q.type = 'project'
+    q.pause = 2
+    q.plan = sc.plan.map(([action,label,at,count],k) => {
+      const x = (k-(n-1)/2)*3
+      return [action, label, at ?? [x,0], count ?? 1, q.objective]
+    })
+  }
+  if (sc.floor) q.floor = sc.floor
+}
+for (const q of quests) if (q.work && q.plan && q.work.length > q.plan.length && !existing.has(q.id)) q.work = q.work.slice(0, q.plan.length)
+
+// The prologue in Seoul, before chapter 1, and Javier's entrance after it.
+const seoul = scenes.seoul
+for (const id of ['trash','fix','javier']) seoul.react[id] = [...seoul.react[id], ...seoul.after]
+const prologue = {id:'seoul', at:'manor', title:seoul.title, objective:'Read one more chapter', recap:'Kim Suho, an engineering student in Seoul, reads the end of a fantasy novel and falls asleep.',
+  cue:0, source_chapter:0, type:'reach', radius:999, intro:seoul.intro, outro:seoul.outro, react:seoul.react,
+  intro_scene:'cutscene', outro_scene:'cutscene', card:false}
+const road = quests[0]
+road.intro_scene = 'cutscene'
+road.outro_scene = 'cutscene'
+const meet = {id:'meet', at:'manor', title:'The household knight', objective:'Go downstairs. Javier is waiting',
+  recap:'Javier Asrahan, the knight in the book, is real, and he despises Lloyd.', cue:1, source_chapter:1,
+  type:'reach', radius:4, intro:[], outro:scenes.road.meet, outro_with:'javier'}
+
 const person=(name,model,appears,t,tint={})=>({name,model:'res://assets/models/citizens/'+model+'.glb',height:model==='javier'?1.92:1.76,greet:'Talk',tint,line:{s:name,t},appears})
 const people={
  baroness:person('Baroness','townsfolk',[{from:'road',at:'manor',offset:[4,1]},{from:'ceremony',at:'marez',offset:[4,1]},{from:'plans',at:'manor',offset:[4,1]}],'When did he start staying up to do the accounts?',{Tunic:'=#846589'}),
  foreman:person('Corps foreman','citizen_human',[{from:'safety',at:'yard',offset:[-4,3]},{from:'avenue',at:'east',offset:[-3,2]},{from:'shield',at:'seam',offset:[-4,3]},{from:'escape',at:'gate',offset:[-3,2]},{from:'footing',at:'ice',offset:[-3,2]},{from:'drain',at:'marez',offset:[-3,2]},{from:'flow',at:'filter',offset:[-3,2]}],'Count the men before you count the tools.',{Tunic:'=#a67141'}),
  lender:person('Creditor','citizen_human',[{from:'creditors',at:'court',offset:[4,2]}],'We were expecting a signature. He brought a ledger.',{Tunic:'=#344344'}),
 
- javier:person('Javier','javier',quests.map(q=>({from:q.id,at:q.at,offset:[2,1]})),'Shall I bring my sword or your measuring stick?'),
+ javier:person('Javier','javier',[...quests.map(q=>({from:q.id,at:q.at,offset:[2,1]})),{from:'meet',at:'manor',offset:[2,1]}],'Shall I bring my sword or your measuring stick?'),
  publican:person('Publican','citizen_human',[{from:'contract',at:'pub',offset:[-3,-2]}],'Pay first. Sit down second.',{Tunic:'=#784532'}),
  baron:person('Baron','citizen_human',[{from:'road',at:'manor',offset:[-3,1]},{from:'letters',at:'court',offset:[-2,2]},{from:'route',at:'manor',offset:[-3,1]},{from:'ceremony',at:'marez',offset:[-3,1]},{from:'plans',at:'manor',offset:[-3,1]}],'Show me how the figures add up, son.',{Tunic:'=#523669',Hair:'=#a9a4a1'})
 }
-const data={title:TITLE,start:{place:'manor',offset:[0,2],hour:8},setpieces:{},skills:SKILLS,
+const data={title:TITLE,start:{place:'manor',offset:[-13.4,1],hour:8,y:9.6},setpieces:{},skills:SKILLS,
  enemies:{...ENEMIES,newman:{...ENEMIES.newman,name:'Sir Neumann'},wild_ant:{...ENEMIES.wild_ant,name:'Beast ant'}},
  collectibles:COLLECTIBLES,kill_resources:{},resource_nodes:{},roamers:[],resources:{},kingdom:{name:'Frontera Estate',place:'manor'},villages:{},buildings:{},
- speakers:{Lloyd:'#ffcd86','Lloyd (thought)':'#ffcd86',Javier:'#b5d6ff',Narrator:'#d8d8e0',System:'#9cecff',Baron:'#ebc38b',Publican:'#cfa872'},
- cast,next:[],npcs:people,chapters:quests.map(q=>({id:'novel_'+q.cue,title:q.title,subtitle:'Novel • Chapter '+q.cue+' / 56',quests:[q]}))}
+ speakers:{Suho:'#e8e2d4','Suho (thought)':'#c9c2b4',Maid:'#e6c7b0',Baroness:'#e7b8d0',Ppodong:'#f0c48a',Bangul:'#e89ab0',Hamang:'#f2a5b8',Ruperlan:'#b59ad6','Viscount Lacona':'#d6a66a',Lloyd:'#ffcd86','Lloyd (thought)':'#ffcd86',Javier:'#b5d6ff',Narrator:'#d8d8e0',System:'#9cecff',Baron:'#ebc38b',Publican:'#cfa872'},
+ cast,next:[],npcs:people,chapters:[{id:'novel_0',title:prologue.title,subtitle:'Novel • Prologue',quests:[prologue]},
+  ...quests.map(q=>({id:'novel_'+q.cue,title:q.title,subtitle:'Novel • Chapter '+q.cue+' / 56',quests:q===road?[q,meet]:[q]}))]}
 writeFileSync(new URL('../data/story/novel.json',import.meta.url),JSON.stringify(data))
 console.log(quests.length,'chapters',quests.filter(q=>q.plan||existing.has(q.id)).length,'projects')
