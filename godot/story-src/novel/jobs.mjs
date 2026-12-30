@@ -205,4 +205,15 @@ export default [
   ],
   waiting: P('Settler Jonn', 'Still nine paces, my lord.'),
  },
+
+ ...[['ivy','Ivy','The cold nursery','orders',-7,7,'The baby sleeps in her mittens. Could you run a flue under the nursery?','She threw both mittens out of the cot last night.'],
+     ['otto','Otto','The baker’s floor','avenue',10,-6,'My dough won’t rise. Can we borrow the heat from the bread oven?','The dough rose so high we had to raise the shelf.']]
+ .map(([client,name,title,from,x,z,need,thanks])=>({
+   id:'warm_'+client,client,name,title,from,home:['lane',[x,z]],model:'villager',floor:true,
+   need,reward:{silver:12,note:'Change terms or hire help in the quest journal.'},
+   barks:[need],ask:[P(name,need),L('I’ll put your address in my ledger. We can settle up once the room is warm.')],
+   steps:[['attack','Dig the flue at '+name+'’s house',['lane',[x,z+1]],3,'Cut three channels beside the hearth.'],
+          ['stake','Seal the slabs and light the stove',['lane',[x+1,z+1]],1,'Test the floor before you collect.']],
+   waiting:P(name,'Still cold here. Is my address in the ledger?'),done:[P(name,thanks)],thanks
+ })),
 ]

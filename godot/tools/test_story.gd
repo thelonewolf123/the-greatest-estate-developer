@@ -51,6 +51,8 @@ func _ready() -> void:
 	print("Campaign route verified for ", Data.quests.size(), " quests")
 	var last := -1; var stuck := 0
 	for step in 4000:
+		var board := get_tree().get_first_node_in_group("site_board") as SiteBoard
+		if board and board.visible: board.accept()
 		if main.subtitles.is_busy():
 			Input.action_press("next_banter")
 			await f(2)
@@ -67,9 +69,12 @@ func _ready() -> void:
 	print("Q skills=", G.state.skills, " hp_max=", G.state.hp_max)
 	var e: Dictionary = Sim.world.flags.estate
 	await f(2)
-	var ok: bool = e.workers==(120 if novel else 12) and e.soldiers==30 and e.cash>=0 and not Sim.world.flags.has("settlement")
+	var ok: bool = e.workers==(120 if novel else 12) and e.soldiers==(80 if novel else 30) and e.cash>=0 and not Sim.world.flags.has("settlement")
 	if novel:
 		ok = ok and last == Data.quests.size()-1 and e.done.size() == Data.quests.size() and e.get("farmland",false) and e.get("polluted",true) == false
+		ok = ok and e.works.size() == 3 and e.sale.signed == 89 and e.history.has("escape")
+		ok = ok and Crowd.here.chapter() == 56 and Crowd.here._grown() == 1.0
+		print("Projects ",e.works.keys()," orders ",e.sale.signed," town trust ",e.trust)
 		main.menus._read_chapter("replay-1")
 		ok = ok and main.subtitles.is_busy() and int(G.state.quest_index) == Data.quests.size()
 		print("Novel ledger ", e.cash, " silver, ", e.workers, " workers, ", e.done.size(), " quests")

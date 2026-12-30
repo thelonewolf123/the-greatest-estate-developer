@@ -51,6 +51,7 @@ func _init() -> void:
 
 static func prepare(w: SimWorld, index: int) -> void:
 	if w.flags.has("estate"):
+		if Game.mode == "novel": EstateLife.prepare(w.flags.estate)
 		w.flags.estate.merge({"floors":0,"coal":0,"count":0})
 		return
 	# Import narrative progress once. Keep the clock, RNG and weather.
@@ -67,6 +68,7 @@ static func prepare(w: SimWorld, index: int) -> void:
 		"floors":0,"coal":0,"orders":0,"workers":0,"soldiers":0,"builders":0,"stage":0,"remaining":0,
 		"last_day":w.clock.day(),"done":{},"active":"","delivery":"","shift":"","count":0}
 	w.flags.estate = e
+	if Game.mode == "novel": EstateLife.prepare(e)
 	for i in mini(index,Data.quests.size()):
 		var key := str(Data.quests[i].id)
 		if COST.has(key): deliver(e,key)
@@ -108,6 +110,9 @@ static func deliver(e: Dictionary, key: String) -> void:
 static func finish(e: Dictionary, key: String) -> void:
 	if e.done.has(key): return
 	e.done[key] = true
+	if Game.mode == "novel":
+		EstateLife.prepare(e)
+		EstateLife.reward(e,key)
 	e.stage = 0
 	e.count = 0
 	e.remaining = 0
@@ -117,9 +122,18 @@ static func finish(e: Dictionary, key: String) -> void:
 		"contract": transact(e,12,0)
 		"ondol": transact(e,4,0)
 		"orders":
-			e.orders = 6
-			transact(e,120,0)
-		"duel": e.soldiers = 30
+			if Game.mode == "novel":
+				if not e.has("sale"): e.sale = EstateLife.quote(e,1,1)
+				e.orders = e.sale.signed
+				e.advance = e.sale.get("advance",0)
+				transact(e,e.sale.deposit,e.sale.cost)
+			else:
+				e.orders = 6
+				transact(e,120,0)
+		"safety":
+			if Game.mode == "novel": e.soldiers = 80
+		"duel":
+			if Game.mode != "novel": e.soldiers = 30
 		"avenue": transact(e,0,0,15)
 		"debtor":
 			e.cash += 240
@@ -131,6 +145,8 @@ static func finish(e: Dictionary, key: String) -> void:
 		"shield": transact(e,0,0,12)
 		"friends":
 			e.workers += 120
+			if Game.mode == "novel" and e.orders > 0:
+				e.builders = 6 if e.trust >= 15 else 3
 		"terms":
 			e.partial_payments = true
 			e.debt = maxi(0, int(e.debt) - 240)
@@ -140,6 +156,11 @@ static func finish(e: Dictionary, key: String) -> void:
 
 static func spendable(e: Dictionary) -> int:
 	var reserve := 0
+	if Game.mode == "novel":
+		# Keep a contingency for a failed test and optional material upgrades.
+		for work in EstateLife.WORKS:
+			if not e.done.has(work) and not e.get("works",{}).get(work,{}).has("score"):
+				reserve += 8
 	for k in COST:
 		if not e.done.has(k) and e.active != k: reserve += int(COST[k])
 	if Game.mode != "novel" and not e.done.has("crew"): reserve += 24
@@ -153,6 +174,13 @@ static func repay(e: Dictionary) -> void:
 	e.debt -= amount
 	e.paid += amount
 
+static func floor_receipts(e: Dictionary, jobs: int) -> int:
+	var gross := jobs*int(e.get("sale",{}).get("unit",20))
+	# Retain enough of each final instalment to meet payroll and materials.
+	var offset := mini(int(e.get("advance",0)),maxi(0,gross-11*jobs))
+	if offset: e.advance -= offset
+	return gross-offset
+
 func tick(w: SimWorld) -> void:
 	var e: Dictionary = w.flags.estate
 	if e.remaining > 0: e.remaining -= 1
@@ -162,6 +190,11 @@ func tick(w: SimWorld) -> void:
 	var day := w.clock.day()
 	if day <= e.last_day or hour < 7: return
 	e.last_day = day
+	if Game.mode == "novel" and e.done.has("safety") and not e.done.has("friends"):
+		var built := mini(e.orders, 3 if e.trust >= 10 else 2)
+		e.orders -= built
+		e.floors += built
+		transact(e,floor_receipts(e,built),8*built,3*built)
 	if e.workers == 0: return
 	# The mine stays closed through the rescue. Idle miners lay floors.
 	var miners := int(e.workers-e.builders) if e.done.has("friends" if Game.mode == "novel" else "return") else 0
@@ -169,5 +202,5 @@ func tick(w: SimWorld) -> void:
 	e.floors += jobs
 	e.coal += miners
 	e.orders -= jobs
-	transact(e,20*jobs+5*miners,8*jobs,3*jobs+miners)
-	if e.done.has("avenue"): e.orders += 2
+	transact(e,floor_receipts(e,jobs)+5*miners,8*jobs,3*jobs+miners)
+	if e.done.has("avenue"): e.orders += clampi(2+int(e.get("trust",0)/15.0),0,5)

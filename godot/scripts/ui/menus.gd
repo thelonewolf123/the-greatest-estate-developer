@@ -845,10 +845,22 @@ func _ledger_rows() -> void:
 		var body := _label("%s\nPays: %s\n%s" % [r.need, r.pays, r.next], 15, SUBTLE)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		added.append(body)
+		if r.status == "taken":
+			var book := ledger as NovelLedger
+			if book.job(r.id).get("floor",false):
+				added.append(_menu_button("Cycle fee · +5 / gift +10 / high −5",_manage_job.bind(r.id,"terms")))
+				var hire := _menu_button("Hire crew · %d silver · +3 trust" % book.wage(),_manage_job.bind(r.id,"hire"))
+				var estate: Dictionary = Sim.world.flags.estate
+				hire.disabled = estate.trust < 0 or Game.Estate.spendable(estate) < book.wage()
+				if hire.disabled: hire.text = "Needs trust ≥ 0 and %d silver" % book.wage()
+				added.append(hire)
+			added.append(_menu_button("Break promise · −10 trust",_manage_job.bind(r.id,"abandon")))
 	if done > 0 and not rows.is_empty():
 		added.append(_label("%d job%s done." % [done, "" if done == 1 else "s"], 15, SUBTLE))
 	var then := _label("Completed quests", 18, ACCENT)
 	added.append(then)
+	for item in added:
+		if item is Button: item.add_theme_font_size_override("font_size",15)
 	for k in added.size():
 		_journal_quests.add_child(added[k])
 		_journal_quests.move_child(added[k], k)
@@ -1031,6 +1043,10 @@ func _on_people_toggle() -> void:
 		_refresh_people()
 
 
+func _manage_job(id: String, action: String) -> void:
+	NovelLedger.instance().manage(id,action)
+	_refresh_journal()
+
 func _refresh_people() -> void:
 	for c in _journal_people_list.get_children():
 		_journal_people_list.remove_child(c)
@@ -1043,16 +1059,29 @@ func _refresh_people() -> void:
 	list.add_child(_label("Recovered %d   •   Repaid %d   •   Orders %d" % [e.get("recovered",0),e.paid,e.orders],15,SUBTLE))
 	list.add_child(_label("%s   •   %d soldiers   •   %d paid hands" % [e.shift,e.soldiers,e.workers],16,ACCENT))
 	list.add_child(_label("Floors installed %d   •   Coal loads sold %d" % [e.floors,e.coal],15,SUBTLE))
+	if Game.mode == "novel":
+		list.add_child(_label("Town trust %+d   ·   Better rates for crews at +15" % e.trust,16,ACCENT))
+		if e.has("sale"):
+			list.add_child(_label(EstateLife.summary(e),14,SUBTLE))
+			if e.get("advance",0): list.add_child(_label("%d silver prepaid against final bills" % e.advance,14,SUBTLE))
+		for k in e.works:
+			list.add_child(_label("%s   ·   %s" % [EstateLife.WORKS[k].capitalize(),e.works[k].get("score","In progress")],15,SUBTLE))
 	if e.active != "": list.add_child(_label(e.delivery+" on site",15,SUBTLE))
 	if e.workers:
 		list.add_child(_menu_button("Builders %d   /   Miners %d   •   Reassign 3" % [e.builders,e.workers-e.builders],_reassign))
-		list.add_child(_label("Miners lay floors until the mine reopens." if not e.done.has("return") else "Three builders per floor. Miners sell coal.",14,SUBTLE))
+		list.add_child(_label("Miners lay floors until the mine reopens." if not e.done.has("friends" if Game.mode == "novel" else "return") else "Three builders per floor. Miners sell coal.",14,SUBTLE))
 	var amount := mini(100,mini(Game.Estate.spendable(e),int(e.debt)))
 	var button := _menu_button("Repay %d silver" % amount if amount else ("Debt paid" if e.debt==0 else "Silver reserved for construction"),_repay)
 	button.disabled = amount == 0
 	list.add_child(button)
 	for k in Game.Estate.COST:
 		if e.done.has(k): list.add_child(_label("✓  "+str(Data.quests[Data.quest_index(k)].title),15,ACCENT))
+
+	if Game.mode == "novel":
+		for entry in e.history.values():
+			var row := _label("%+d   %s" % [entry.change,entry.line],15,SUBTLE)
+			row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			list.add_child(row)
 
 func _reassign() -> void:
 	var e: Dictionary = Sim.world.flags.estate
@@ -1562,6 +1591,9 @@ func _on_confirm_no() -> void:
 # --- navigation -------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+	if get_tree().paused:
+		var board := get_tree().get_first_node_in_group("site_board") as SiteBoard
+		if board and board.visible: return
 	var sub := get_tree().get_first_node_in_group("subtitles") as Subtitles
 	if sub and sub.in_cutscene():
 		if event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):

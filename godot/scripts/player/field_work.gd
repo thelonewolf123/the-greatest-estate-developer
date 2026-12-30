@@ -83,6 +83,7 @@ static func summon(player: Node3D) -> bool:
 	if project:
 		at = Game.story.work_point()
 		Game.story.work("burst")
+	if hamster and Crowd.here: Crowd.here.react("summon",at)
 	summon_node.global_position = Vector3(at.x,Game.height_at(at.x,at.z),at.z)
 	summon_node.scale = Vector3.ONE*.13
 	var tw := summon_node.create_tween()

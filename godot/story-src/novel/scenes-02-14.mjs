@@ -147,7 +147,7 @@ export default {
    N('Lloyd simply looks at him. The man flinches.'),
    say('Villager', 'I’ll… I’ll sign.'),
    T('Using their fear. Not proud of it. But they’re getting the best floors in the kingdom, and the floors will change their minds.', {mood:'sad'}),
-   N('By sunset: thirty-two contracts for Type A, fifty-seven for Type B, and a heavy purse of advance payments.', {fx:'collect'}),
+   N('{sales}', {fx:'collect'}),
    T('Nowhere near the debt. But once these floors are warm, word spreads to the neighbouring lands. A heating brand. That’s goal one.'),
    L('Javier, you’re strong, aren’t you? How would you feel about being a human excavator? Or a crane?'),
    J('No. My duty is your safety. Helping that old woman was helping the weak. This is your business, my lord.'),

@@ -48,6 +48,7 @@ func do_job(id: String) -> void:
 	check(L.status(j) == "done", id + " done")
 	check(int(Sim.world.flags.estate.cash) == cash + int(j.reward.silver), id + " paid %d silver" % int(j.reward.silver))
 func _ready() -> void:
+	RenderingServer.render_loop_enabled = false
 	get_tree().root.get_node("Game").use_test_save_root("test_ledger")
 	main = load("res://scenes/main.tscn").instantiate()
 	get_parent().add_child.call_deferred(main)
@@ -70,6 +71,53 @@ func _ready() -> void:
 	check(L.rows().size() >= 2 and str(L.rows()[0].pays) != "", "journal rows have who, need and pay")
 	await do_job("firewood")
 	await do_job("type_a")
+	await talk("ivy")
+	var e: Dictionary = Sim.world.flags.estate
+	e.cash = 300
+	var trust := int(e.trust)
+	main.menus._refresh_journal()
+	L.manage("warm_ivy","terms")
+	L.manage("warm_ivy","hire")
+	L.manage("warm_ivy","hire")
+	check(e.cash == 291 and e.trust == trust+3,"one fair wage paid once")
+	await talk("ivy")
+	check(L.state().warm_ivy.get("warm",false) and e.trust == trust+13 and e.cash == 291,"free floor warmed the nursery")
+	await talk("ivy")
+	check(e.trust == trust+13,"return visit does not pay twice")
+	for kind in EstateLife.SAFE:
+		var result := EstateLife.test(kind,EstateLife.SAFE[kind])
+		check(result.worst >= OpenWorks.PASS,"%s safe design passes (%d)" % [kind,result.score])
+	var base := {"trust":5,"works":{"ondol":{"score":80}}}
+	var fair := EstateLife.quote(base,1,1)
+	check(fair.signed == 89 and fair.a == 32 and fair.b == 57,"canonical order mix")
+	check(EstateLife.quote(base,2,0).signed < fair.signed and EstateLife.quote(base,0,1).signed > fair.signed,"presentation and pricing influence sales")
+	base.trust = -20
+	check(EstateLife.quote(base,1,1).signed < fair.signed,"distrust costs orders")
+	for price in 3:
+		for pitch in 2:
+			var sale := EstateLife.quote(base,price,pitch)
+			var book := {"sale":sale,"advance":sale.advance}
+			var proceeds := Game.Estate.floor_receipts(book,sale.signed)
+			check(sale.deposit-sale.cost >= 148 and book.advance == 0 and proceeds+sale.deposit == sale.signed*([16,22,28][price]),"deposits fund work without double billing %d/%d" % [price,pitch])
+	var opinion := {"trust":0,"history":{}}
+	EstateLife.decision(opinion,"mouse","shrink")
+	EstateLife.decision(opinion,"mouse","praise")
+	check(opinion.trust == 3,"replaying a scene cannot farm trust")
+	check(Crowd.gossip({"safety":true}) == Crowd.TALK[3][1] and Crowd.gossip({"avenue":true}) == Crowd.TALK[5][1],"no duel or rescue spoilers")
+	var board := get_tree().get_first_node_in_group("site_board") as SiteBoard
+	var mock_site := e.duplicate(true)
+	mock_site.stage = 4
+	board.offer("ondol",mock_site)
+	if OS.get_cmdline_user_args().has("capture"):
+		RenderingServer.render_loop_enabled = true
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/private/tmp/estate-board.png")
+	board.design.bed = 0
+	board.accept()
+	board.accept()
+	check(board.visible and e.cash == 288 and e.trust == trust-2,"unsafe test blocks, one repair charge")
+	board.close()
 	check(L.status(L.job("shovel")) == "", "shovel job not offered yet")
 	main.story.debug_jump("stance")
 	await f(30); await drive()
@@ -81,5 +129,14 @@ func _ready() -> void:
 		for st in j.steps:
 			var sp: Vector3 = main.world.place_position(str(st[2][0])) + Vector3(st[2][1][0], 0, st[2][1][1])
 			check(main.nav.is_walkable(sp), "%s step spot walkable: %s" % [j.id, st[1]])
+	main.story.debug_jump("fuel")
+	await f(30); await drive()
+	await talk("otto")
+	L.manage("warm_otto","abandon")
+	check(L.status(L.job("warm_otto")) == "abandoned" and e.trust == trust-12,"broken promise")
+	Game.save()
+	check(Game.load_save(),"reload estate")
+	Game.begin_sim()
+	check(Sim.world.flags.estate.trust == trust-12 and Game.state.ledger.warm_ivy.warm and Game.state.ledger.warm_otto.st == "abandoned","households and reputation survive reload")
 	print("LEDGER ", "ok" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)

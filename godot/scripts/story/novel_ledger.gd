@@ -11,6 +11,7 @@ extends Node
 
 const REACH := 2.25
 
+var _hearths := {}
 var _beacons := {}      ## job id -> Node3D at its current step
 var _clock := 0.0
 var _talking := ""      ## job whose lines are on screen
@@ -141,7 +142,11 @@ func rows() -> Array:
 			"offer": next = "Talk to %s at %s." % [_who(j), _place_name(str(j.home[0]))]
 			"taken": next = "Next: %s (%s)." % [current_step(j)[1], _place_name(str(current_step(j)[2][0]))]
 			"ready": next = "Done. Tell %s at %s." % [_who(j), _place_name(str(j.home[0]))]
-		out.append({"title": str(j.title), "who": _who(j), "where": _place_name(str(j.home[0])), "need": str(j.need), "pays": pay, "next": next, "status": st})
+		if st == "taken" and j.get("floor",false):
+			next += "  Work here yourself or change the terms below."
+		if st in ["taken","ready"] and j.get("floor",false):
+			pay = "%d silver · %s" % [fee(j),state()[j.id].get("terms","Fair")]
+		out.append({"id":j.id,"title": str(j.title), "who": _who(j), "where": _place_name(str(j.home[0])), "need": str(j.need), "pays": pay, "next": next, "status": st})
 	return out
 
 
@@ -203,14 +208,37 @@ func _on_npc_talked(npc_id: String) -> void:
 			return
 		if st == "ready":
 			state()[str(j.id)].st = "done"
-			var silver := int(j.get("reward", {}).get("silver", 0))
+			var silver := fee(j)
+			var e: Dictionary = Sim.world.flags.estate
+			var s: Dictionary = state()[j.id]
+			var points := 5
+			s.memory = {"firewood":"All five bundles, just as promised. We slept warm.",
+				"type_a":"The room you marked out fits us perfectly.",
+				"coal":"Our sickroom is warm again.",
+				"puddle":"I can cross the street in dry shoes again."}.get(j.id,"You kept your word. Thank you.")
+			if j.id == "coal": points = 10
+			if j.get("floor",false):
+				s.warm = true
+				s.memory = j.thanks
+				if s.get("terms","") == "Gift":
+					points = 10
+					s.memory += " You never took a coin."
+				elif s.get("terms","") == "Premium":
+					points = -5
+					s.memory += " We’re still paying for it."
+			if s.has("wages"): s.memory += " Your crew was paid on time."
+			s.paid = silver
+			EstateLife.remember(e,"job_"+j.id,points,_who(j)+" · "+s.memory)
 			if silver > 0:
-				Sim.world.flags.estate.cash = int(Sim.world.flags.estate.get("cash", 0)) + silver
-				Events.toast.emit("+%d silver · %s" % [silver, j.title])
+				Game.Estate.transact(e,silver,0)
+				Events.toast.emit("+%d silver · %+d trust · %s" % [silver, points, j.title])
 			else:
-				Events.toast.emit("Ledger: %s, done" % j.title)
+				Events.toast.emit("%+d trust · %s" % [points,j.title])
 			_play(j, j.done)
 			Game.save()
+			return
+		if st in ["done","abandoned"] and state()[j.id].has("memory"):
+			_play(j,[{"s":_who(j),"t":state()[j.id].memory}])
 			return
 		if st == "taken":
 			_play(j, [j.waiting])
@@ -220,7 +248,7 @@ func _on_npc_talked(npc_id: String) -> void:
 ## True when someone with work for Lloyd should not take the talk: a story scene owns them.
 func handles(npc_id: String) -> bool:
 	for j in jobs():
-		if str(j.client) == npc_id and status(j) in ["offer", "taken", "ready"]:
+		if str(j.client) == npc_id and (status(j) in ["offer", "taken", "ready"] or state().get(j.id,{}).has("memory")):
 			return not _story_owns(_npc(npc_id))
 	return false
 
@@ -235,6 +263,19 @@ func _sync() -> void:
 	for j in jobs():
 		var npc := _npc(str(j.client))
 		var st := status(j)
+		if j.get("floor",false) and state().get(j.id,{}).get("warm",false) and not _hearths.has(j.id):
+			var light := OmniLight3D.new()
+			light.name = "Hearth_"+str(j.client)
+			light.light_color = Color("ffae62")
+			light.light_energy = 2.4
+			light.omni_range = 4.5
+			light.distance_fade_enabled = true
+			light.distance_fade_begin = 22.0
+			add_child(light)
+			var spot: Array = j.steps.back()[2]
+			var at := _place(spot[0])+Vector3(spot[1][0],0,spot[1][1])
+			light.global_position = Vector3(at.x,Game.height_at(at.x,at.z)+.65,at.z)
+			_hearths[j.id] = light
 		if npc != null:
 			var kind := ""
 			if st == "offer": kind = "offer"
@@ -323,3 +364,35 @@ func _place_name(key: String) -> String:
 
 func _player_pos() -> Vector3:
 	return Game.player.global_position if Game.player != null and is_instance_valid(Game.player) else Vector3.ZERO
+
+
+func fee(j: Dictionary) -> int:
+	var terms: String = state().get(j.id,{}).get("terms","Fair")
+	return int({"Gift":0,"Premium":20}.get(terms,j.reward.silver))
+
+func wage() -> int:
+	return 6 if Sim.world.flags.estate.trust >= 15 else 9
+
+func manage(id: String, choice: String) -> void:
+	var j := job(id)
+	if j.is_empty() or status(j) != "taken": return
+	var s: Dictionary = state()[id]
+	var e: Dictionary = Sim.world.flags.estate
+	match choice:
+		"terms":
+			if not j.get("floor",false): return
+			s.terms = {"Fair":"Gift","Gift":"Premium","Premium":"Fair"}[s.get("terms","Fair")]
+		"hire":
+			if not j.get("floor",false) or e.trust < 0 or Game.Estate.spendable(e) < wage(): return
+			s.wages = wage()
+			Game.Estate.transact(e,0,0,s.wages)
+			s.st = "ready"
+			s.step = j.steps.size()
+			EstateLife.remember(e,"hire_"+id,3,_who(j)+"’s crew earned %d silver." % s.wages)
+		"abandon":
+			s.st = "abandoned"
+			s.memory = "You gave your word and walked away."
+			EstateLife.remember(e,"job_"+id,-10,_who(j)+" · "+s.memory)
+		_: return
+	Game.save()
+	_sync()

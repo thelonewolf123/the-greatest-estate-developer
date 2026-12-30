@@ -149,6 +149,7 @@ func _start(new_game: bool) -> void:
 		add_child(preload("res://scripts/story/novel_bedroom.gd").new())
 		add_child(PrologueSet.new())
 		add_child(NovelLedger.new())
+		add_child(SiteBoard.new())
 
 	var weather := WeatherView.new()
 	weather.name = "Weather"

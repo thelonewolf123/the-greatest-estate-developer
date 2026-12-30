@@ -63,6 +63,7 @@ func resolve_lines(lines: Array) -> Array:
 		if l.has("if") and not Game.flag("choice_" + l["if"]) and not Game.flag(l["if"]): continue
 		if l.has("unless") and (Game.flag("choice_" + l["unless"]) or Game.flag(l["unless"])): continue
 		var d := {"speaker": l.s, "text": l.t, "color": raw.speakers.get(l.s, "#ffd58a")}
+		if l.t == "{sales}": d.text = EstateLife.summary(Sim.world.flags.estate)
 		if l.has("choices"): d["choices"] = l.choices
 		if l.has("cut"): d.cut = l.cut
 		if l.has("bg"): d["bg"] = l.bg
