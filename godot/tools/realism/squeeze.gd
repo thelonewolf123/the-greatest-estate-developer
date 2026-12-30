@@ -83,17 +83,20 @@ static func tidy(s: Dictionary, cloth: float) -> Dictionary:
 	var w := v.duplicate()
 	var b := a.duplicate()
 	var row := a.size() / n
-	var fine := clampf(maxf(box.x, maxf(box.y, box.z)) / 1500, .0004, .004)
+	var fine := clampf(maxf(box.x, maxf(box.y, box.z)) / 1500, .0004, .0016)          # a letter on a table is 2 mm off it
 	var steps := [step(box.x, fine), step(box.y, fine), step(box.z, fine)]
 	var spread: Vector4 = s.get("uv_scale", Vector4.ZERO)
 	var woven := 4 if s.format & Mesh.ARRAY_FORMAT_COLOR else 0
 	var weave := [step(spread.x * 2, cloth), step(spread.y * 2, cloth)]
+	var halves: bool = s.format & Mesh.ARRAY_FORMAT_CUSTOM0 and (s.format >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_HALF
 	for to in n:
 		var i := order[to]
 		for k in 3: w.encode_u16(to * 8 + k * 2, near(v.decode_u16(i * 8 + k * 2), steps[k]))
 		w.encode_u16(to * 8 + 6, near(v.decode_u16(i * 8 + 6), TURN))
 		for k in 2: w.encode_u16(n * 8 + to * 4 + k * 2, near(v.decode_u16(n * 8 + i * 4 + k * 2), TURN))
 		for k in row: b[to * row + k] = a[i * row + k]
+		if halves:                                         # measured light in half numbers: steps of 1.5 % are plenty
+			for k in range(woven + (4 if s.format & Mesh.ARRAY_FORMAT_TEX_UV else 0), row, 2): b.encode_u16(to * row + k, (b.decode_u16(to * row + k) + 8) & 0xFFF0)
 		if spread != Vector4.ZERO:
 			for k in 2: b.encode_u16(to * row + woven + k * 2, near(a.decode_u16(i * row + woven + k * 2), weave[k]))
 	s.vertex_data = w
