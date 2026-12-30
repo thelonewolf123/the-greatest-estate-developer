@@ -9,6 +9,7 @@ static var _stacks := {}
 static var _shared: ShaderMaterial
 static var _meshes := {}
 static var _materials := {}
+static var _rooms := {}
 
 
 static func stack(id: String) -> Texture:
@@ -44,6 +45,24 @@ static func _make() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://assets/shaders/estate.gdshader")
 	return dress(m)
+
+
+## The inside of a house: its daylight and firelight are in the mesh, its windows shine on the floor.
+static func room(id: String, sun := false) -> ShaderMaterial:
+	if mesh(id) == null or not mesh(id).has_meta("panes"): return null        # lit the old way
+	var key := id + ("+" if sun else "")
+	if not _rooms.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://assets/shaders/room_sun.gdshader" if sun else "res://assets/shaders/room.gdshader")
+		var list: Array = mesh(id).get_meta("panes", [])
+		var panes := PackedVector3Array()
+		for p in list.slice(0, 24):
+			for i in 3: panes.append(Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]))
+		m.set_shader_parameter("pane_count", panes.size() / 3)
+		panes.resize(72)
+		m.set_shader_parameter("panes", panes)
+		_rooms[key] = dress(m)
+	return _rooms[key]
 
 
 static func mesh(id: String) -> Mesh:

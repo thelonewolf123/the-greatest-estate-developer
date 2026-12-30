@@ -130,7 +130,7 @@ func _dress(kind: String, w: float, d: float, seed: int, index: int, floors: int
 	far.visibility_range_begin = NEAR+reach
 	var shade := EstateSkin.put(self,id+"_shade",at,130.0,null,true)
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	var inside := EstateSkin.put(self,room+"_in",at,ROOM+reach,null,false)
+	var inside := EstateSkin.put(self,room+"_in",at,ROOM+reach,EstateSkin.room(room+"_in"),false)
 	if inside:
 		inside.layers = 2
 		for s in inside.mesh.get_meta("solids",[]):
