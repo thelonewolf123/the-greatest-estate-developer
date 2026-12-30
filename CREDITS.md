@@ -12,6 +12,12 @@
 ## Textures
 - Water normals: three.js examples (MIT).
 
+## Frontera, its rooms and the places of the novel
+
+The buildings, interiors, goods, plants, building sites, ground, sky and every material on them
+(`godot/assets/models/estate`, `models/later`, `models/plants`, `textures/estate`, `textures/plants`)
+were made for this game by the scripts in `godot/asset-src/realism`. Nothing in them was downloaded.
+
 ## Village buildings and props (public/models/village)
 
 All by **Quaternius**, licensed **CC0 1.0**, downloaded from Poly Pizza (poly.pizza):
