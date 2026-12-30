@@ -332,7 +332,7 @@ def nest(part=0):
         i = int(np.argmin(np.abs(u - x))); half = np.arange(nv // 2 + 1) if e > 0 else np.arange(nv - 1, nv // 2 - 1, -1); j = half[int(np.argmin(np.abs(P0[i, half, 1] - y)))]; return P0[i, j].copy()
     ground = lambda x, z: float(H[int(np.argmin(np.abs(u - x))), int(np.argmin(np.abs(W[int(np.argmin(np.abs(u - x)))] - z)))])
     # columns run together from drips, near the walls
-    for x, z in ([(-3.4, -4.1), (.9, 4.2), (4.6, -3.95), (7.0, 4.25)] if part == 0 else [(-4.9, 4.0), (-2.6, -4.2), (1.2, 4.1)]):
+    for x, z in ([(-3.4, -4.75), (.9, 4.8), (4.6, -4.7), (7.0, 4.8)] if part == 0 else [(-4.9, 4.7), (-2.6, -4.75), (1.2, 4.7)]):
         top = high[int(np.argmin(np.abs(u - x))), 0] * .93; k = 13; yy = np.linspace(-.1, top, k); r = .22 + .55 * np.abs(np.linspace(-1, 1, k)) ** 3.2 + .05 * np.sin(yy * 3.1); path = np.stack([x + .22 * np.sin(yy * .9 + x), yy, z - np.sign(z) * .25 * np.sin(yy / top * pi) + .10 * np.sin(yy * 2.0)], 1); m.tube(path, r, 10, "leather", RESIN * m.rng.uniform(.85, 1.1), caps=False)
         for i in range(5): b = m.rng.uniform(0, tau); y0 = m.rng.uniform(.1, .8); m.tube([(x + math.cos(b) * .75, -.05, z + math.sin(b) * .75), (x + math.cos(b) * .35, y0 * .5, z + math.sin(b) * .35), (x + math.cos(b) * .18, y0 + .7, z + math.sin(b) * .18)], [.16, .12, .05], 6, "leather", RESIN * m.rng.uniform(.8, 1.05), caps=False)
     # webs of spittle from the roof
@@ -625,11 +625,11 @@ def clan_pole(seed=0, H=6.6):
 # --- the training yard ------------------------------------------------------------------------------------------
 def sand_ring(seed=0, r=5.7):
     """Raked sand for bouts, edged with half-buried logs; open where people come in (-x and +x sides)."""
-    m = Mesh(seed + 4501); R = np.array([0, .2, .4, .58, .74, .87, .95, 1.0]) * r; a = np.linspace(0, tau, 49); RR, A = np.meshgrid(R, a, indexing="ij"); X, Z = RR * np.cos(A), RR * np.sin(A); q = np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1); wob = 1 + .05 * np.sin(A * 5) * (RR / r) ** 4; H = .092 + .018 * noise3(q, .9, 3).reshape(X.shape) + .012 * noise3(q, 2.4, 4).reshape(X.shape) - .10 * (RR >= r * .999); H[0] = H[0].mean(); G = np.stack([X * wob, H, Z * wob], 2); G[:, -1] = G[:, 0]; v = .95 - .22 * np.exp(-((RR / r - .35) / .22) ** 2) + .12 * noise3(q, .8, 6).reshape(X.shape); m.grid(G, G[..., [0, 2]], "sand", np.repeat((.5 * np.sqrt(v))[..., None], 3, 2), True, .05, flip=True, closed=True)
+    m = Mesh(seed + 4501); R = np.array([0, .2, .4, .58, .72, .83, .95, 1.0]) * r; a = np.linspace(0, tau, 49); RR, A = np.meshgrid(R, a, indexing="ij"); X, Z = RR * np.cos(A), RR * np.sin(A); q = np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1); wob = 1 + .05 * np.sin(A * 5) * (RR / r) ** 4; H = .092 + .018 * noise3(q, .9, 3).reshape(X.shape) + .012 * noise3(q, 2.4, 4).reshape(X.shape) - .11 * np.maximum(np.clip((RR / r - .78) / .20, 0, 1) ** 1.3 * np.clip(np.cos(A) * 6 - 4.6, 0, 1), (RR > r * .97) * .9); H[0] = H[0].mean(); G = np.stack([X * wob, H, Z * wob], 2); G[:, -1] = G[:, 0]; v = .95 - .22 * np.exp(-((RR / r - .35) / .22) ** 2) + .12 * noise3(q, .8, 6).reshape(X.shape); m.grid(G, G[..., [0, 2]], "sand", np.repeat((.5 * np.sqrt(v))[..., None], 3, 2), True, .05, flip=True, closed=True)
     n = 30
     for i in range(n):
         b = (i + .5) * tau / n
-        if abs(math.sin(b)) < .42 or (math.sin(b) < -.9): continue
+        if abs(math.sin(b)) < .2: continue
         L = tau * (r + .12) / n - .06; m.tube([np.array([math.cos(b) * (r + .1), .06, math.sin(b) * (r + .1)]) + s * np.array([-math.sin(b), 0, math.cos(b)]) * L / 2 for s in (-1, 0, 1)], .115 * m.rng.uniform(.9, 1.1), 8, "oak", vary(m, .85, .25), grime=.4)
     return m
 
@@ -924,6 +924,18 @@ def _between(west, east):
     q.add(_plug(-12.2)) if west else None; q.add(_plug(12.2)); return q
 
 def _bake_tunnel(id_, f, west, east):
+    """The floor runs on behind the walls, out under the sky; there it takes the light of the wall's foot instead, or daylight would show along it."""
+    import estate_kit as K
+    was = K.write_raw
+    def shut(name, p, n, uv, c, k, light, lod=True, meta=None):
+        out = (np.abs(p[:, 2]) > 4.4) & (p[:, 1] < 1.3) & (n[:, 1] > .5) & (p[:, 1] > -.05); foot = np.flatnonzero((np.abs(p[:, 2]) > 3.6) & (np.abs(p[:, 2]) <= 4.4) & (p[:, 1] < .5) & (n[:, 1] > .5))
+        for i in np.flatnonzero(out): j = foot[np.argmin((p[foot, 0] - p[i, 0]) ** 2 + (p[foot, 2] - p[i, 2]) ** 2)]; light[i, :3] = np.minimum(light[i, :3], light[j, :3] * [.8, .75, 1])
+        was(name, p, n, uv, c, k, light, lod, meta)
+    K.write_raw = shut
+    try: return _bake_piece(id_, f, west, east)
+    finally: K.write_raw = was
+
+def _bake_piece(id_, f, west, east):
     m = f(); q = _between(west, east); m.lamps += q.lamps; q.lamps = []
     if west is None: p = portal(); p.lamps = []; q.add(p, (-4.0, 0, 0)); roof = Mesh(1); roof.slab((6, 8.6, 0), (20, 1, 30), "rock"); [roof.slab((6, 4, s * 9.5), (20, 9, 6), "rock") for s in (-1, 1)]; q.add(roof)
     return m.save(id_, rays=110, bounces=3, reach=60, ground=-.3 if west is None else None, around=q, fill=.0, calm=.25)
@@ -936,7 +948,7 @@ MODELS = {
     "loading_stage": (loading_stage, {}), "headframe": (headframe, {}), "blower": (blower, {}), "air_line": (air_line, {}), "helmet_rack": (helmet_rack, {}), "board_sign": (board_sign, {}),
     "totem": (totem, {}), "palisade": (palisade, {}), "tribe_gate": (tribe_gate, {}), "skull_post": (skull_post, {}), "hide_rack": (hide_rack, {}), "meat_rack": (meat_rack, {}), "smelter": (smelter, {}), "iron_sand": (iron_sand, {}), "ingots": (ingots, {}), "sluice": (sluice, {}),
     "war_drum": (war_drum, {}), "cook_fire": (cook_fire, {}), "log_seat": (log_seat, {}), "iron_weights": (iron_weights, {}), "pull_bar": (pull_bar, {}), "canopy": (canopy, {}), "tribe_loom": (tribe_loom, {}), "spear_stand": (spear_stand, {}), "clan_pole": (clan_pole, {}),
-    "sand_ring": (sand_ring, {}), "pell": (pell, {}), "straw_butt": (straw_butt, {}), "quintain": (quintain, {}), "tiers": (tiers, {}), "flag_pole": (flag_pole, {}), "lift_stones": (lift_stones, {}),
+    "sand_ring": (sand_ring, dict(save=dict(ground=-.25))), "pell": (pell, {}), "straw_butt": (straw_butt, {}), "quintain": (quintain, {}), "tiers": (tiers, {}), "flag_pole": (flag_pole, {}), "lift_stones": (lift_stones, {}),
     "dry_wall": (dry_wall, {}), "hurdle": (hurdle, {}), "field_gate": (field_gate, {}), "haystack": (haystack, {}), "scarecrow": (scarecrow, {}), "wheat": (wheat, {}), "stook": (stook, {}), "skeps": (skeps, {}), "shrine": (shrine, {}), "cairn": (cairn, {}), "flag_line": (flag_line, {}), "standing_stone": (standing_stone, {}),
     "brick_hack": (brick_hack, {}), "brick_clamp": (brick_clamp, {}), "clay_heap": (clay_heap, {}), "moulding_table": (moulding_table, {}), "log_deck": (log_deck, {}), "saw_stand": (saw_stand, {}), "lean_to": (lean_to, {}), "camp_fire": (camp_fire, {}), "stump": (stump, {}),
     "jetty": (jetty, dict(save=dict(ground=-3.0))), "rowboat": (rowboat, {}), "net_rack": (net_rack, {}), "parapet": (parapet, {}),

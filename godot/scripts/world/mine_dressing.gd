@@ -7,6 +7,7 @@ const MID := -72.0
 const WEST := 260.0
 const SEEN := 186.0                     ## east of this the galleries are drawn
 const FACE := 260.35                    ## the hill stands right behind the portal's wall
+const UNDER := AABB(Vector3(262, 20, -88), Vector3(110, 16, 32))      ## no rain falls in here
 ## One piece every 8 m from the mouth in; the lanterns hang left and right by turns.
 const PIECES := ["mine_mouth", "mine_0", "mine_1", "mine_turn", "mine_seam_0", "mine_seam_1", "mine_seam_0", "mine_seam_1", "mine_seam_0"]
 
@@ -22,6 +23,7 @@ func _ready() -> void:
 	_noise.fractal_octaves = 3
 	_tunnel()
 	_hill()
+	_shade()
 	_yard()
 
 
@@ -68,7 +70,9 @@ func _tunnel() -> void:
 	if dark: dark.visibility_range_begin = WEST + 5 - SEEN
 	EstateSkin.put(self, "mine_portal", Transform3D(Basis.IDENTITY, Vector3(WEST, FLOOR, MID)), 380.0)
 	for q in [[278.5, true], [280.4, true], [318.0, false]]:
-		_in("ore_cart" if q[1] else "ore_cart_empty", Transform3D(Basis.IDENTITY, Vector3(q[0], FLOOR + .04, MID - 2.6)), 60.0, false)
+		var at := Transform3D(Basis.IDENTITY, Vector3(q[0], FLOOR + .04, MID - 2.6))
+		_in("ore_cart" if q[1] else "ore_cart_empty", at, 60.0, false)
+		solid(at * Transform3D(Basis.IDENTITY, Vector3.UP * .6), Vector3(1.7, 1.2, 1.0))
 
 
 # --- the hill ------------------------------------------------------------------------
@@ -173,6 +177,24 @@ func _hill() -> void:
 	body.add_child(col)
 	add_child(body)
 	_clear_and_plant()
+
+
+## A box of shadow round the galleries. The sun's shadows reach only some thirty metres back towards it,
+## so a low morning sun would find its way in under the far side of the hill.
+func _shade() -> void:
+	var st := SurfaceTool.new()
+	var long := 108.0
+	for q: Array in [[Vector3(long, .3, 15), Vector3(long * .5, 7.5, 0)], [Vector3(.3, 8, 15), Vector3(long, 3.7, 0)], [Vector3(long, 8, .3), Vector3(long * .5, 3.7, 7.4)], [Vector3(long, 8, .3), Vector3(long * .5, 3.7, -7.4)]]:
+		var slab := BoxMesh.new()
+		slab.size = q[0]
+		st.append_from(slab, 0, Transform3D(Basis.IDENTITY, q[1]))
+	var node := MeshInstance3D.new()
+	node.name = "Shade"
+	node.mesh = st.commit()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	node.position = Vector3(WEST + .1, FLOOR, MID)
+	node.visibility_range_end = 150.0
+	add_child(node)
 
 
 static func _smooth(points: PackedVector3Array, w: int) -> PackedVector3Array:

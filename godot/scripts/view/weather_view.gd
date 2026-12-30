@@ -127,7 +127,7 @@ func show_rain(on: bool, delta: float) -> void:
 	if _look <= 0.0:
 		_look = .2
 		_sheltered = not _down(eye + Vector3.UP * 14.0, eye + Vector3.UP * .4).is_empty()
-	_dry = move_toward(_dry, 9.0 if _sheltered else 0.0, delta * 14.0)
+	_dry = move_toward(_dry, (16.0 if MineDressing.UNDER.has_point(eye) else 9.0) if _sheltered else 0.0, delta * 14.0)
 	var mat := (_rain.multimesh.mesh as QuadMesh).material as ShaderMaterial
 	mat.set_shader_parameter("amount", _amount)
 	mat.set_shader_parameter("dry", _dry)

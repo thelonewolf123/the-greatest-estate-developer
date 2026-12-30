@@ -123,7 +123,7 @@ void fragment() {
 	vec3 fire_light = vec3(1.0, 0.50, 0.19) * light0.g * light0.g * 4.0 * fire;
 #ifdef MINE
 	vec3 day_light = glow_caps * light0.b * light0.b * 6.0;
-	fire_light = LANTERN * (light0.g * light0.g * 24.0 + 0.070) * fire;
+	fire_light = LANTERN * (light0.g * light0.g * 32.0 + 0.170) * fire;
 	float shine = 0.0, own = 1.0;
 	if (loose > 0.5) { own = sky; sky = 0.0; }
 #else
@@ -219,6 +219,9 @@ void fragment() {
 			n = normalize(mix(n, normalize(NORMAL), smoothstep(0.35, 0.8, low) * 0.98));
 			ao_in = mix(ao_in, 1.0, low);
 			shine = low * 0.5;
+			fire_light = mix(fire_light, vec3(dot(fire_light, vec3(0.40, 0.42, 0.18))), 0.20);
+			vec2 off = vec2(mod(at.x - lamp_row.x - 0.45, 8.0) - 4.0, at.z - lamp_row.z - (mod(floor((at.x - lamp_row.x) / 8.0), 2.0) > 0.5 ? 3.3 : -3.3));
+			fire_light *= 1.2 + 2.4 * exp(-dot(off, off) * 0.14) * step(at.x, lamp_row.x + 8.0 * lamp_row.w);      // boots have worn it pale, and the lamps lie in pools on it
 		} else if (layer > 12.5 && layer < 13.5) {    // rock sweats, coal gleams
 			float coal = 1.0 - smoothstep(0.10, 0.22, tint.g);
 			rough = mix(rough - 0.22 * smoothstep(0.35, 0.75, cloud(vec2(at.x * 1.7, at.y * 0.35 + at.z)) * 0.7 + light0.a * 0.6), 0.30 + 0.25 * cloud(at.xy * 9.0 + at.z), coal);
@@ -289,6 +292,16 @@ void fragment() {
 #endif
 	NORMAL = n;
 	Lit o = estate(albedo, n, rough, metal, clamp(ao, 0.0, 1.0), glow, VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);
+#ifdef MINE
+	// The weather's haze stays outside; in here there is only a little dust in the lamplight.
+	vec4 dust = vec4(mix(LANTERN * 0.050 * fire, glow_caps * 0.02, smoothstep(330.0, 338.0, at.x)), 1.0 - exp(-length(VERTEX) * 0.016));
+	float deep = smoothstep(0.0, 9.0, at.x - lamp_row.x), thick = mix(o.fog.a, dust.a, deep);
+	o.fog = vec4(mix(o.fog.rgb * o.fog.a * (1.0 - 0.6 * smoothstep(0.0, 2.0, at.x - lamp_row.x)), dust.rgb * dust.a, deep) / max(thick, 0.0001), thick);
+	o.base = film(mix(o.amb, o.fog.rgb, o.fog.a));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	o.base = to_screen(o.base);
+#endif
+#endif
 	ESTATE_DONE(o);
 }
 #include "estate_light_pass.gdshaderinc"

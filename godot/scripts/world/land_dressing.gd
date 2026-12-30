@@ -193,7 +193,7 @@ func _fence(id: String, f: Array, length: float, out: float, door: int) -> void:
 # --- clay, wood, pass, water -----------------------------------------------------------------
 
 func _clay_bank() -> void:
-	all([["brick_clamp", -113.2, -14.2, .25], ["moulding_table", -106.8, -29.8, .15], ["clay_heap", -112.6, -28.6, .6], ["clay_heap", -115.4, -22.0, 2.2, .8], ["wheelbarrow_earth", -109.6, -26.6, 2.0], ["barrel_water", -104.9, -31.0], ["bucket", -105.6, -29.0], ["brick_pile", -108.4, -14.4, .2], ["brick_pile", -107.2, -13.6, .4],
+	all([["brick_clamp", -113.2, -14.2, .25], ["moulding_table", -106.8, -29.8, .15], ["clay_heap", -112.6, -28.6, .6], ["clay_heap", -115.4, -22.0, 2.2, .8], ["wheelbarrow_earth", -111.6, -31.6, 2.0], ["barrel_water", -104.9, -31.0], ["bucket", -105.6, -29.0], ["brick_pile", -108.4, -14.4, .2], ["brick_pile", -107.2, -13.6, .4],
 		["firewood", -117.0, -16.6, PI / 2], ["handcart", -101.0, -15.4, 2.2], ["plank_pile", -98.0, -29.4, .1], ["stool", -107.4, -28.6], ["cart", -99.0, -27.0, 1.2]])
 	for q in [[-106.0, -34.4], [-110.4, -34.9], [-101.4, -11.6], [-105.6, -10.8]]: place("brick_hack", q[0], q[1], .12, 1.0, 0.0, .6)
 	var top := Vector3(-113.2, Game.height_at(-113.2, -14.2) + 1.9, -14.2)
