@@ -194,8 +194,8 @@ def dead(name, seed, height, girth):
 
 def ancient(name, seed, height, girth, reach):
     """An old giant: a twisted, hollowed bole and a wide broken crown."""
-    r = np.random.default_rng(seed); B = clumps(r, 21, np.array([.4, height * .70, 0]), np.array([reach, height * .27, reach * .92]), 2.0, .72, -.35); pts = np.concatenate([c + r.normal(0, .42, (22, 3)) * s_ for c, s_, q in B])
-    tr = [np.array([.75 * math.sin(i * .19 + seed), -.2 + i * .55, .6 * math.cos(i * .16 + seed)]) for i in range(int(height * .34 / .55))]; tr = [q - tr[0] * [1, 0, 1] for q in tr]; X, par = colonise(r, pts, tr, .6, 4.5, 1.1, .26); c0 = np.array([.4, height * .62, 0])
+    r = np.random.default_rng(seed); B = clumps(r, 27, np.array([.4, height * .60, 0]), np.array([reach, height * .37, reach * .92]), 2.0, .76, -.60); pts = np.concatenate([c + r.normal(0, .42, (22, 3)) * s_ for c, s_, q in B])
+    tr = [np.array([.75 * math.sin(i * .19 + seed), -.2 + i * .55, .6 * math.cos(i * .16 + seed)]) for i in range(int(height * .24 / .55))]; tr = [q - tr[0] * [1, 0, 1] for q in tr]; X, par = colonise(r, pts, tr, .6, 4.5, 1.1, .26); c0 = np.array([.4, height * .55, 0])
     for lod in (0, 1):
         pl = Plant(seed + 1); M = Mesh(seed); wood(M, X, par, girth, .02, 2.3, .06 if lod == 0 else .2, (14, 8, 6, 4) if lod == 0 else (7, 4, 3, 3), (.48, .46, .42), 2, 1 if lod == 0 else 3)
         # the bole twists: ribs that wind round it
@@ -203,7 +203,7 @@ def ancient(name, seed, height, girth, reach):
             p = M.p[i]; y = p[:, 1]; w = np.clip(1 - y / (height * .4), 0, 1); a = np.arctan2(p[:, 2], p[:, 0]); k = 1 + w * .13 * np.sin(a * 5 + y * 1.1 + seed); M.p[i] = np.column_stack([p[:, 0] * k, y, p[:, 2] * k])
         flare(M, girth * 1.0, seed, 7, 2.0, 2.1, (.48, .46, .42), 20 if lod == 0 else 8, 6 if lod == 0 else 2)
         pl.blobs = [(*c, s_, .5) for c, s_, q in B]; pl.solid(M, ao=lambda p, n: np.clip(pl.shade(p, .4) * (.55 + .45 * np.clip(p[:, 1] / 1.5, 0, 1)), .1, 1), sway=0, moss=lambda p, n: np.clip(1.3 - p[:, 1] / 4 + .4 * n[:, 1], 0, 1))
-        crown(pl, B, c0, "oak", 40 if lod == 0 else 9, 1.25 if lod == 0 else 2.2, (.47, .46, .42), .4); pl.save(name + ("" if lod == 0 else "_b"))
+        crown(pl, B, c0, "oak", 32 if lod == 0 else 7, 1.25 if lod == 0 else 2.2, (.40, .395, .34), .4); core(pl, c0, [reach, height * .34, reach], "oak", 60 if lod == 0 else 16, 2.0 if lod == 0 else 3.2, (.40, .395, .34)); pl.save(name + ("" if lod == 0 else "_b"))
 
 # --- small things -----------------------------------------------------------------
 def bush(name, seed, cell, tint, flower=None, R=.95):
@@ -211,9 +211,9 @@ def bush(name, seed, cell, tint, flower=None, R=.95):
     for lod in (0, 1):
         pl = Plant(seed); r = pl.r
         crown(pl, B, c0, cell, 13 if lod == 0 else 3, .62 if lod == 0 else 1.0, tint, .35, .35, inner=.15)
-        if flower: crown(pl, [(c, s_ * 1.08, q) for c, s_, q in B], c0, "blossom", 4 if lod == 0 else 1, .5 if lod == 0 else .8, flower, .35, .5, .5, .05, 0)
+        if flower: crown(pl, [(c, s_ * 1.08, q) for c, s_, q in B], c0, "blossom", 15 if lod == 0 else 4, .19 if lod == 0 else .5, flower, .35, .5, .5, .04, 0)
         if lod == 0:
-            for i in range(5): a = i * 1.257 + r.random(); pl.card(np.array([math.cos(a) * .6, -.06, math.sin(a) * .6]), UP + .4 * np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)]), .5, .55, "tuft", (.47, .48, .44), lambda p: p * [1, 0, 1] * .4 + UP, lambda p: np.clip(.35 + p[:, 1], .3, .8), (0, .5), .5)
+            for i in range(5): a = i * 1.257 + r.random(); pl.card(np.array([math.cos(a) * .6, -.06, math.sin(a) * .6]), UP + .4 * np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)]), .5, .55, "tuft", (.40, .41, .36), lambda p: p * [1, 0, 1] * .4 + UP, lambda p: np.clip(.35 + p[:, 1], .3, .8), (0, .5), .5)
         pl.save(name + ("" if lod == 0 else "_b"))
 
 def patch(name, seed, items, lod_keep=.34, r_ground=.5):
@@ -229,35 +229,41 @@ def patch(name, seed, items, lod_keep=.34, r_ground=.5):
 
 def fern(name, seed):
     for lod in (0, 1):
-        pl = Plant(seed); r = pl.r; n = 13 if lod == 0 else 6
+        pl = Plant(seed); r = pl.r; n = 17 if lod == 0 else 7
         for i in range(n):
-            a = i * 2.4 + r.normal(0, .15); d = np.array([math.cos(a), 0, math.sin(a)]); L = r.uniform(.85, 1.25) * (1.08 - .3 * (i / n)); up = unit(d * (.55 + .5 * (1 - i / n)) + UP * (.75 + .5 * i / n))
-            pl.card(d * .04 - UP * .03, up, np.array([-d[2], 0, d[0]]), L, L * .44, "fern", np.clip(np.array([.5, .5, .46]) * (1 + r.normal(0, .08)), 0, 1), lambda p: p * [1, 0, 1] * .5 + UP, lambda p: np.clip(.25 + .75 * np.linalg.norm(p[:, [0, 2]], axis=1) / .7, .25, 1), (0, .55), .6, 4 if lod == 0 else 2, 1.35)
+            a = i * 2.4 + r.normal(0, .15); d = np.array([math.cos(a), 0, math.sin(a)]); L = r.uniform(.85, 1.25) * (1.08 - .3 * (i / n)); up = unit(d * (.50 + .45 * (1 - i / n)) + UP * (.95 + .6 * i / n))
+            pl.card(d * .04 - UP * .03, up, np.array([-d[2], 0, d[0]]), L, L * .44, "fern", np.clip(np.array([.42, .43, .37]) * (1 + r.normal(0, .08)), 0, 1), lambda p: p * [1, 0, 1] * .5 + UP, lambda p: np.clip(.25 + .75 * np.linalg.norm(p[:, [0, 2]], axis=1) / .7, .25, 1), (0, .55), .5, 4 if lod == 0 else 2, 1.5)
         pl.save(name + ("" if lod == 0 else "_b"))
 
 def rosette(name, seed):
     for lod in (0, 1):
         pl = Plant(seed); r = pl.r
-        for i in range(7 if lod == 0 else 3): a = i * 2.4; d = np.array([math.cos(a), 0, math.sin(a)]); pl.card(d * .10 * (i > 0) - UP * .03, unit(UP * .8 + d * .75), np.array([-d[2], 0, d[0]]), r.uniform(.42, .6), r.uniform(.5, .66), "dock", np.clip(np.array([.48, .5, .44]) * (1 + r.normal(0, .08)), 0, 1), lambda p: p * [1, 0, 1] * .6 + UP, lambda p: np.clip(.4 + 1.2 * p[:, 1], .35, 1), (0, .3), .5)
-        for i in range(4 if lod == 0 else 1): a = r.random() * 6.28; pl.card(np.array([math.cos(a) * .45, -.03, math.sin(a) * .45]), UP, r.normal(0, 1, 3) * [1, 0, 1], .32, .36, "tuft", (.48, .48, .44), lambda p: p * [1, 0, 1] * .4 + UP, lambda p: np.clip(.4 + 1.8 * p[:, 1], .35, 1), (0, .6), .5)
+        for i in range(7 if lod == 0 else 3): a = i * 2.4; d = np.array([math.cos(a), 0, math.sin(a)]); pl.card(d * .10 * (i > 0) - UP * .03, unit(UP * .8 + d * .75), np.array([-d[2], 0, d[0]]), r.uniform(.42, .6), r.uniform(.5, .66), "dock", np.clip(np.array([.40, .42, .36]) * (1 + r.normal(0, .08)), 0, 1), lambda p: p * [1, 0, 1] * .6 + UP, lambda p: np.clip(.4 + 1.2 * p[:, 1], .35, 1), (0, .3), .5)
+        for i in range(4 if lod == 0 else 1): a = r.random() * 6.28; pl.card(np.array([math.cos(a) * .45, -.03, math.sin(a) * .45]), UP, r.normal(0, 1, 3) * [1, 0, 1], .32, .36, "tuft", (.41, .41, .37), lambda p: p * [1, 0, 1] * .4 + UP, lambda p: np.clip(.4 + 1.8 * p[:, 1], .35, 1), (0, .6), .5)
         pl.save(name + ("" if lod == 0 else "_b"))
 
 def boulder(name, seed, size, centre):
     """One weathered rock: a sphere cut by flat breaks, then worn, cracked and settled into the turf."""
-    r = np.random.default_rng(seed); cuts = [(unit(r.normal(0, 1, 3) * [1, .75, 1]), r.uniform(.50, .80)) for _ in range(15)]; o = r.random(3) * 50; size = np.asarray(size, float)
+    r = np.random.default_rng(seed); cuts = [(unit(r.normal(0, 1, 3) * [1, .6, 1] + [0, .35, 0]), r.uniform(.52, .80)) for _ in range(15)]; o = r.random(3) * 50; size = np.asarray(size, float)
     def shape(S):
         d = np.full(len(S), 1.0)
         for n, c in cuts: k = S @ n; d = np.minimum(d, np.where(k > .15, c / np.maximum(k, .15), 9))
         d = d * (1 + .10 * fbm3(S + o, 1.6, seed, 3)) + .030 * fbm3(S + o, 6., seed + 3, 3); crack = np.abs(noise3(S + o, 1.9, seed + 7)); return d - .06 * np.exp(-(crack / .035) ** 2)
+    def rock(S):                                   # below its waist it keeps the waist's outline: settled in, never perched
+        P = S * shape(S)[:, None]; c = np.maximum(np.hypot(S[:, 0], S[:, 2]), 1e-6); h = np.stack([S[:, 0] / c, np.zeros(len(S)), S[:, 2] / c], 1); w = np.clip(-S[:, 1] * 3, 0, 1)[:, None]
+        L = h * (shape(h) * np.minimum(1, c / .62) * (1 + .13 * np.clip(-S[:, 1], 0, 1) + .09 * fbm3(S + o, 2.4, seed + 5, 3)))[:, None] + UP * P[:, 1:2]; return P + (L - P) * w
     ref = None
     for lod, n in ((0, 15), (1, 6)):
         M = Mesh(seed); g = np.linspace(-1, 1, n + 1); g = np.tan(g * math.pi / 4)
         for f in range(3):
             for s in (-1, 1):
-                U, W = np.meshgrid(g, g, indexing="ij"); C = np.zeros(U.shape + (3,)); C[..., f] = s; C[..., (f + 1) % 3] = U; C[..., (f + 2) % 3] = W; S = (C / np.linalg.norm(C, axis=2, keepdims=True)).reshape(-1, 3); P = S * shape(S)[:, None]
-                if ref is None: q = np.random.default_rng(1).normal(0, 1, (4000, 3)); q /= np.linalg.norm(q, axis=1, keepdims=True); q = q * shape(q)[:, None]; ref = (q.min(0), q.max(0))
+                U, W = np.meshgrid(g, g, indexing="ij"); C = np.zeros(U.shape + (3,)); C[..., f] = s; C[..., (f + 1) % 3] = U; C[..., (f + 2) % 3] = W; S = (C / np.linalg.norm(C, axis=2, keepdims=True)).reshape(-1, 3); P = rock(S)
+                if ref is None: q = np.random.default_rng(1).normal(0, 1, (4000, 3)); q /= np.linalg.norm(q, axis=1, keepdims=True); q = rock(q); ref = (q.min(0), q.max(0))
                 P = (P - (ref[0] + ref[1]) / 2) / (ref[1] - ref[0]) * size + centre; P = P.reshape(C.shape); M.grid(P, np.stack([P[..., (f + 1) % 3], P[..., (f + 2) % 3]], 2) + f * .37 + s * .21, "rock", (.5, .5, .5), True, 0, flip=s < 0)
         M.weld(); pl = Plant(seed)
+        for i in range(len(M.p)):                  # lay the picture on from the side each face really looks to
+            t = M.p[i].reshape(-1, 3, 3); fn = np.abs(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])) * [1, 1.25, 1]; ax = np.repeat(fn.argmax(1), 3); q = M.p[i] / 3.0
+            M.uv[i] = np.where((ax == 0)[:, None], np.column_stack([q[:, 2], -q[:, 1]]), np.where((ax == 1)[:, None], np.column_stack([q[:, 0], q[:, 2]]) + .37, np.column_stack([q[:, 0], -q[:, 1]]) + .71))
         def ao(p, n):
             c = np.abs(noise3((p - centre) / size * 2 + o, 1.9, seed + 7)); return np.clip((.45 + .55 * np.clip(.55 + .6 * n[:, 1], 0, 1)) * np.clip(.45 + p[:, 1] / .5, .35, 1) * (1 - .3 * np.exp(-(c / .06) ** 2)), .15, 1)
         pl.solid(M, ao=ao, moss=lambda p, n: np.clip(n[:, 1] * 1.25 - .15 + .55 * fbm3(p, .9, seed + 11), 0, 1)); pl.save(name + ("" if lod == 0 else "_b"))
@@ -274,7 +280,7 @@ def mushrooms(name, seed):
     pl = Plant(seed); M = Mesh(seed); r = pl.r
     for i in range(6): a = i * 2.4; R = .05 + .17 * math.sqrt(i / 6); k = r.uniform(.6, 1.15) * (1.25 if i == 0 else .8); cap(M, (math.cos(a) * R, 0, math.sin(a) * R), .17 * k, .085 * k, .020 * k, np.clip(hexc(["#7a4f30", "#8a5c38", "#6a4228"][i % 3]) * .78, 0, 1), r.normal(0, .12))
     pl.solid(M, ao=lambda p, n: np.clip(.45 + 3.5 * p[:, 1], .4, 1) * np.where(n[:, 1] < -.2, .5, 1))
-    for i in range(3): a = r.random() * 6.28; pl.card(np.array([math.cos(a) * .22, -.02, math.sin(a) * .22]), UP, r.normal(0, 1, 3) * [1, 0, 1], .22, .26, "tuft", (.46, .46, .42), lambda p: UP + 0 * p, .7, (0, .4), .5)
+    for i in range(3): a = r.random() * 6.28; pl.card(np.array([math.cos(a) * .22, -.02, math.sin(a) * .22]), UP, r.normal(0, 1, 3) * [1, 0, 1], .22, .26, "tuft", (.39, .40, .35), lambda p: UP + 0 * p, .7, (0, .4), .5)
     pl.save(name)
 
 def log(name, seed):
@@ -282,7 +288,7 @@ def log(name, seed):
     pl = Plant(seed); M = Mesh(seed); r = pl.r; x = np.linspace(-.95, .95, 9); path = np.stack([x, .17 + .03 * np.sin(x * 3), .06 * np.cos(x * 2)], 1); M.tube(path, .20 + .015 * np.sin(x * 7) - .03 * x, 10, "bark", (.44, .42, .38)); M.tube([(-.3, .3, .05), (-.42, .46, .16), (-.46, .60, .22)], [.06, .045, .035], 6, "bark", (.44, .42, .38))
     for i in range(7): u = -.6 + i * .19; w = r.uniform(.07, .13); M.lathe([(0, 0), (w, .005), (w * 1.02, .02), (w * .6, .035), (0, .045)], 9, "smooth", np.clip(hexc(["#b98a54", "#a5713c", "#c9a470"][i % 3]) * .8, 0, 1), (u, .20 + r.uniform(-.06, .12), .19 + .05 * math.cos(u * 2)), rot_x(-.12))
     pl.solid(M, ao=lambda p, n: np.clip(.35 + 2.2 * p[:, 1], .3, 1) * np.clip(.7 + .4 * n[:, 1], .4, 1), moss=lambda p, n: np.clip(n[:, 1] * 1.6 - .1 + .5 * noise3(p, 3, 5), 0, 1))
-    for i in range(6): a = r.random() * 6.28; pl.card(np.array([r.uniform(-.8, .8), -.02, r.choice([-1, 1]) * .24]), UP, r.normal(0, 1, 3) * [1, 0, 1], .28, .3, "tuft" if i % 3 else "fern", (.47, .48, .44), lambda p: UP + 0 * p, .7, (0, .4), .5)
+    for i in range(6): a = r.random() * 6.28; pl.card(np.array([r.uniform(-.8, .8), -.02, r.choice([-1, 1]) * .24]), UP, r.normal(0, 1, 3) * [1, 0, 1], .28, .3, "tuft" if i % 3 else "fern", (.40, .41, .36), lambda p: UP + 0 * p, .7, (0, .4), .5)
     pl.save(name)
 
 def ivy(name, seed, w, h):
@@ -293,26 +299,27 @@ def ivy(name, seed, w, h):
         pl.card(np.array([x, y - .15, .03 + .10 * r.random()]), np.array([math.sin(a), math.cos(a), r.uniform(-.02, .10)]), np.array([1, 0, r.normal(0, .22)]), k, k * .95, "ivy", np.clip(np.array([.47, .48, .45]) * (1 + r.normal(0, .1)), 0, 1), lambda p: np.stack([r.normal(0, .35) + 0 * p[:, 0], .45 + 0 * p[:, 0], 1 + 0 * p[:, 0]], 1), lambda p: np.clip(.45 + 3.2 * p[:, 2], .4, .95), (.05, .18), .35)
     pl.save(name)
 
-G = (.47, .48, .44)
+G = (.40, .41, .36)
 MAKE = {
-    "CommonTree_1": lambda n: broadleaf(n, 101, 7.4, .165, np.array([0, 4.55, 0]), np.array([3.25, 2.75, 3.2]), 22, 1.05, "oak", (.385, .39, .335), 1.4, 21, .98, .08),
-    "CommonTree_2": lambda n: broadleaf(n, 202, 7.7, .150, np.array([0, 4.7, 0]), np.array([2.75, 2.95, 2.7]), 21, 1.0, "linden", (.355, .365, .325), 1.5, 21, .92, .08),
-    "CommonTree_3": lambda n: broadleaf(n, 303, 9.4, .165, np.array([.1, 5.6, 0]), np.array([2.7, 3.7, 2.7]), 24, 1.0, "wild", (.385, .39, .345), 1.7, 21, 1.0, .08),
-    "CommonTree_4": lambda n: broadleaf(n, 404, 9.4, .180, np.array([0, 5.5, .1]), np.array([3.2, 3.75, 3.0]), 25, 1.10, "linden", (.325, .34, .29), 1.8, 21, 1.0, .10),
-    "CommonTree_5": lambda n: broadleaf(n, 505, 7.1, .160, np.array([.2, 4.25, 0]), np.array([3.4, 2.55, 3.2]), 22, 1.05, "oak", (.41, .395, .315), 1.25, 21, .98, .12),
-    "Pine_1": lambda n: spruce_tree(n, 611, 7.6, .105, 1.95, (.42, .43, .40), 25), "Pine_2": lambda n: spruce_tree(n, 622, 7.6, .11, 2.35, (.40, .42, .41), 23, .05, .5),
-    "Pine_3": lambda n: scots(n, 633, 7.9, .125, (.43, .435, .37)), "Pine_4": lambda n: spruce_tree(n, 644, 10.2, .13, 2.25, (.385, .41, .375), 31, .08, .3), "Pine_5": lambda n: scots(n, 655, 8.9, .135, (.41, .42, .37)),
+    "CommonTree_1": lambda n: broadleaf(n, 101, 7.4, .165, np.array([0, 4.55, 0]), np.array([3.25, 2.75, 3.2]), 22, 1.05, "oak", (.385, .39, .335), 1.4, 21, .98, .05),
+    "CommonTree_2": lambda n: broadleaf(n, 202, 7.7, .150, np.array([0, 4.7, 0]), np.array([2.75, 2.95, 2.7]), 21, 1.0, "linden", (.355, .365, .325), 1.5, 21, .92, .05),
+    "CommonTree_3": lambda n: broadleaf(n, 303, 9.4, .165, np.array([.1, 5.6, 0]), np.array([2.7, 3.7, 2.7]), 24, 1.0, "wild", (.385, .39, .345), 1.7, 21, 1.0, .05),
+    "CommonTree_4": lambda n: broadleaf(n, 404, 9.4, .180, np.array([0, 5.5, .1]), np.array([3.2, 3.75, 3.0]), 25, 1.10, "linden", (.325, .34, .29), 1.8, 21, 1.0, .06),
+    "CommonTree_5": lambda n: broadleaf(n, 505, 7.1, .160, np.array([.2, 4.25, 0]), np.array([3.4, 2.55, 3.2]), 22, 1.05, "oak", (.41, .395, .315), 1.25, 21, .98, .08),
+    "Pine_1": lambda n: spruce_tree(n, 611, 7.6, .105, 1.95, (.42, .43, .40), 25, .13), "Pine_2": lambda n: spruce_tree(n, 622, 7.6, .11, 2.35, (.40, .42, .41), 23, .10, .5),
+    "Pine_3": lambda n: scots(n, 633, 7.9, .125, (.43, .435, .37)), "Pine_4": lambda n: spruce_tree(n, 644, 10.2, .13, 2.25, (.385, .41, .375), 31, .14, .3), "Pine_5": lambda n: scots(n, 655, 8.9, .135, (.41, .42, .37)),
     "DeadTree_1": lambda n: dead(n, 711, 9.3, .19), "DeadTree_2": lambda n: dead(n, 722, 11.2, .21),
     "TwistedTree_1": lambda n: ancient(n, 811, 15.5, .95, 6.2), "TwistedTree_2": lambda n: ancient(n, 822, 17.5, .90, 5.6), "TwistedTree_3": lambda n: ancient(n, 833, 15.2, .92, 6.0),
-    "Bush_Common": lambda n: bush(n, 911, "bush", (.46, .46, .43)), "Bush_Common_Flowers": lambda n: bush(n, 922, "wild", (.46, .47, .43), (.50, .47, .47)),
+    "Bush_Common": lambda n: bush(n, 911, "bush", (.40, .405, .36)), "Bush_Common_Flowers": lambda n: bush(n, 922, "wild", (.40, .41, .36), (.47, .44, .44)),
     "Fern_1": lambda n: fern(n, 931), "Plant_7_Big": lambda n: rosette(n, 941),
     "Plant_1_Big": lambda n: patch(n, 951, [("nettle", 5, 1.05, .55, .5, .15, G), ("parsley", 3, 1.15, 1.0, .4, .12, (.5, .5, .48)), ("tuft", 6, .55, .6, .65, .3, G)]),
     "Clover_1": lambda n: patch(n, 961, [("clover", 9, .24, .30, .42, .35, G), ("tuft", 4, .34, .38, .5, .3, G)]),
-    "Flower_3_Group": lambda n: patch(n, 971, [("daisy", 5, .55, .28, .42, .2, (.49, .49, .47)), ("poppy", 3, .62, .31, .4, .2, (.49, .49, .47)), ("butter", 3, .5, .25, .5, .2, (.48, .48, .44)), ("tuft", 6, .45, .5, .6, .3, G)]),
+    "Flower_3_Group": lambda n: patch(n, 971, [("daisy", 5, .55, .28, .42, .2, (.49, .49, .47)), ("poppy", 3, .62, .31, .4, .2, (.49, .49, .47)), ("butter", 3, .5, .25, .5, .2, (.41, .41, .37)), ("tuft", 6, .45, .5, .6, .3, G)]),
     "Flower_4_Group": lambda n: patch(n, 981, [("bell", 4, .62, .31, .4, .2, (.48, .48, .48)), ("foxglove", 3, 1.05, .5, .35, .1, (.48, .48, .47)), ("thistle", 3, .8, .4, .5, .2, (.48, .48, .46)), ("tuft", 6, .5, .55, .6, .3, G)]),
     "Mushroom_Common": lambda n: mushrooms(n, 991), "Mushroom_Laetiporus": lambda n: log(n, 992),
     "Pebble_Round_1": lambda n: pebbles(n, 1001), "Pebble_Round_2": lambda n: pebbles(n, 1002), "Pebble_Round_3": lambda n: pebbles(n, 1003),
     "Rock_Medium_1": lambda n: boulder(n, 1011, (3.1, 2.3, 2.9), np.array([-.1, .84, .34])), "Rock_Medium_2": lambda n: boulder(n, 1012, (3.0, 1.95, 2.45), np.array([-.18, .84, .08])), "Rock_Medium_3": lambda n: boulder(n, 1013, (3.3, 2.35, 3.3), np.array([-.1, .82, .85])),
+    "blossom_tree": lambda n: broadleaf(n, 120, 7.4, .34, np.array([0, 4.9, 0]), np.array([4.3, 2.75, 4.2]), 26, 1.25, "blossom", (.50, .50, .50), 1.5, 24, 1.02, .10, bark=(.42, .37, .35)),
     # not in props.json: for the walls and yards of the town
     "wall_grass": lambda n: patch(n, 1101, [("tuft", 5, .30, .36, .30, .3, G), ("reed", 2, .34, .32, .25, .2, G)], .4), "wall_weeds": lambda n: patch(n, 1102, [("nettle", 2, .62, .34, .25, .15, G), ("dock", 2, .30, .38, .3, .4, G), ("tuft", 3, .32, .38, .35, .3, G)], .4),
     "wall_flowers": lambda n: patch(n, 1103, [("daisy", 2, .40, .2, .25, .2, (.49, .49, .47)), ("foxglove", 1, .85, .42, .1, .05, (.48, .48, .47)), ("bell", 1, .5, .25, .2, .1, (.48, .48, .48)), ("tuft", 3, .32, .38, .35, .3, G)], .4),

@@ -23,13 +23,7 @@ func _ready() -> void:
 	for it in props.items: counts[props.models[int(it[0])]] = counts.get(props.models[int(it[0])], 0) + 1
 	var total := 0
 	for m in props.models:
-		var t = load("res://assets/models/nature/%s.gltf" % m).instantiate()
-		var tris := 0
-		for mi in t.find_children("*", "MeshInstance3D", true, false):
-			for s in mi.mesh.get_surface_count():
-				var arr = mi.mesh.surface_get_arrays(s)
-				tris += (arr[Mesh.ARRAY_INDEX].size() if arr[Mesh.ARRAY_INDEX] else arr[Mesh.ARRAY_VERTEX].size()) / 3
-		t.free()
+		var tris: int = Plants.mesh(m).surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3
 		total += tris * counts[m]
 		print("G %-22s tris=%6d x%5d = %.2fM" % [m, tris, counts[m], tris * counts[m] / 1e6])
 	print("G all props: %.1fM triangles" % (total / 1e6))

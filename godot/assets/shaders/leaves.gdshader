@@ -54,15 +54,15 @@ void fragment() {
 	vec3 albedo; float rough = 0.85, through = 0.0, ao = light0.r;
 	if (layer > 49.5) {
 		vec4 c = texture(leaves, UV);
-		if (c.a < 0.45) discard;
+		// A card seen edge-on is a dark streak, and one against the eye a green wall: both wear away.
+		float flat_on = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
+		float keep_ = IN_SHADOW_PASS || portrait > 0.5 ? 1.0 : smoothstep(0.08, 0.34, flat_on) * smoothstep(0.45, 1.9, length(VERTEX));
+		if (c.a < mix(1.02, 0.45, keep_)) discard;
 		albedo = lin(c.rgb) * tint * tint * 4.0 * mood;
 		float pale = smoothstep(0.30, 0.55, min(c.b, c.g)) * smoothstep(0.25, 0.05, max(c.g - c.r, 0.0) * 3.0);
-		albedo *= mix(vec3(1.0), lin(blossom), pale);
+		albedo *= mix(vec3(1.0), lin(blossom) * 0.62, pale);
 		through = light0.b;
 		rough = 0.95;                          // dull towards the sky, or a crown goes milky
-		// A card seen edge-on is a dark streak; let it go before that.
-		float flat_on = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), normalize(VERTEX)));
-		if (portrait < 0.5 && !IN_SHADOW_PASS && smoothstep(0.10, 0.38, flat_on) <= grain) discard;
 		// Each leaf was painted with its own tilt; let the light feel it.
 		float tip = (c.g - 0.42) * 2.6;
 		n = normalize(n + vec3(tip * 0.5, tip, tip * 0.3) * 0.55);
@@ -91,7 +91,7 @@ void fragment() {
 	}
 	NORMAL = n;
 	Lit o = estate(albedo, n, rough, 0.0, clamp(ao, 0.0, 1.0), vec3(0.0), VERTEX, VIEW, INV_VIEW_MATRIX, through);
-	if (layer > 49.5) { o.f0 = vec3(0.016); o.rough = 0.66; }
+	if (layer > 49.5) { o.f0 = vec3(0.016); o.rough = 1.0; }      // no low-sun glare off a whole crown
 	ESTATE_DONE(o);
 	if (portrait > 0.5) EMISSION = to_screen(albedo * mix(0.35, 1.0, ao));
 }
