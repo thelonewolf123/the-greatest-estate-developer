@@ -177,7 +177,7 @@ def flags(m, x0, x1, z0, z1, seed=0, size=.66, v=.95):
             c0, c1 = z0 + d * i, z0 + d * (i + 1); X = np.array([p + .004, p + .022, q - .022, q - .004]); Z_ = np.array([c0 + .004, c0 + .022, c1 - .022, c1 - .004]); U, W = np.meshgrid(X, Z_, indexing="ij"); edge = np.ones((4, 4)); edge[1:3, 1:3] = 0; y = .016 + m.rng.uniform(-.003, .003) + (U - U.mean()) * m.rng.uniform(-.004, .004) - edge * .012; o = m.rng.random(2) * 5; m.grid(np.stack([U, y, W], 2), np.stack([U + o[0], W + o[1]], 2), "cut", vary(m, v, .24, .03), True, .1 + edge * .4, flip=True)
 
 def earth(m, x0, x1, z0, z1, seed=0):
-    U, V = np.meshgrid(np.linspace(x0, x1, max(4, int((x1 - x0) / .9))), np.linspace(z0, z1, max(4, int((z1 - z0) / .9))), indexing="ij"); y = .010 + .012 * (noise3(np.stack([U.ravel(), V.ravel(), 0 * U.ravel()], 1), .7, seed).reshape(U.shape) + 1) / 2; m.grid(np.stack([U, y, V], 2), np.stack([U, V], 2), "gravel", tn(.55), True, .2, flip=True)
+    U, V = np.meshgrid(np.linspace(x0, x1, max(4, int((x1 - x0) / .9))), np.linspace(z0, z1, max(4, int((z1 - z0) / .9))), indexing="ij"); y = .010 + .012 * (noise3(np.stack([U.ravel(), V.ravel(), 0 * U.ravel()], 1), .7, seed).reshape(U.shape) + 1) / 2; m.grid(np.stack([U, y, V], 2), np.stack([U, V], 2), "gravel", tn(1.25), True, .15, flip=True)
     for i in range(int((x1 - x0) * (z1 - z0) * .5)): P.Mesh.slab(m, (m.rng.uniform(x0, x1), .024, m.rng.uniform(z0, z1)), (.16, .003, .006), "smooth", dye("#a8935c", v=m.rng.uniform(.5, 1)), rot_y(m.rng.uniform(0, 3)), open=("-y", "+x", "-x", "+z", "-z"))
 
 def panelling(m, x, z, kind, top, op, block, v=.50):
@@ -197,13 +197,17 @@ def panelling(m, x, z, kind, top, op, block, v=.50):
 
 
 # --- small habits shared by rooms --------------------------------------------------------------------
+WARES = {"mug", "trencher", "bowl", "jug", "plate", "bread_cut", "cheese", "loaf", "tankard", "stool", "bar_stool"}
+
 class Room:
     """Shorthand for putting props down."""
     def __init__(self, m, seed): self.m, self.seed, self.i, self.solids, self.lamps, self.low = m, seed, 0, [], [], .5
     def __call__(self, name, at, yaw=0.0, k=1.0, low=None, rot=None, **o):
         self.i += 1; f = getattr(P, name)
         if name == "lantern": o["clear"] = True
-        with coarse(min(low or 1.0, self.low)): q = f(o.pop("seed", self.seed * 13 + self.i), **o)
+        k_ = min(low or 1.0, self.low)
+        if name in WARES: k_ = max(k_, .58)
+        with coarse(k_): q = f(o.pop("seed", self.seed * 13 + self.i), **o)
         self.m.add(q, at, rot_y(yaw) if rot is None else rot, k); return self
     def light(self, x, y, z, reach, power): self.lamps.append([x, y, z, reach, power])
 
@@ -236,7 +240,7 @@ def cottage(m, kind, x, z, h, seed, floors):
     R("candlestick", (bx - .62, .55, bz + 1.55), h=.12, power=.05) if False else None
     if kind == "home":
         if hearth_home(kind, seed): R("hearth", (sx, 0, -z + .55), w=2.4, d=.60, h=c, ceiling=c, power=2.4, stone="cut", low=.8); R.light(sx, 1.0, -z + 1.6, 7, 2.2); R("firewood", (sx + 1.02 if False else x - .42, 0, -z + 1.55), -pi / 2, L=.8, h=.55, d=.32, posts=False, low=.8); R("stool", (sx - .9, 0, -z + 1.75), 1)
-        else: R("shelf", (sx, 0, sz), fill="mixed", low=.7); m.add(P.sconce(seed), (sx - 1.75, 1.6, -Z + .02))
+        else: R("shelf", (sx, 0, sz), fill="mixed", low=.7); None
         _supper(R, m, tx, tz, seed, c)
         if seed % 2: R("cradle", (bx + 1.45, 0, bz + 1.35), .5, low=.8)
         else: R("spinning_wheel", (-X + .75, 0, 2.6), .9, low=.7); R("basket", (-X + .62, 0, 3.3), low=.7, fill=None, handle=False); [R("yarn", (-X + .62 + .08 * (i % 2), .10 + .03 * i, 3.26 + .07 * i), colour=[BLUE, CREAM, RED][i], low=.7) for i in range(3)]
@@ -249,13 +253,14 @@ def cottage(m, kind, x, z, h, seed, floors):
         R("shelf", (sx, 0, sz), fill="cloth", low=.8); R("table", (tx, 0, tz)); cols = [BLUE, "#6f7a48", RED, UNDYED]
         for i in range(4): P.fold(m, (tx + .18, .865 + i * .07, tz - .7), .34, .066, .7, cols[i])
         P.fold(m, (tx - .05, .865, tz + .35), .9, .03, .5, cols[0]); m.box((tx - .35, .872, tz + .75), (.05, .012, .5), "oak", vary(m, 2)); R("knife", (tx - .28, .90, tz + .25), 1); R("candlestick", (tx + .4, .865, tz + .95), power=.35)
-        R("loom", (-x + 1.35 if x > 4 else -x + 1.2, 0, 1.55), pi / 2, low=.8); R("spinning_wheel", (-X + .65, 0, Z - .75), .5, low=.7); [R("yarn", (tx - .2 + .13 * i, .895 if i < 3 else 1.0, tz - .15 - .02 * i), colour=[RED, CREAM, BLUE][i % 3]) for i in range(3)]; [R("curtain", (X - .06, 3.05, -.75 - i * .72), -pi / 2, w=.6, h=1.5, colour=cols[i + 1], folds=3) for i in range(2)]; R("stool", (tx - .95, 0, tz + .3))
+        R("loom", (-x + 1.35 if x > 4 else -x + 1.2, 0, 1.55), pi / 2, low=.8); R("spinning_wheel", (-X + .65, 0, Z - .75), .5, low=.7); [R("yarn", (tx - .2 + .13 * i, .895 if i < 3 else 1.0, tz - .15 - .02 * i), colour=[RED, CREAM, BLUE][i % 3]) for i in range(3)]; [R("curtain", (X - .06, 3.05, -.15 - i * .68), -pi / 2, w=.6, h=1.5, colour=cols[i + 1], folds=3) for i in range(2)]; R("stool", (tx - .95, 0, tz + .3))
     elif kind == "baker":
         bread_oven(R, m, -.68, -z + .6, c, seed); R.light(-.5, 1.2, -z + 1.9, 7, 2.4); R("shelf", (sx, 0, sz), fill="bread", low=.7); R("table", (tx, 0, tz)); m.slab((tx, .868, tz + .5), (.9, .006, .8), "smooth", dye("#ece4d2"), open=("-y",)); [R("loaf", (tx - .25 + (i % 3) * .24, .870, tz - .95 + (i // 3) * .27), i, low=.75, kind=["round", "round", "long"][i % 3]) for i in range(7)]
         P.blob(m, (tx - .1, .93, tz + .45), (.32, .15, .26), "smooth", dye("#e6d8b8"), 6, 12, None, .10); m.tube([(tx - .3, .90, tz + .85), (tx + .3, .90, tz + .75)], .024, 8, "oak", vary(m, 1.8)); R("dough_trough", (-X + .45, 0, 2.0), pi / 2, low=.8); [R("sack", (-X + .35 + .04 * i, 0, 3.0 + i * .48), i, state=["open", "tied", "slumped"][i], fill="flour", colour=CREAM) for i in range(3 if z > 5.2 else 2)]; R("scales", (tx + .35, .865, tz + 1.0), -pi / 2); R("broom", (X - .15, 0, 2.7), rot=rot_z(.12)); R("basket", (tx - .95, 0, tz + 1.35), fill="bread", low=.7)
     elif kind == "potter":
         R("shelf", (sx, 0, sz), fill="pots", low=.7); R("table", (tx, 0, tz)); R("potters_wheel", (-1.6 if x > 4 else -1.3, 0, -.95), low=.85); R("drying_shelves", (-X + .22, 0, 2.6), pi / 2, low=.42, w=1.7); R("bucket", (-2.4, 0, -.4), fill="water"); [R(["pot", "jug", "bowl", "pot", "jug", "pot"][i], (tx - .25 + (i % 2) * .45, .865, tz - .9 + i * .33), i, low=.8) for i in range(6)]
         P.blob(m, (X - .5, .20, 3.1), (.7, .5, .6), "clay", dye("#6e574a", "clay"), 6, 10, None, .15); m.box((X - .5, .03, 3.1), (.9, .05, .8), "oak", vary(m, .8)); R("candlestick", (tx + .4, .865, tz + 1.1), power=.35); R("stool", (tx - 1.0, 0, tz))
+    if kind in ("home", "cloth", "books") and not hearth_home(kind, seed): plate_rack(R, m, max(sx - 1.62 - .75, -.55), -Z, seed=seed, what="books" if kind == "books" else "crockery")
     # a lantern over the middle of the room, where the light has always hung
     y = c - .39; R("lantern", (.35, y, .2), .4, h=.30, power=.9); m.tube([(.35, y, .2), (.35, c - .2, .2)], .004, 4, "iron", tn(.7), caps=False); R.light(.3, 2.5, .2, 8, 1.4)
     R("herbs", (tx - .3, c - .17, -.8)); R("herbs", (tx, c - .17, -.8), 1); R("garlic", (tx + .35, c - .17, -.8)); R("broom", (X - .12, 0, Z - .5), rot=rot_z(.10)) if kind != "baker" else None
@@ -271,6 +276,11 @@ def _supper(R, m, tx, tz, seed, c):
     else: R("trencher", (tx - .35, y, tz + .1), -1.4, low=low, food="cheese"); R("ledger", (tx - .30, y, tz - .65), -pi / 2 - .1, low=low); R("inkwell", (tx, y, tz - .75)); R("letters", (tx + .3, y, tz + .8), n=5)
     R("mug", (tx - .18, y, tz + .22), 2, low=low, kind="clay"); R("mug", (tx - .16, y, tz - .20), 4, low=low)
     R("chair", (tx - 1.02, 0, tz + .45), pi / 2 + .15); R("chair", (tx - .95, 0, tz - .55), pi / 2 - .3); R("stool", (tx + .05, 0, tz + 1.55), 1)
+
+def plate_rack(R, m, x, z_, y=1.52, w=1.35, seed=0, what="crockery"):
+    """A board on brackets against the back wall, with what the house is proud of."""
+    m.box((x, y, z_ + .10), (w, .03, .20), "oak", vary(m, .9), None, .008, "x", .003, 2); m.box((x, y + .30, z_ + .10), (w, .03, .20), "oak", vary(m, .9), None, .008, "x", .003, 2); [m.panel([(0, 0), (.17, 0), (.15, -.05), (.03, -.16), (0, -.16)], .03, "oak", vary(m, .8), (x + s * (w / 2 - .10), y - .015 + k * .30, z_), rot_y(-pi / 2)) for s in (-1, 1) for k in (0, 1)]
+    with m.push((x, 0, z_ + .10)), coarse(.5): P._stock(m, what, -w / 2 + .05, w / 2 - .05, y + .015, .2, .26, seed); P._stock(m, "jars" if what == "crockery" else what, -w / 2 + .05, w / 2 - .05, y + .315, .2, .3, seed + 1)
 
 def wall_books(R, m, wx, zz, seed):
     """Three boards of books on the left wall."""
@@ -335,7 +345,7 @@ def hall(m, kind, x, z, h, seed, floors):
     else:
         R("map_table", (3.3, y, -.9), 1.57, w=1.1, h=.75); R("ledger", (3.05, y, .55), -pi / 2); R("ledger", (3.55, y, .2), pi / 2 + .2, open_=False); R("inkwell", (3.35, y, .75)); R("candlestick", (3.3, y, .1), power=.5, h=.22); R("candlestick", (3.32, y, -1.62), power=.4); R("letters", (3.5, y, 1.0), n=6); R("scales", (tx + .1, y, tz + .5), -pi / 2); R("letters", (tx - .2, y, tz - .1), n=7); R("ledger", (tx - .15, y, tz - .75), -pi / 2, open_=True); R("chair", (tx - .98, 0, tz - .7), pi / 2); R("candlestick", (tx + .35, y, tz - .3), power=.4)
         R("chandelier", (0, c - .1 if c < 4 else c - .5, 0), r=1.0, n=8, drop=max(1.2, c - 4.4), kind="wheel", power=.5); R("rug", (0, .014, 1.2), w=2.1, L=2 * z - 5, kind="runner", colour="#5c2f2c" if town else "#2f4a5e"); [R("portrait", (-X, 2.55, q), pi / 2, seed=seed + i, w=.9, h=1.15) for i, q in enumerate((0.0,))]; R("tapestry", (X, 3.3, 0), -pi / 2, w=min(3.0, z * .4)) if c > 4 else None
-        [R("banner", (s * (x - .32), min(c - .3, 6.4), q), s * -pi / 2, colour=BLUE if town else "#4c5a3f", w=1.1, h=2.2) for s in (-1, 1) for q in (-z * .34, z * .34)] if c > 5 else None
+        [R("banner", (s * (x - .32), min(c - .3, 6.4), q), s * -pi / 2, colour=BLUE if town else "#4c5a3f", w=1.1, h=2.2) for s in (-1, 1) for q in (-z * .68, 0.0, z * .68)] if c > 5 else None
         shelf_x = -X; [R("chest", (-X + .32, 0, .4 + i * 1.1), pi / 2) for i in range(2)]; R("notice_wall", (-X, 1.6, 2.2), pi / 2) if hasattr(P, "notice_wall") else None; [m.add(P.sconce(seed + i), (s * (X - .02), 1.9, q), rot_y(-s * pi / 2)) for i, (s, q) in enumerate(((-1, -1.2), (1, 3.9), (-1, 3.6)))]; R("scroll", (tx + .3, y + .0, tz + .95), 1); R("stool", (3.3, 0, 1.75)); R.light(0, 3.2, 0, 11, 2.4)
         if kind == "guild": guild_things(R, m, X, Z, seed)
         else: town_things(R, m, X, Z, seed)
@@ -408,9 +418,9 @@ def tribal(m, kind, x, z, h, seed, floors):
                 cuts = [(A, B)]
                 for w in free(f): cuts = [q for a, b in cuts for q in ((a, min(b, w[1] - w[3] / 2)), (max(a, w[1] + w[3] / 2), b)) if q[1] - q[0] > .2]
                 if f == "+z" and y < 2.9: cuts = [q for a, b in cuts for q in ((a, min(b, -1.3)), (max(a, 1.3), b)) if q[1] - q[0] > .2]
-                for a, b in cuts: r = .17 + m.rng.uniform(-.012, .012); p = (lambda t: (t, y, (Z if f == "+z" else -Z))) if f[1] == "z" else (lambda t: ((X if f == "+x" else -X), y, t)); m.tube([p(a), p((a + b) / 2), p(b)], [r, r * .98, r], 7, "bark", vary(m, 1.3), caps=True)
+                for a, b in cuts: r = .17 + m.rng.uniform(-.012, .012); p = (lambda t: (t, y, (Z if f == "+z" else -Z))) if f[1] == "z" else (lambda t: ((X if f == "+x" else -X), y, t)); m.tube([p(a), p((a + b) / 2), p(b)], [r, r * .98, r], 8, "oak", vary(m, .62, .22, .05), caps=True)
     n = max(3, round(2 * z / 2.4)); planks(m, -X, X, -Z, Z, c, .5, "x", 2.4, .5, down=True)
-    for i in range(n): q = -Z + (i + .5) * 2 * Z / n; m.tube([(-X, c - .2, q), (0, c - .16, q), (X, c - .2, q)], .15, 8, "bark", vary(m, 1.2), caps=False)
+    for i in range(n): q = -Z + (i + .5) * 2 * Z / n; m.tube([(-X, c - .2, q), (0, c - .16, q), (X, c - .2, q)], .15, 9, "oak", vary(m, .55), caps=False)
     R("bed", (-x + 1.39, 0, -z + 1.99), state="slept", colour="#6a4c34"); hide(m, (-x + 1.45, .60, -z + 2.3), 1.5, 1.5, seed); R("trestle", (x - 1.34, 0, 1.0), v=.8); R("shelf", (x - 1.87, 0, -z + .49), fill="mixed", low=.75, v=.7); y = .92 if False else .865
     if kind == "lodge":
         R("hearth", (-.68, 0, -z + .6), h=c, ceiling=c, mantel="plain", power=3.0, stone="rubble"); R.light(-.6, 1.1, -z + 1.7, 9, 2.6); R("trestle", (3.3, 0, -.29), L=3.1, v=.8); [R("bench", (3.3 + s * 1.06, 0, -.29), L=2.8) for s in (-1, 1)]; meal(R, (3.3, 0, -.29), 3.1, [(1, -.9, "ham"), (-1, -.2, "ham"), (1, .5, "eaten"), (-1, .9, "stew")], seed); R("candles_melted", (3.3, y, 0)); hide(m, (0, .03, 2.2), 2.4, 2.0, seed + 1); hide(m, (-5, .03, .5), 2.0, 1.7, seed + 2); [R("shield", (s * (X - .18), 2.1, q), -s * pi / 2, colour=["#7a3a2a", "#3f5a4a"][k], sign="diamond") for k, (s, q) in enumerate(((-1, 0), (1, 0)))]; R("meat_rack", (6.5, c - .4, -z + 1.4), 0); R("weapon_rack", (-X + .45, 0, 3.6), pi / 2, wood=False); R("barrel", (X - .6, 0, -2.4), low=.8); R("keg", (X - .6, 0, 3.4), -pi / 2)
@@ -423,7 +433,7 @@ def tribal(m, kind, x, z, h, seed, floors):
 def hide(m, at, w, d, seed, kind="deer"):
     """A pelt spread out: neck, four rough legs and a tail, darker down the spine. w across, d along the spine."""
     n = 40; a = np.linspace(0, tau, n + 1); r = np.random.default_rng(seed + 5); e = lambda c, h, s_: h * np.exp(-(np.angle(np.exp(1j * (a - c))) / s_) ** 2)
-    R0 = .70 + e(.78, .46, .20) + e(pi - .78, .46, .20) + e(-.70, .50, .20) + e(pi + .70, .50, .20) + e(pi / 2, .24, .24) + e(-pi / 2, .20, .10) + .035 * np.sin(a * 13 + seed) + .025 * np.sin(a * 7 + seed * 2); K = np.array([.001, .25, .5, .75, .92, 1.0]); X = np.cos(a)[None] * R0 * K[:, None] * w / 2.4; Z_ = np.sin(a)[None] * R0 * K[:, None] * d / 2.4; ny = noise3(np.stack([X.ravel() * 2, 0 * X.ravel(), Z_.ravel() * 2], 1), 1.3, seed).reshape(X.shape)
+    R0 = .86 + e(.80, .34, .26) + e(pi - .80, .32, .26) + e(-.74, .38, .26) + e(pi + .74, .36, .26) + e(pi / 2, .34, .30) + e(-pi / 2, .16, .12) + .035 * np.sin(a * 13 + seed) + .025 * np.sin(a * 7 + seed * 2); K = np.array([.001, .25, .5, .75, .92, 1.0]); X = np.cos(a)[None] * R0 * K[:, None] * w / 2.4; Z_ = np.sin(a)[None] * R0 * K[:, None] * d / 2.4; ny = noise3(np.stack([X.ravel() * 2, 0 * X.ravel(), Z_.ravel() * 2], 1), 1.3, seed).reshape(X.shape)
     Y = .012 + .010 * (ny + 1) * (1 - K[:, None] ** 4); Y[-1] = .002; c0, c1, c2 = dye({"deer": "#5a3c25", "cow": "#4a3322", "sheep": "#d8cdb4"}[kind]), dye({"deer": "#8e6a47", "cow": "#cbbba0", "sheep": "#e8dfca"}[kind]), dye("#c7b08c"); sp = np.clip(np.abs(X) / (w * .22), 0, 1)[..., None]; T = c0 * (1 - sp) + c1 * sp
     if kind == "cow": k = np.clip(ny * 4 + .4, 0, 1)[..., None]; T = c0 * k + c1 * (1 - k)
     T[-1] = T[-1] * .5 + c2 * .5
@@ -446,6 +456,8 @@ def gallery(m, R, kind, x, z, h, v=.58):
         else:
             for q in np.arange(c + .6, d, 1.05 if X < 12 else 1.4):
                 for p0, p1 in _cut(a, b, q, .1, hole, "x"): m.beam((p0, under_ - .08, q), (p1, under_ - .08, q), .13, .16, tint=vary(m, v), rough=.01, step=1.8, open=("+y",))
+        for (p0, p1, q0, q1) in ([(a, b, c, d)] if i != 1 else [(-x + 3.16, b, c, d), (a, -x + 3.16, front - .6, d)]): over(m, p0, p1, q0, q1, under_ + .03); m.flat([(p0, top - .03, q0), (p1, top - .03, q0), (p1, top - .03, q1), (p0, top - .03, q1)], (0, 1, 0), "smooth", dye("#17110c"))
+    for s in (-1, 1): m.beam((s * edge, 3.6, rear), (s * edge, 4.72, rear), .17, .17, tint=vary(m, v), rough=.004, bevel=.03); m.lathe([(.06, 0), (.095, .05), (.08, .12), (.0002, .15)], 9, "oak", vary(m, v * 1.4), (s * edge, 4.72, rear))
     # posts carry on up to the roof, with knees
     posts = [q for q in range(math.ceil(rear), math.floor(z), 3)]; c = h - .11
     for s in (-1, 1):
