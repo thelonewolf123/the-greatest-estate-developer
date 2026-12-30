@@ -14,7 +14,7 @@ import json, math, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from estate_kit import noise3, rot_x, rot_y, rot_z, unit
-import props as P, interiors as I
+import props as P, interiors as I, roomlight as RL
 from props import Mesh, tn, vary, dye, pi, tau, BLUE, RED, GREEN, GOLD, CREAM
 
 UP = np.array([0, 1.0, 0])
@@ -430,12 +430,16 @@ def inside(id_, s, kind, seed, floors, rays=96):
     for e in (-1, 1): s.shade.flat([(0, top, -s.z - 1), (0, top, s.z + 1), (e * (s.x + .5), s.h, s.z + 1), (e * (s.x + .5), s.h, -s.z - 1)], (-e, -1, 0))
     m = Mesh(seed); info = I.furnish(m, kind, s.x, s.z, s.h, seed, floors)
     if kind == "manor":                                                   # Lloyd's room is a mesh of its own (bedroom.py); here its walls only stand in the light
+        import bedroom as B; B.hall_side(m)
         for c, q in (((-8.5, 5.4, 3.3), (.3, 3.6, 15.0)), ((-12.67, 5.4, -4.2), (8.3, 3.6, .3)), ((-16.85, 5.4, -2.1), (.3, 3.6, 4.4)), ((-18.4, 5.4, 0), (3.1, 3.6, .3))): s.shade.slab(c, q)
     for w in info["windows"]:                                            # panes for the bake; the shell brings the visible ones
         fc, a, y, ww, hh = w;
         if kind == "manor" and fc == "+z" and abs(a + 14.675) < .01 and y > 4: continue      # stands open
         q = 1 if fc[0] == "+" else -1; k = (s.z if fc[1] == "z" else s.x); at = (a, y, q * (k + .02)) if fc[1] == "z" else (q * (k + .02), y, a); m.slab(at, (ww - .1, hh - .1, .01) if fc[1] == "z" else (.01, hh - .1, ww - .1), "glass_in", (.5, .5, .5))
-    n = m.save(id_, rays=rays, bounces=2, ground=0, around=s.shade, lod=False, fill=.018, meta={"solids": info["solids"], "ceiling": float(info["ceiling"]), "lamps": [list(map(float, l)) for l in info["lamps"]]})
+    panes = []
+    for fc, a, y, ww, hh in info["windows"]: q = 1 if fc[0] == "+" else -1; at_ = q * ((s.z if fc[1] == "z" else s.x) + .008); panes.append(RL.pane((a, y, at_) if fc[1] == "z" else (at_, y, a), (0, 0, -q) if fc[1] == "z" else (-q, 0, 0), ww - .12, hh - .12))
+    if kind not in ("shed",): dw = {"manor": 2.0, "pub": 1.55}.get(kind, 1.05); panes.append(RL.pane((0, 1.42, s.z + .10), (0, 0, -1), dw * 2, 2.75))      # the door stands open
+    n = RL.save_room(m, id_, s.shade, panes, rays=rays, fine=.30 if kind == "manor" else .24 if kind == "pub" else .18, more=.95 if kind == "manor" else .8 if kind == "pub" else .6, meta={"solids": info["solids"], "ceiling": float(info["ceiling"]), "lamps": [list(map(float, l)) for l in info["lamps"]]})
     print("%-12s in %6d" % (id_, n), flush=True)
 
 def window_unit(id_):

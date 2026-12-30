@@ -40,6 +40,7 @@ static var _pictures := {}
 
 
 func _ready() -> void:
+	add_to_group("daynight")
 	_resolve_nodes()
 	_last_hour = hour()
 	_shown = _now()

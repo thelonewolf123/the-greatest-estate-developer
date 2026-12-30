@@ -51,6 +51,7 @@ func _dress(world: World, coarse: float) -> ShaderMaterial:
 	m.set_shader_parameter("grid_size", float(world.size))
 	m.set_shader_parameter("height_map", world._height_map if world._height_map else world.height_map())
 	m.set_shader_parameter("clouds_", Plants.clouds())
+	m.set_shader_parameter("roads", World.roads())
 	m.set_shader_parameter("coarse", coarse)
 	m.set_shader_parameter("inner", 13.0 * coarse)
 	return m

@@ -11,6 +11,7 @@ uniform float half_size = 600.0;
 uniform float grid_step = 2.0;
 uniform float grid_size = 601.0;
 uniform sampler2D town_sky : filter_linear, repeat_disable, hint_default_white;      // how much sky the houses leave open
+uniform sampler2D roads : filter_linear, repeat_disable, hint_default_white;         // metres / 8 from the middle of a country road
 uniform float tide = -1.2;                 // water level: the shore stays dark and wet
 
 varying vec4 w0;
@@ -67,6 +68,29 @@ void fragment() {
 	bool town = all(greaterThan(tq, vec2(0.002))) && all(lessThan(tq, vec2(0.998)));
 	float trod = town ? w[2] * (0.45 + 0.5 * smoothstep(0.25, 0.75, near_.g * 0.4 + fine.a * 0.6)) : 0.0;
 	w[3] += trod; w[2] -= trod;
+	// Country roads: a mane of grass, two ruts worn by carts, a ragged verge.
+	float mid = texture(roads, (at.xz + 600.5) / 1201.0).r * 7.97;
+	float rut = 0.0;
+	vec2 sides = vec2(0.0);                   // which way the ruts' sides lean
+	if (mid < 7.0 && steep < 0.34) {
+		float ragged = (near_.g - 0.5) * 1.5 + (fine.b - 0.5) * 0.9;
+		float road = 1.0 - smoothstep(2.35, 3.35, mid + ragged);
+		float verge = (1.0 - smoothstep(3.0, 4.6, mid + ragged * 1.4)) * 0.45;
+		float mane = smoothstep(0.50, 0.10, mid + (fine.g - 0.5) * 0.9 + (n1 - 0.5) * 0.4) * smoothstep(0.30, 0.55, near_.a * 0.5 + fine.r * 0.5);
+		road *= 1.0 - 0.62 * mane;
+		for (int i = 0; i < 7; i++) if (i != 3) w[i] *= 1.0 - max(road, verge * (i == 2 ? 0.0 : 1.0));
+		w[2] += max(verge - road, 0.0); w[3] = max(w[3], road);
+		w[0] += road < 0.5 ? mane * 0.55 : 0.0;
+		float wander = (fine.a - 0.5) * 0.18 + (near_.r - 0.5) * 0.5;
+		vec2 in_ = vec2((mid - 0.86 + wander) / 0.17, (mid - 1.32 + wander * 1.6) / 0.13);
+		vec2 deep = exp(-in_ * in_) * vec2(1.0, 0.6 * smoothstep(0.4, 0.6, near_.b)) * road * (1.0 - smoothstep(26.0, 60.0, away)) * smoothstep(0.22, 0.42, fine.r * 0.4 + near_.b * 0.6);
+		rut = min(deep.x + deep.y, 1.0);
+		if (rut > 0.01) {
+			vec2 q = (at.xz + 600.5) / 1201.0; float e = 0.6 / 1201.0;
+			vec2 out_ = vec2(texture(roads, q + vec2(e, 0.0)).r - texture(roads, q - vec2(e, 0.0)).r, texture(roads, q + vec2(0.0, e)).r - texture(roads, q - vec2(0.0, e)).r);
+			sides = out_ / max(length(out_), 0.01) * dot(deep, in_ / vec2(0.17, 0.13)) * 0.085;
+		}
+	}
 	// Leaf litter thins to grass in glades; some earth shows in the meadow.
 	w[2] += w[0] * 0.55 * smoothstep(0.62, 0.78, near_.a * 0.6 + fine.g * 0.4);
 	float litter = smoothstep(0.36, 0.62, near_.g * 0.55 + n1 * 0.45);
@@ -91,7 +115,7 @@ void fragment() {
 		read(b, p, dx, dy, far, c2, r2);
 		c2 = lin(c2);
 		if (b == 0) c2 *= green; else if (b == 6) { c2 = vec3(0.70, 0.74, 0.80); r2 = mix(r2, vec4(0.5, 0.5, 0.7, 1.0), 0.75); }
-		float soft = a + b == 5 ? 0.42 : 0.10;                 // bare earth and trodden path are one thing, wearing into each other
+		float soft = a + b == 5 ? 0.42 : mid < 5.0 ? 0.24 : 0.10;                 // bare earth and trodden path are one thing, wearing into each other
 		float t = smoothstep(-soft, soft, (wb - wa) * 0.9 + (r2.w - r.w) * 0.16 + 0.02);
 		c = mix(c, c2, t); r = mix(r, r2, t);
 		if (t > 0.5) a = b;
@@ -111,11 +135,15 @@ void fragment() {
 	if (a == 2) c = c * 1.45 + vec3(0.010, 0.007, 0.004);
 	float calm = 1.0 - smoothstep(30.0, 140.0, away) * (a == 5 ? 0.2 : 0.75);
 	n = bump(n, VERTEX, p, (r.xy * 2.0 - 1.0) * calm * vec2(1.0, 1.0));
+	if (rut > 0.01) {                         // pressed in, darker and damper
+		n = normalize(n + (VIEW_MATRIX * vec4(sides.x, 0.0, sides.y, 0.0)).xyz);
+		c *= 1.0 - 0.32 * rut;
+	}
 	c *= 0.84 + 0.32 * near_.a;
 	float rough = mix(r.z, 0.92, 0.4);
 	float shore = 1.0 - smoothstep(0.15, 0.9, at.y - tide + (n1 - 0.5) * 0.35);
 	float rain = air_more.y * smoothstep(0.3, 0.8, up.y);
-	float puddle = rain * smoothstep(0.56, 0.62, near_.r * 0.6 + fine.b * 0.4) * smoothstep(0.965, 0.99, up.y) * float(a == 2 || a == 3);
+	float puddle = rain * smoothstep(0.56, 0.62, near_.r * 0.6 + fine.b * 0.4 + 0.16 * rut) * smoothstep(0.965, 0.99, up.y) * float(a == 2 || a == 3);
 	float wet = max(shore, rain * 0.75);
 	c *= 1.0 - 0.45 * wet;
 	rough = mix(rough, 0.42, wet * 0.8);

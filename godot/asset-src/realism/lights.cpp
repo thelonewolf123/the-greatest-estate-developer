@@ -68,3 +68,43 @@ extern "C" void lights(const float*tri,int nt,const float*alb,const float*pts,co
     for(int g=0;g<groups;g++){out[(i*groups+g)*3]=sum[g].x;out[(i*groups+g)*3+1]=sum[g].y;out[(i*groups+g)*3+2]=sum[g].z;}
   }
 }
+
+// --- rooms of the estate ------------------------------------------------------------------------
+// The same bake for a house with many windows and candles. A light's last number says what it is:
+// 1 or more a panel as above; 0 a window (brighter towards the sky than towards the ground); below 0 a flame of that radius,
+// its colour a power. miss: colour and group of the open air, for rays that leave by a door.
+static inline float skyward(float y){return y>.05f?.85f+.3f*y:y<-.05f?.36f:.36f+(y+.05f)*5.05f;}
+extern "C" void room(const float*tri,int nt,const float*alb,const float*pts,const float*nrm,int np,const float*L,int nl,int groups,const float*miss,int direct,int rays,int bounces,float*out){
+  Scene S;S.build(tri,nt);
+  // what light l gives point p if nothing is in the way; d and r: where to look for what is
+  auto give=[&](V p,V n,uint32_t&seed,int l,float close,V&d,float&r)->float{
+    const float*q=L+14*l;V c{q[0],q[1],q[2]};
+    if(q[13]<0){float R=-q[13];V s=c+V{rnd(seed)*2-1,rnd(seed)*2-1,rnd(seed)*2-1}*R;d=s-p;float r2=dot(d,d);r=std::sqrt(r2);d=d*(1/r);float cp=dot(n,d);if(cp<=0)return 0;r-=.05f;return cp/(r2+std::max(close,.04f));}
+    V a{q[3],q[4],q[5]},b{q[6],q[7],q[8]};V ln=cross(a,b);float area=std::sqrt(dot(ln,ln));ln=ln*(1/area);V s=c+a*rnd(seed)+b*rnd(seed);d=s-p;float r2=dot(d,d);r=std::sqrt(r2);d=d*(1/r);float cp=dot(n,d),cl=-dot(ln,d);if(cp<=0||cl<=0)return 0;
+    r-=.004f;float g=cp*cl/(r2+close)*area*(1/3.14159265f);return q[13]>1?g*std::pow(cl,q[13]-1):q[13]==0?g*skyward(d.y):g;};
+  auto lum=[&](int l){const float*q=L+14*l;return q[9]+q[10]+q[11];};
+  auto add=[&](V*sum,int l,V thr,float w){const float*q=L+14*l;int g=(int)q[12];sum[g]=sum[g]+mul(thr,V{q[9],q[10],q[11]})*w;};
+  #pragma omp parallel for schedule(dynamic,128)
+  for(int i=0;i<np;i++){
+    uint32_t seed=(uint32_t)(i*9781+7)|1;for(int k=0;k<3;k++)rnd(seed);
+    V P{pts[3*i],pts[3*i+1],pts[3*i+2]},N=norm(V{nrm[3*i],nrm[3*i+1],nrm[3*i+2]});V sum[8]={};V one{1,1,1};std::vector<float>w(nl);
+    if(direct)for(int l=0;l<nl;l++)for(int k=0;k<direct;k++){V d;float r,g=give(P,N,seed,l,1e-3f,d,r);if(g*lum(l)<.0006f)continue;float t;if(S.hit(P+N*.0015f,d,r,t,true)>=0)continue;add(sum,l,one,g/direct);}
+    float ju=rnd(seed);
+    for(int r=0;r<rays;r++){
+      V d=hemi(N,(r+rnd(seed))/rays,std::fmod(ju+r*0.61803399f,1.f)),o=P+N*.0015f,thr=one;
+      for(int b=0;b<=bounces;b++){float t;int k=S.hit(o,d,90,t);if(k<0){if(miss)sum[(int)miss[3]]=sum[(int)miss[3]]+mul(thr,V{miss[0],miss[1],miss[2]})*(skyward(d.y)/rays);break;}if(b==bounces)break;
+        V a{alb[3*k],alb[3*k+1],alb[3*k+2]};thr=mul(thr,a);if(std::max(thr.x,std::max(thr.y,thr.z))<.01f)break;V n=S.n[k];if(dot(n,d)>0)n=n*-1.f;o=o+d*t+n*.0015f;
+        // two lights out of all of them, likelier the more they give here
+        float tot=0;for(int l=0;l<nl;l++){const float*q=L+14*l;V c{q[0]+.5f*(q[3]+q[6]),q[1]+.5f*(q[4]+q[7]),q[2]+.5f*(q[5]+q[8])},e=c-o;float r2=dot(e,e);float area=q[13]<0?1:std::sqrt(dot(cross(V{q[3],q[4],q[5]},V{q[6],q[7],q[8]}),cross(V{q[3],q[4],q[5]},V{q[6],q[7],q[8]})))*.32f;w[l]=lum(l)*area/(r2+.2f)*(dot(n,e)>-.6f*std::sqrt(r2)*.5f?1.f:.02f);tot+=w[l];}
+        if(tot>0)for(int s=0;s<2;s++){float u=rnd(seed)*tot;int l=0;while(l<nl-1&&u>w[l]){u-=w[l];l++;}V e;float rr,g=give(o,n,seed,l,.03f,e,rr);if(g<=0)continue;float t2;if(S.hit(o,e,rr,t2,true)>=0)continue;add(sum,l,thr,g*tot/(w[l]*2*rays));}
+        d=hemi(n,rnd(seed),rnd(seed));}
+    }
+    for(int g=0;g<groups;g++){out[(i*groups+g)*3]=sum[g].x;out[(i*groups+g)*3+1]=sum[g].y;out[(i*groups+g)*3+2]=sum[g].z;}
+  }
+}
+// Can the point see that way, over tmax metres? Eight looks inside a small cone.
+extern "C" void sees(const float*tri,int nt,const float*pts,const float*nrm,int np,const float*way,float cone,const float*tmax,float*out){
+  Scene S;S.build(tri,nt);V D=norm(V{way[0],way[1],way[2]});
+  #pragma omp parallel for schedule(dynamic,256)
+  for(int i=0;i<np;i++){uint32_t seed=(uint32_t)(i*9781+7)|1;for(int k=0;k<3;k++)rnd(seed);V P{pts[3*i],pts[3*i+1],pts[3*i+2]},N=norm(V{nrm[3*i],nrm[3*i+1],nrm[3*i+2]});float c=dot(N,D),s=0;if(c>0&&tmax[i]>0)for(int k=0;k<8;k++){V d=norm(D+V{rnd(seed)-.5f,rnd(seed)-.5f,rnd(seed)-.5f}*cone);float t;if(S.hit(P+N*.002f,d,tmax[i],t,true)<0)s+=.125f;}out[i]=s*std::max(c,0.f);}
+}

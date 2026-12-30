@@ -17,7 +17,7 @@ Y = 3.605                                       # the floor upstairs
 XL, XR, ZF, ZB = -19.72, -8.66, 10.72, -4.05    # inner faces: outer wall, wall to the hall, window wall, door wall
 SX, SZ = -16.69, .15                            # the stairs' shaft takes the corner x < SX, z < SZ
 TOP = 6.93                                      # plaster ceiling
-CLOTH, PALE = "#b9ae8e", "#cbc09e"              # wall cloth, and where a picture kept it from the smoke
+CLOTH, PALE = "#d3b98c", "#e6d2a6"              # wall cloth, and where a picture kept it from the smoke
 WOOD = np.array([1.12, .76, .50])
 DOOR = (-15.5, 1.5, 2.25)                       # middle, width, height
 HERE = os.path.dirname(os.path.abspath(__file__)); BED = np.load(os.path.join(HERE, "bedding.npz"))
@@ -79,7 +79,9 @@ def walls(m):
         striped(m, f, at, a0, a1, d0 - .02, TOP, hs); [striped(m, f, at, a, b, Y, d0, hs) for a, b in gaps]; dado(m, f, at, a0, a1, gaps); cornice(m, f, at, a0, a1)
     # corners get a post
     for x, z in ((XL + .03, ZF - .03), (XR - .03, ZF - .03), (XR - .03, ZB + .03), (SX + .02, ZB + .03), (SX - .0, SZ + .0), (XL + .03, SZ + .03)): m.beam((x, Y, z), (x, TOP - .1, z), .12, .12, tint=vary(m, .8), rough=.004, step=1.2, bevel=.02)
-    # what the hall sees of it: timber and lime plaster, up to the roof
+
+def hall_side(m):
+    """What the hall and the stairs see of the room: timber and lime plaster, up to the roof. It belongs to the hall's mesh and light."""
     post = [-4.2 + 14.9 * i / 5 for i in range(6)]
     for i in range(5): P.pane(m, (-8.335, 5.34, (post[i] + post[i + 1]) / 2), post[i + 1] - post[i] - .1, 3.46, "plaster", tn(.95), rot_y(pi / 2), 3, 4)
     for z in post: m.beam((-8.36, 3.36, z), (-8.36, 7.08, z), .20, .16, tint=vary(m, .62), up=(1, 0, 0), rough=.012, step=1.2, bevel=.03)
@@ -218,8 +220,11 @@ def build():
     # what is there already, for the light only: outer walls with their windows, floor, roof boards
     for f, at_, a0, a1, hs in (("+z", 10.83, -20, -8, [w[1:] for w in WINDOWS if w[0] == "+z"]), ("-x", -19.83, -5, 11, [w[1:] for w in WINDOWS if w[0] == "-x"])): I.wall(m, f, at_, a0, a1, 3.5, 7.2, hs, "plaster")
     for i, w in enumerate(WINDOWS):
+        if True: continue                                                   # their light comes from roomlight.pane()
         if i != OPEN: m.slab((w[1], w[2], 10.95) if w[0] == "+z" else (-19.95, w[2], w[1]), (w[3], w[4], .01) if w[0] == "+z" else (.01, w[4], w[3]), "glass_in")
         else: m.slab((w[1], w[2], 10.99), (w[3], w[4], .01), "glass_in")
+    # nothing gets in behind the panelling: a dark box round everything but the windows
+    for q, z in (((XR + .10, 5.3, 3.3), (.06, 3.9, 15.2)), ((-12.6, 5.3, ZB - .42), (8.4, 3.9, .06)), (((XL + SX) / 2 - .1, 5.3, SZ - .12), (3.4, 3.9, .06)), ((SX - .12, 5.3, -2.0), (.06, 3.9, 4.4)), ((-14.2, TOP + .06, 3.3), (11.8, .06, 15.4)), ((-14.2, Y - .06, 3.3), (11.8, .06, 15.4))): m.slab(q, z, "smooth", tn(.55))
     n0 = m.count()
     I.planks(m, XL + .02, XR, SZ, ZF, Y + .016, .19, "x", 1.6, 1.55, wear=lambda x, z: .8 * math.exp(-((x + 13.4) / 2.6) ** 2), length=3.0); I.planks(m, SX, XR, ZB - .1, SZ, Y + .016, .19, "x", 1.6, 1.55, wear=lambda x, z: .8 * math.exp(-((x + 14.6) / 1.6) ** 2), length=3.0)
     z0 = SZ + .19 * round((1.0 - SZ) / .19); I.planks(m, -16.2, -12.9, z0, z0 + .19 * 22, Y + .0178, .19, "x", 1.6, 2.35, length=3.0)          # where the great carpet lay
@@ -231,5 +236,11 @@ def build():
     picture_gone(m, "-z", ZB, -12.0, Y + 1.95, 1.05, 1.35); picture_gone(m, "+x", XR, 3.7, Y + 1.95, .8, 1.0); picture_gone(m, "+z", ZF, -12.92, Y + 2.0, .75, .95); picture_gone(m, "-x", XL, 8.9, Y + 1.95, .9, .7)
     furniture(m); P.KEEP["oak"] = KEEP; return m, n0
 
+SUN = (-.32, .60, 1.0)                          # a low morning sun, the way to it: it comes in over the square and falls on the bed
+
 if __name__ == "__main__":
-    m, n0 = build(); n = m.save("lloyd_in", rays=int(os.environ.get("RAYS", 170)), bounces=3, ground=None, lod=False, fill=.026, gain=2.3, calm=.09, skip=n0); print("lloyd_in", n - n0, "of", n)
+    import roomlight as RL
+    m, n0 = build(); panes = []
+    for f, a, y, w, h in WINDOWS: panes.append(RL.pane((a, y, 10.80), (0, 0, -1), w - .12, h - .12) if f == "+z" else RL.pane((-19.80, y, a), (1, 0, 0), w - .12, h - .12))
+    sun = (SUN, [("z", 10.80, a - w / 2, a + w / 2, y - h / 2, y + h / 2) if f == "+z" else ("x", -19.80, a - w / 2, a + w / 2, y - h / 2, y + h / 2) for f, a, y, w, h in WINDOWS], 1.0)
+    n = RL.save_room(m, "lloyd_in", None, panes, rays=int(os.environ.get("RAYS", 96)), skip=n0, calm=.09, fill=.02, fine=.16, sun=sun); print("lloyd_in", n - n0, "of", n)

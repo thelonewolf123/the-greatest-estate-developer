@@ -45,6 +45,8 @@ func _ready() -> void:
 	_residents()
 	_tunnel()
 	add_child(TownDressing.new())
+	add_child(TribeDressing.new())
+	add_child(LandDressing.new())
 
 
 # --- collision ----------------------------------------------------------------
@@ -130,7 +132,7 @@ func _dress(kind: String, w: float, d: float, seed: int, index: int, floors: int
 	far.visibility_range_begin = NEAR+reach
 	var shade := EstateSkin.put(self,id+"_shade",at,130.0,null,true)
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	var inside := EstateSkin.put(self,room+"_in",at,ROOM+reach,null,false)
+	var inside := EstateSkin.put(self,room+"_in",at,ROOM+reach,EstateSkin.room(room+"_in"),false)
 	if inside:
 		inside.layers = 2
 		for s in inside.mesh.get_meta("solids",[]):
@@ -342,8 +344,6 @@ func _streets() -> void:
 		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		road.visibility_range_end = 330
 		add_child(road)
-	for i in 3:
-		EstateSkin.put(self,"training_dummy",Transform3D(Basis.IDENTITY,Vector3(-59+7*i,6,-87)),60.0)
 	var goods := ["stall_vegetables","stall_bread","stall_cloth","stall_pots","stall_fish"]
 	var n := 0
 	for side in [-1,1]:
@@ -411,9 +411,5 @@ func _tunnel() -> void:
 	_solid(Vector3(312,31,-72),Vector3(104,4,16))
 	for side in [-1,1]: _solid(Vector3(312,26,-72+side*5.8),Vector3(104,7,2))
 	_solid(Vector3(364,26,-72),Vector3(1,7,12))
-	for i in 13:
-		var x := 264.0+i*8
-		EstateSkin.put(self,"adit_%d" % (i%3),Transform3D(Basis.IDENTITY,Vector3(x,23,-72)),90.0,null,true)
-		if i%2 == 0: _light(Vector3(x,26.6,-72),9.5,1.5,false)
-	EstateSkin.put(self,"adit_end",Transform3D(Basis.IDENTITY,Vector3(363.4,23,-72)),90.0)
-	EstateSkin.put(self,"adit_mouth",Transform3D(Basis.IDENTITY,Vector3(260,23,-72)),220.0)
+	for i in 7: _light(Vector3(264+i*16,26.6,-72),9.5,1.5)
+	add_child(MineDressing.new())

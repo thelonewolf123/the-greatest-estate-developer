@@ -16,6 +16,8 @@ uniform sampler2D height_map : filter_linear, repeat_disable;
 uniform vec4 clear_rects[64];
 uniform int clear_count = 0;
 
+uniform sampler2D roads : filter_linear, repeat_disable, hint_default_white;
+
 varying vec3 colour;
 varying float open_;
 
@@ -28,6 +30,10 @@ void vertex() {
 	vec4 broad = textureLod(clouds_, world / 400.0, 0.0), near_ = textureLod(clouds_, world / 70.0, 0.0);
 	float wild = near_.b * 0.65 + textureLod(clouds_, world.yx / 11.0, 0.0).a * 0.35;       // long here, grazed there
 	float thick = hm.g * smoothstep(0.10, 0.45, wild + 0.12);
+	// Off the road, but for a mane between the ruts and a trodden, ragged verge.
+	float road = textureLod(roads, (world + 600.5) / 1201.0, 0.0).r * 7.97 + (near_.g + wild - 1.0) * 0.9;
+	float kept = max(smoothstep(2.1, 3.6, road), 0.30 * smoothstep(0.42, 0.18, road));
+	thick *= kept;
 	float away = distance(world, center);
 	float edge = 1.0 - smoothstep(square * 0.36, square * 0.49, away);
 	float alive = step(chance, thick) * step(0.02, edge) * smoothstep(inner * 0.72, inner, away + 0.001);
@@ -37,7 +43,7 @@ void vertex() {
 	}
 	float seed = fract(chance * 57.31);
 	float ear = step(0.88, seed) * step(0.45, wild);           // gone to seed
-	float tall = INSTANCE_CUSTOM.y * mix(0.45, 1.35, smoothstep(0.30, 0.75, wild)) * (0.55 + 0.45 * hm.g) * edge * (1.0 + 0.45 * ear);
+	float tall = INSTANCE_CUSTOM.y * mix(0.45, 1.35, smoothstep(0.30, 0.75, wild)) * (0.55 + 0.45 * hm.g) * edge * (1.0 + 0.45 * ear) * (0.35 + 0.65 * smoothstep(0.4, 1.0, kept));
 	float c = cos(INSTANCE_CUSTOM.z), s = sin(INSTANCE_CUSTOM.z);
 	float t = UV.y;
 	vec3 v = vec3(c * VERTEX.x + s * VERTEX.z, VERTEX.y, -s * VERTEX.x + c * VERTEX.z);

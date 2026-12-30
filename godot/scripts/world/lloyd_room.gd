@@ -14,10 +14,14 @@ const PIXELS := 640                                ## height of the reflection
 const WINDOWS := [[Vector3(-18.225, 5.44, 10.6), Vector3(0, 0, -1), 1.3, 1.6], [Vector3(-14.675, 5.44, 10.6), Vector3(0, 0, -1), 1.3, 1.6],
 	[Vector3(-11.125, 5.44, 10.6), Vector3(0, 0, -1), 1.3, 1.6], [Vector3(-19.6, 5.5, 3.74), Vector3(1, 0, 0), 1.6, 1.6]]
 
+## The way to the room's own morning sun. The real one never gets round to these windows.
+const SUN := Vector3(-.32, .60, 1.0)
+
 const BEAM := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 #include "res://assets/shaders/estate_light.gdshaderinc"
+uniform float sun = 0.0;
 varying vec3 at;
 void vertex() { at = VERTEX; }
 float speck(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -26,7 +30,7 @@ void fragment() {
 	float side = smoothstep(0.0, 0.30, UV.x) * smoothstep(1.0, 0.70, UV.x);
 	float along = smoothstep(0.0, 0.06, UV.y) * pow(1.0 - UV.y, 1.7);
 	float smoke = 0.65 + 0.7 * cloud(at.xz * 1.3 + vec2(TIME * 0.05, at.y * 1.7 - TIME * 0.03));
-	vec3 light = to_screen(film((sky_horizon + sky_glow * 0.5) * 0.075 * smoke));
+	vec3 light = to_screen(film(((sky_horizon + sky_glow * 0.5) * 0.06 + vec3(1.0, 0.78, 0.50) * 0.085 * sun) * smoke));
 	ALBEDO = light * side * along * smoothstep(0.3, 1.6, length(VERTEX)) * 0.55;
 }
 """
@@ -36,6 +40,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled, 
 #include "res://assets/shaders/estate_light.gdshaderinc"
 uniform vec3 low;
 uniform vec3 size;
+uniform float sun = 0.0;
 varying float seen;
 void vertex() {
 	vec3 s = MODEL_MATRIX[3].xyz;                 // the instance's place is only a seed
@@ -52,7 +57,7 @@ void vertex() {
 }
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
-	ALBEDO = to_screen(film(sky_horizon * 0.9)) * seen * smoothstep(1.0, 0.1, dot(q, q)) * 0.75;
+	ALBEDO = to_screen(film(sky_horizon * 0.8 + vec3(1.0, 0.78, 0.50) * 0.9 * sun)) * seen * smoothstep(1.0, 0.1, dot(q, q)) * 0.75;
 }
 """
 const REFLECTION := """
@@ -74,44 +79,24 @@ void fragment() {
 }
 """
 
-const POLISH := """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, fog_disabled, shadows_disabled;
-#include "res://assets/shaders/estate_light.gdshaderinc"
-// Waxed boards: the windows shine back from the floor, smeared by a hundred years of feet.
-varying vec3 at;
-varying vec3 eye;
-float speck(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y); }
-void vertex() { at = VERTEX; eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz; }
-float pane(vec2 p, vec2 middle, vec2 half_, vec2 soft) { vec2 d = abs(p - middle); return smoothstep(half_.x + soft.x, half_.x - soft.x, d.x) * smoothstep(half_.y + soft.y, half_.y - soft.y, d.y); }
-void fragment() {
-	vec3 to = normalize(at - eye);
-	float board = speck(floor(vec2(at.z / 0.19, 3.0)));
-	vec3 r = vec3(to.x + (cloud(at.xz * vec2(3.0, 40.0)) - 0.5) * 0.030, -to.y, to.z + (board - 0.5) * 0.020 + (cloud(at.xz * vec2(1.7, 5.0)) - 0.5) * 0.05);
-	float lit = 0.0;
-	if (r.z > 0.02) { float t = (10.7 - at.z) / r.z; vec3 h = at + r * t; vec2 s = vec2(0.03, 0.12) * (0.5 + t * 0.55);
-		for (int i = 0; i < 3; i++) lit += pane(h.xy, vec2(-18.225 + 3.55 * float(i), 5.44), vec2(0.62, 0.76), s) / (1.0 + s.y * 1.5); }
-	if (r.x < -0.02) { float t = (-19.7 - at.x) / r.x; vec3 h = at + r * t; vec2 s = vec2(0.03, 0.12) * (0.5 + t * 0.55); lit += pane(h.zy, vec2(3.74, 5.5), vec2(0.78, 0.78), s) / (1.0 + s.y * 1.5); }
-	float shine = 0.045 + 0.55 * pow(1.0 - clamp(-to.y, 0.0, 1.0), 5.0);
-	float worn = 0.35 + 0.9 * cloud(at.xz * 0.9) * (0.6 + 0.8 * board);
-	ALBEDO = to_screen(film(sky_horizon * 1.1)) * lit * shine * worn * 0.9;
-}
-"""
-
 var _eye := Camera3D.new()
 var _view := SubViewport.new()
 var _glass := MeshInstance3D.new()
 var _on := 0.0
+var _walls: ShaderMaterial
+var _air: ShaderMaterial
+var _dust: ShaderMaterial
 
 
 func _ready() -> void:
 	name = "LloydRoom"
-	var room := EstateSkin.put(self, "lloyd_in", Transform3D.IDENTITY, SEEN, null, false)
+	_walls = EstateSkin.room("lloyd_in", true)
+	_walls.set_shader_parameter("own_sun", SUN.normalized())
+	_walls.set_shader_parameter("warmth", Vector3(2.5, 2.3, 2.1))
+	var room := EstateSkin.put(self, "lloyd_in", Transform3D.IDENTITY, SEEN, _walls, false)
 	if room: room.layers = 2
 	_beams()
 	_motes()
-	_floor_shine()
 	_mirror()
 
 
@@ -122,7 +107,7 @@ static func _shader(code: String) -> ShaderMaterial:
 	return m
 
 
-## Slices of lit air: cold daylight slanting down from each window.
+## Slices of lit air: daylight slanting down from each window, gold while the morning lasts.
 func _beams() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -133,7 +118,7 @@ func _beams() -> void:
 	for w in WINDOWS:
 		var into: Vector3 = w[1]
 		var right := Vector3.UP.cross(into)
-		var fall := (into + Vector3.DOWN * .62).normalized() * 3.7
+		var fall := (-SUN if into.z < 0.0 else into + Vector3.DOWN * .62).normalized() * 3.9
 		for i in 5:
 			var y := (i / 4.0 - .5) * float(w[3]) * .9
 			var p: Vector3 = w[0] + Vector3.UP * y
@@ -144,21 +129,8 @@ func _beams() -> void:
 			quad.call(p - Vector3.UP * w[3] * .5, p + Vector3.UP * w[3] * .5, p + Vector3.UP * w[3] * .62 + right * x * .4 + fall, p - Vector3.UP * w[3] * .62 + right * x * .4 + fall)
 	var node := MeshInstance3D.new()
 	node.mesh = st.commit()
-	node.material_override = _shader(BEAM)
-	_quiet(node, 18.0)
-
-
-func _floor_shine() -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = PlaneMesh.new()
-	(node.mesh as PlaneMesh).size = Vector2(1, 1)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q in [Rect2(-19.7, .15, 11.0, 10.55), Rect2(-16.68, -4.04, 8.0, 4.19)]:
-		for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-			st.add_vertex(Vector3(q.position.x + q.size.x * c.x, FLOOR + .008, q.position.y + q.size.y * c.y))
-	node.mesh = st.commit()
-	node.material_override = _shader(POLISH)
+	_air = _shader(BEAM)
+	node.material_override = _air
 	_quiet(node, 18.0)
 
 
@@ -178,6 +150,7 @@ func _motes() -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	var m := _shader(MOTES)
+	_dust = m
 	m.set_shader_parameter("low", Vector3(-19.5, FLOOR, 1.5))
 	m.set_shader_parameter("size", Vector3(10.6, 2.9, 9.0))
 	node.material_override = m
@@ -214,6 +187,11 @@ func _mirror() -> void:
 
 
 func _process(_delta: float) -> void:
+	var t := float(Game.state.time)
+	var gold := smoothstep(5.6, 7.0, t) * (1.0 - smoothstep(10.0, 13.0, t)) * (1.0 - _cloud())
+	if _walls: _walls.set_shader_parameter("own_power", gold * 3.2)
+	_air.set_shader_parameter("sun", gold)
+	_dust.set_shader_parameter("sun", gold)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
 	var out := _glass.global_basis.z.normalized()
@@ -237,3 +215,8 @@ func _in_sight(cam: Camera3D, middle: Vector3) -> bool:
 	for y in [-.8, 0.0, .8]:
 		if cam.is_position_in_frustum(middle + Vector3.UP * y): return true
 	return false
+
+
+func _cloud() -> float:
+	var sky := get_tree().get_first_node_in_group("daynight")
+	return float(sky.overcast) if sky else 0.0

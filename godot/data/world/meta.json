@@ -141,7 +141,7 @@
    "y": 23
   },
   "orcs": {
-   "name": "Sand and Steel",
+   "name": "Iron Sand Village",
    "at": [
     390,
     136
@@ -390,7 +390,7 @@
    "y": 24
   },
   "cave": {
-   "name": "The sealed chamber",
+   "name": "Ruperlan’s laboratory",
    "at": [
     494,
     13
@@ -429,7 +429,7 @@
    "y": 3
   },
   "radona": {
-   "name": "Radona River",
+   "name": "Prona River",
    "at": [
     -134,
     166
@@ -495,7 +495,7 @@
    "y": 8
   },
   "filter": {
-   "name": "Settling tanks",
+   "name": "Purification works",
    "at": [
     -75,
     157
@@ -504,7 +504,7 @@
    "y": 6
   },
   "peaks": {
-   "name": "Eastern Range",
+   "name": "Eastern Mountains",
    "at": [
     374,
     -334

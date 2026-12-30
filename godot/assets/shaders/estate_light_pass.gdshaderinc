@@ -1,5 +1,8 @@
 // The second half of estate_light.gdshaderinc. Include it after fragment().
 void light() {
+#ifdef MINE
+	if (LIGHT_IS_DIRECTIONAL && at.x > lamp_row.x + 9.0) { DIFFUSE_LIGHT += vec3(0.0); } else {      // no sun this deep in the hill
+#endif
 	float nl = dot(NORMAL, LIGHT);
 	vec3 power = LIGHT_COLOR * ATTENUATION / PI;
 	vec3 got = e_alb * power * max(nl, 0.0);
@@ -21,5 +24,8 @@ void light() {
 	else DIFFUSE_LIGHT += after - before;
 #else
 	DIFFUSE_LIGHT += after - before;
+#endif
+#ifdef MINE
+	}
 #endif
 }

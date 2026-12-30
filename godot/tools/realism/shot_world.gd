@@ -1,7 +1,7 @@
 extends Node
 ## Stills of the world alone (no player, no HUD), from a walking person's eye.
 ##   xvfb-run -a godot --path godot --rendering-driver opengl3 res://tools/realism/shot_world.tscn --resolution 1280x720 -- <outdir> <views.json|preset> [only,only]
-## A view is {"name","eye":[x,y,z],"at":[x,y,z],"fov":70,"hour":10,"rain":0}. y is metres above the ground.
+## A view is {"name","eye":[x,y,z],"at":[x,y,z],"fov":70,"hour":10,"rain":0,"hide":["Mine"]}. y is metres above the ground.
 const PRESET := {
 	"street": {"eye": [-48, 1.65, 80], "at": [-48.6, 2.4, 40]},
 	"street_side": {"eye": [-50.5, 1.65, 52], "at": [-40, 2.6, 36]},
@@ -65,6 +65,7 @@ func _ready() -> void:
 	for k in views:
 		if only.size() and only[0] != "" and not only.has(k): continue
 		var v: Dictionary = views[k]
+		for node in world.find_children("*", "SiteDressing", true, false): node.visible = not v.get("hide", []).has(str(node.name))
 		var e: Array = v.eye
 		var a: Array = v.at
 		var eye := Vector3(e[0], Game.height_at(e[0], e[2]) + e[1], e[2])

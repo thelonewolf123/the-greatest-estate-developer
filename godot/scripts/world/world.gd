@@ -40,6 +40,8 @@ const COVER := [
 	[0, 1, 0, 0, 0, 0],      # 6 soil: dry, bare earth (the valley, under buildings)
 	[0, 0, 1, 0, 0, 0],      # 7 path: packed, trodden earth
 ]
+## Under the coal mine's hill the ground isn't drawn: galleries and the ants' halls are there.
+const UNDERGROUND: Array[Rect2] = [Rect2(262, -80, 108, 16), Rect2(300, -88, 70, 32)]
 const BIOME_SOIL := 6
 const BIOME_PATH := 7
 
@@ -136,7 +138,9 @@ func _build_terrain() -> void:
 	mat.set_shader_parameter("grid_size", float(size))
 	mat.set_shader_parameter("tide", water_level)
 	mat.set_shader_parameter("town_sky", EstateSkin.town_sky())
+	mat.set_shader_parameter("roads", roads())
 	ground_material = mat
+	_lay_cover()
 
 	var chunks := int(ceil(float(size - 1) / float(CHUNK)))
 	for cz in chunks:
@@ -174,10 +178,10 @@ func _build_chunk(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 		for i in range(i0, i1 + 1):
 			verts[k] = Vector3(-half + i * step, _h(i, j), -half + j * step)
 			norms[k] = _normal(i, j)
-			var c: Array = COVER[clampi(_biome(i, j), 0, 7)]
-			cover[k] = Color(c[0], c[1], c[2], c[3])
-			more[k * 4] = 255 * c[4]
-			more[k * 4 + 1] = 255 * c[5]
+			var c := (j * size + i) * 4
+			cover[k] = Color8(_soft[0][c], _soft[0][c + 1], _soft[0][c + 2], _soft[0][c + 3])
+			more[k * 4] = _soft[1][c]
+			more[k * 4 + 1] = _soft[1][c + 1]
 			k += 1
 	var index := PackedInt32Array()
 	index.resize((cols - 1) * (rows - 1) * 6)
@@ -185,9 +189,12 @@ func _build_chunk(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 	for j in rows - 1:
 		for i in cols - 1:
 			var a := j * cols + i
+			var cell := Rect2(verts[a].x, verts[a].z, step, step)
+			if cell.position.x >= 262 and (UNDERGROUND[0].encloses(cell) or UNDERGROUND[1].encloses(cell)): continue
 			index[k] = a; index[k + 1] = a + 1; index[k + 2] = a + cols
 			index[k + 3] = a + 1; index[k + 4] = a + cols + 1; index[k + 5] = a + cols
 			k += 6
+	index.resize(k)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -198,6 +205,55 @@ func _build_chunk(i0: int, j0: int, i1: int, j1: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return mesh
+
+
+## How far each spot is from the middle of a country road (asset-src/realism/roads.py).
+static func roads() -> Texture2D:
+	return load("res://assets/textures/estate/roads.png")
+
+
+## What lies under the country roads: the shader draws those itself, by distance.
+var _under := {}                                  ## grid index -> biome
+var _soft: Array[PackedByteArray] = []            ## COVER for every corner, a little blurred
+
+
+func _lay_cover() -> void:
+	if _under.is_empty():
+		var picture := roads().get_image()
+		if picture.is_compressed(): picture.decompress()
+		picture.convert(Image.FORMAT_L8)
+		var away := picture.get_data()
+		var wide := picture.get_width()
+		for idx in biome_data.size():
+			if biome_data[idx] != BIOME_PATH: continue
+			var i := idx % size
+			var j := floori(float(idx) / size)
+			if away[mini(j * 2, wide - 1) * wide + mini(i * 2, wide - 1)] > 190: continue
+			var found := 2
+			for r in range(1, 6):
+				for q: Vector2i in [Vector2i(r, 0), Vector2i(0, r), Vector2i(-r, 0), Vector2i(0, -r), Vector2i(r, r), Vector2i(-r, r), Vector2i(-r, -r), Vector2i(r, -r)]:
+					var b := _biome(i + q.x, j + q.y)
+					if b != BIOME_PATH:
+						found = b
+						break
+				if found != 2 or r == 5: break
+			_under[idx] = found
+	var word := [PackedInt32Array(), PackedInt32Array()]
+	for c: Array in COVER:
+		word[0].append(c[0] * 255 | c[1] * 255 << 8 | c[2] * 255 << 16 | c[3] * 255 << 24)
+		word[1].append(c[4] * 255 | c[5] * 255 << 8)
+	_soft.clear()
+	for half_ in 2:
+		var raw := PackedInt32Array()
+		raw.resize(size * size)
+		var words: PackedInt32Array = word[half_]
+		for idx in raw.size(): raw[idx] = words[mini(biome_data[idx], 7)]
+		for idx: int in _under: raw[idx] = words[_under[idx]]
+		# Shrunk and grown again: borders of two-metre steps become soft lines.
+		var image := Image.create_from_data(size, size, false, Image.FORMAT_RGBA8, raw.to_byte_array())
+		image.resize(size / 2, size / 2, Image.INTERPOLATE_BILINEAR)
+		image.resize(size, size, Image.INTERPOLATE_CUBIC)
+		_soft.append(image.get_data())
 
 
 ## Ground height (red) and how thickly grass stands (green), one texel a grid corner.
@@ -214,6 +270,8 @@ func _pave() -> void:
 		var turned: bool = house.size() > 5 and int(house[5]) % 2 != 0
 		_pave_rect(house[1], house[2], house[4 if turned else 3], house[3 if turned else 4], 1.6)
 	for street in meta.get("streets", []): _pave_rect(street[0], street[1], street[2], street[3], 1.0)
+	for f: Array in LandDressing.FIELDS: _pave_rect(f[0], f[1], f[2], f[3], .4)
+	for r in UNDERGROUND: _pave_rect(r.get_center().x, r.get_center().y, r.size.x, r.size.y, 4.0)
 
 
 func _pave_rect(x: float, z: float, w: float, d: float, grow: float) -> void:
@@ -231,6 +289,7 @@ func height_map() -> ImageTexture:
 		var h := heights[k]
 		data.encode_half(k * 4, h)
 		var b := biome_data[k]
+		if b == BIOME_PATH: b = _under.get(k, b)
 		data.encode_half(k * 4 + 2, (1.0 if b == 2 else .62 if b == 3 else .10 if b == 6 else 0.0) if h >= cut and _paved[k] == 0 else 0.0)
 	var image := Image.create_from_data(size, size, false, Image.FORMAT_RGH, data)
 	if _height_map == null: _height_map = ImageTexture.create_from_image(image)
@@ -566,6 +625,7 @@ func paint_soil(center: Vector3, radius: float) -> void:
 					changed = true
 	if not changed:
 		return
+	_lay_cover()
 	var touched := Rect2i(ci - r_cells, cj - r_cells, r_cells * 2 + 1, r_cells * 2 + 1)
 	for mi in _chunks:
 		var cells: Rect2i = mi.get_meta("cells")
