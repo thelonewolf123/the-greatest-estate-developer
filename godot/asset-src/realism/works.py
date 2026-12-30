@@ -333,18 +333,6 @@ def behind(m, z, q, x0, x1, low, high, tint, n=25):
     """Dark mortar behind a wall with a round top, so no daylight shows between its stones."""
     x = np.linspace(x0, x1, n); G = np.stack([np.stack([x, np.vectorize(f)(x) * 1.0, 0 * x + z], 1) for f in (low, high)]); m.grid(G, G[..., :2], "cut", tint, flip=q > 0, grime=.3)
 
-def ice_footing():
-    """Oak sills in a lime-lined trench, pegs and a chalked line: the plan on the ground."""
-    m = Mesh(101)
-    for e in (-1, 1):
-        for i in range(3): m.beam((e * 5.0, .13, -6 + 4 * i + .03), (e * 5.0, .13, -2 + 4 * i - .03), .24, .26, tint=vary(m, WOOD), rough=.012, step=2, grime=.25)
-        for i in range(2): m.beam((e * (1.7 + 1.7 * i), .13, 6.0), (e * (3.35 + 1.7 * i), .13, 6.0), .24, .26, tint=vary(m, WOOD), rough=.012, grime=.25)
-    for i in range(3): m.beam((-5 + 10 / 3 * i + .03, .13, -6), (-5 + 10 / 3 * (i + 1) - .03, .13, -6), .24, .26, tint=vary(m, WOOD), rough=.012, grime=.25)
-    rubble(m, [(-5, -6), (-5, 6), (-1.7, 6)], .30, 20, .20); rubble(m, [(1.7, 6), (5, 6), (5, -6), (-5, -6)], .30, 26, .20)
-    for x, z in ((-5.7, 6.7), (5.7, 6.7), (5.7, -6.7), (-5.7, -6.7)): m.beam((x, -.1, z), (x, .72, z), .05, .05, tint=vary(m, WOOD))
-    for a, b in (((-5.7, 6.7), (5.7, 6.7)), ((5.7, 6.7), (5.7, -6.7)), ((5.7, -6.7), (-5.7, -6.7)), ((-5.7, -6.7), (-5.7, 6.7))): m.tube(sag((a[0], .62, a[1]), (b[0], .62, b[1]), .03, 4), .004, 4, "linen", dye("#efe8d6", "linen"), caps=False)
-    return m
-
 def rubble(m, line, wide, n, size=.16, skin="cut", tint=None):
     """Broken stone tipped along a line on the ground."""
     line = np.asarray(line, float); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
@@ -360,16 +348,6 @@ def ice_skins(m, h, front=True, jag=0.0):
     wall(-OX, OX, -OZ, -OZ + .36, "z"); wall(-IX, IX, -IZ - .3, -IZ, "Z")
     if front:
         for e in (-1, 1): a, b = sorted((e * 1.6, e * OX)); wall(a, b, IZ - .02, OZ, "Zz" + ("x" if e > 0 else "X"))
-
-def ice_low():
-    """Stage two: the walls waist high, straw going in between the skins."""
-    m = Mesh(102); h = 1.0; ice_skins(m, h); T = lambda x0, x1, z0, z1: (cap(m, x0, x1, z0, z1, h, 1.1, grime=.15, tint=GREY))
-    for e in (-1, 1):
-        a, b = sorted((e * OX, e * (OX - .36))); T(a, b, -OZ, OZ); a, b = sorted((e * IX, e * (IX + .36))); T(a, b, -IZ, IZ); a, b = sorted((e * (IX + .36), e * (OX - .36))); straw(m, a, b, -IZ, IZ, h - .10); a, b = sorted((e * 1.6, e * OX)); T(a, b, IZ, OZ)
-    T(-OX, OX, -OZ, -OZ + .36); T(-IX, IX, -IZ - .3, -IZ)
-    for x, z, a in ((-5.9, 2.2, .3), (-5.95, -1.4, 1.2), (6.0, 3.1, -.4)): dressed(m, (x, .2, z), (.72, .40, .5), tint=GREY, yaw=a)
-    for z in (-3.2, 1.8): m.add(P.sack(int(z) + 9, state="open", fill="grain"), (5.95, 0, z))
-    rubble(m, [(-5.8, -5), (-5.8, 5)], .3, 14, .11); return m
 
 def straw(m, x0, x1, z0, z1, y, n=12, tint=(.62, .60, .5)):
     """A bed of straw, tousled."""
@@ -440,12 +418,6 @@ def ice_bins(full=False):
         if full:
             for i in range(9): z = -3.8 + .95 * i; straw(m, *sorted((e * 2.85, e * 4.0)), z - .10, z + .10, .82 + .30 * (i % 2), 8)
     m.add(P.ladder(8, 2.4), (-2.2, 0, -4.9), rot_x(-.2)); return m
-
-def mould(seed=0):
-    """A pine mould for one block of ice, strapped with iron. They stand two and three deep in the bins."""
-    m = Mesh(seed + 108); t = pine(m, .9)
-    for e in (-1, 1): m.slab((0, .16, e * .39), (.86, .30, .035), "oak", pine(m, .9)); m.slab((e * .43, .16, 0), (.035, .30, .74), "oak", pine(m, .9))
-    m.slab((0, .02, 0), (.84, .03, .76), "oak", t); [m.slab((e * .46, .16, 0), (.02, .32, .06), "iron", vary(m, .8)) for e in (-1, 1)]; return m
 
 def ice_stack():
     """A metre of the harvest: blocks lifted from the moulds, two abreast and three high, in their straw. Drawn with ice.gdshader; set along both bins."""
@@ -761,25 +733,6 @@ def crop_row():
                 else: h = r.uniform(.27, .40) * s; pl.card(at + d * .05, unit(UP + d * r.uniform(.25, .65)), side, h, h * .62, "nettle", t * (1 + r.normal(0, .06)), round_, deep, (0, .35), .5, 1)
     return pl
 
-def drain_tile():
-    """The same ground being drained: a trench lined with clay pipe, spoil thrown up on one side; 2 by 4.25."""
-    m = Mesh(166); X = np.array([-1.0, -.85, -.62, -.42, -.28, -.20, -.15, 0, .15, .20, .28, .45, .70, 1.0]); H = np.array([.02, .05, .20, .24, .16, .10, .022, .016, .022, .10, .085, .06, .045, .02]); Z = np.linspace(-2.125, 2.125, 19); U, W = np.meshgrid(X, Z, indexing="ij"); near = np.clip((2.125 - np.abs(W)) / .3, 0, 1); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); lump = (noise3(q, 2.4, 5) * .7 + noise3(q, 6.0, 6) * .4).reshape(U.shape) * near; k = np.clip(H / .1, .1, 1)[:, None]; m.grid(np.stack([U + .03 * lump * k, H[:, None] + .055 * np.maximum(lump, -.4) * k, W], 2), np.stack([U, W], 2), "soil", BLACK[None, None] * 1.15 * (1 + .2 * lump[..., None]), True, np.clip(.5 - H * 4, 0, .5)[:, None].repeat(19, 1), flip=True)
-    for i in range(13): z = -2.125 + 4.25 / 13 * (i + .5); m.lathe([(.058, -.155), (.066, .10), (.080, .11), (.080, .155), (.060, .155)], 7, "clay", np.clip(vary(m, 1.25, .2), 0, 1), (m.rng.uniform(-.008, .008), .075, z), rot_x(pi / 2)) if i % 6 != 4 else None
-    for i in range(9): r = m.rng.uniform(.04, .11); m.stone((-.52 + m.rng.normal(0, .14), .20 + r * .2, m.rng.uniform(-2, 2)), (r * 1.4, r, r * 1.1), "soil", BLACK * m.rng.uniform(.95, 1.4), rot_y(m.rng.uniform(0, 6)), 2, .3, .35)
-    return m
-
-def sand_drain():
-    """The head of a sand column: a woven sleeve full of river sand, with its peg and number rag."""
-    m = Mesh(167); m.add(P.basket(5, .17, .30, None, False), (0, 0, 0)); blob(m, (0, .28, 0), (.33, .14, .33), "sand", tn(1.1), 6, 10, lump=.08); m.beam((.24, -.1, .1), (.25, .62, .1), .035, .035, tint=pine(m, .8)); m.cloth(np.array([[[.26, .60, .11], [.26, .52, .11]], [[.35, .59, .13], [.35, .51, .13]], [[.43, .55, .11], [.42, .48, .11]]]), .003, "linen", dye("#d9b24a", "linen")); return m
-
-def pile_driver():
-    """A tripod with an iron-shod ram: four pull the ropes, the sand sleeve goes down."""
-    m = Mesh(168); top = np.array([0, 5.2, 0])
-    for a in (.5, .5 + tau / 3, .5 + 2 * tau / 3): f = np.array([math.cos(a) * 1.9, 0, math.sin(a) * 1.9]); m.tube([f, (f + top) / 2 + m.rng.uniform(-.04, .04, 3), top + (top - f) * .05], [.085, .075, .06], 8, "oak", vary(m, WOOD)); lash(m, f + (top - f) * .97, .09)
-    m.lathe([(.05, -.06), (.17, -.06), (.13, 0), (.17, .06), (.05, .06)], 12, "oak", vary(m, 1.3), (0, 4.85, 0), rot_z(pi / 2)); m.lathe([(.0002, 0), (.19, .0), (.19, .12), (.16, .13), (.17, .9), (.15, .96), (.0002, .97)], 12, "oak", vary(m, 1.0), (0, 2.1, 0)); hoop(m, .185, 2.17, .12, segs=12); hoop(m, .170, 2.95, .06, segs=12); rope(m, [(0, 3.06, 0), (.0, 4.8, .15), (0, 5.02, 0), (0, 4.8, -.15), (.1, 3.6, -.5)], .016)
-    for a in (-.5, 0, .5): rope(m, [(.1, 3.6, -.5), (.1 + a * .6, 2.3, -.9), (.1 + a * 1.2, 1.0, -1.35)], .012)
-    m.tube([(0, .0, 0), (0, 2.05, 0)], .12, 9, "wicker", tn(1.0)); [m.beam((e * .30, .06, -.8), (e * .30, .06, .8), .16, .12, tint=vary(m, 1.2)) for e in (-1, 1)]; return m
-
 def sluice():
     """A lifting gate between two stone cheeks, 1.6 wide: oak frame, paddle on a screw with a hand wheel."""
     m = Mesh(169); g = weather(0, (), .6, .7)
@@ -808,14 +761,6 @@ def basin(deep=0.0):
             m.box((x - t - .06, -deep + .22, 1.2), (.10, .44, .60), "iron", vary(m, .9), None, .01); [m.box((x - t - .12, -deep + .22, .96 + .12 * i), (.03, .40, .03), "iron", vary(m, 1.3), None, .005, "y") for i in range(5)]
             for i in range(4): m.box((-x + t + .22, .30 - .36 * (i + .5) - .1, -z + t + .62), (.44, .10, .80), "cut", GREY * m.rng.uniform(.9, 1.05), None, .02, "z", .006, 1, .3)      # stones to climb down by
         cap(m, -x + t, x - t, -z + t, z - t, .03 - deep, 1.2, tint=GREY * .7, grime=.65)
-    return m
-
-def pit_banks():
-    """The basin while it is only a hole: banks of dug clay, beaten smooth inside, boards to run the barrows on."""
-    m = Mesh(172); X, Z = np.linspace(-8.6, 8.6, 37), np.linspace(-4.6, 4.6, 27); U, W = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W.ravel()], 1); n = (noise3(q, .9, 5) * .6 + noise3(q, 2.6, 6) * .3).reshape(U.shape); d = np.minimum(6.9 - np.abs(U), 2.95 - np.abs(W)); ridge = np.exp(-((d + .30) / np.where(d > -.30, .30, .62)) ** 2) * (.62 + .16 * n); Y = np.where(d > .9, .03 + .012 * n, np.maximum(ridge, .03 * (d > 0) - .06 * (d < -1.2))); inner = np.clip(d / .3 + 1, 0, 1)[..., None]
-    with m.push((0, 0, 4)):
-        m.grid(np.stack([U, Y, W], 2), np.stack([U, W], 2), "mud", np.array([.74, .60, .48]) * (1 - inner) + np.array([.66, .52, .42]) * inner, True, .12 * (1 - inner[..., 0]), flip=True); [m.stone((m.rng.uniform(-7.5, 7.5), .10, m.rng.choice([-1, 1]) * m.rng.uniform(3.6, 4.3)), (r * 1.4, r, r), "mud", np.array([.78, .62, .48]), rot_y(m.rng.uniform(0, 6)), 1, .3, .7) for r in m.rng.uniform(.08, .26, 26)]
-        for x, a in ((-3.2, .08), (2.6, -.05)): m.box((x, .50, -3.7), (.34, .05, 3.0), "oak", vary(m, 1.5), rot_y(a) @ rot_x(-.30), .01, "z", .01, 4)
     return m
 
 def filter_beds():
@@ -1186,14 +1131,14 @@ WORKS = {
     "aq_top": (aq_top, dict(around=lambda: around_boxes((-12, 12, Y2 - .4, Y2, -D2 - .2, D2 + .2)))),
     "aq_tower_low": (aq_tower_low, dict(ground=-5)), "aq_tower_up": (aq_tower_up, dict(around=lambda: around_boxes((-2.3, 2.3, 5, Y1, -2, 2)))), "aq_foot": (aq_foot, dict(around=lambda: around_boxes((-2.05, 2.05, -6.4, 19, -1.8, 1.8)))), "aq_outlet": (aq_outlet, dict(ground=-5, around=lambda: around_boxes((-2.2, 2.2, -6, 15, -1.9, 1.9)))),
     "aq_centre": (aq_centre, {}), "aq_shores": (aq_shores, dict(ground=0)), "aq_stage": (aq_stage, dict(ground=0)), "crane": (crane, dict(ground=0)), "aq_stub": (aq_stub, dict(ground=0)), "ashlar_pile": (ashlar_pile, dict(ground=0)),
-    "ice_footing": (ice_footing, dict(ground=0)), "ice_low": (ice_low, dict(ground=0)), "ice_shell": (ice_shell, dict(rays=128, around=lambda: ice_dark(), fill=.035, ground=0)),
-    "ice_bare": (lambda: ice_back("bare"), dict(ground=0)), "ice_turf": (lambda: ice_back("turf"), dict(ground=0)), "ice_bins": (ice_bins, dict(around=lambda: ice_lit(), fill=.035)), "ice_bins_full": (lambda: ice_bins(True), dict(around=lambda: ice_lit(), fill=.035)), "ice_stack": (ice_stack, dict(light=False)), "ice_mould": (mould, dict(around=lambda: ice_lit(3.38, .81, 0), fill=.035)),
+    "ice_shell": (ice_shell, dict(rays=128, around=lambda: ice_dark(), fill=.035, ground=0)),
+    "ice_bare": (lambda: ice_back("bare"), dict(ground=0)), "ice_turf": (lambda: ice_back("turf"), dict(ground=0)), "ice_bins": (ice_bins, dict(around=lambda: ice_lit(), fill=.035)), "ice_bins_full": (lambda: ice_bins(True), dict(around=lambda: ice_lit(), fill=.035)), "ice_stack": (ice_stack, dict(light=False)), 
     "ondol_frame": (ondol_frame, IN), "ondol_chalk": (ondol_chalk, IN), "ondol_flue": (ondol_flue, IN), "ondol_spoil": (ondol_spoil, IN), "ondol_slabs": (ondol_slabs, IN), "ondol_plank": (ondol_plank, dict(indoor=.08)), "ondol_stones_0": (ondol_stones, IN), "ondol_stones_1": (lambda: ondol_stones(1), IN), "ondol_stones_2": (lambda: ondol_stones(2), IN), "ondol_flag": (ondol_flag, dict(indoor=.08)), "ondol_logs": (ondol_logs, IN),
     "ondol_firebox": (ondol_firebox, IN), "ondol_firebox_lit": (lambda: ondol_firebox(True), IN), "ondol_seal": (ondol_seal, IN),
     "road_peg": (road_peg, dict(ground=0)), "road_bed": (road_bed, {}), "road_setts": (road_setts, {}), "road_kerb": (road_kerb, dict(around=lambda: around_boxes((-7, 7, -.1, .05, -2.5, 2.5)))),
     "shield_frame": (shield_frame, dict(around=lambda: mine_air(), fill=.004)), "shield_lining": (shield_lining, dict(around=lambda: mine_air(), fill=.004)), "shield_spoil": (shield_spoil, dict(around=lambda: mine_air(3.3), fill=.004)), "shield_rod": (shield_rod, dict(around=lambda: mine_air(3.84), fill=.004)),
-    "swamp_bed": (swamp_bed, dict(rays=48)), "swamp_water": (lambda: sheet("swamp"), dict(light=False, lod=False)), "tarn_water": (lambda: sheet("tarn"), dict(light=False, lod=False)), "grass_clump": (grass_clump, {}), "scum": (scum, dict(light=False)), "reedmace": (reedmace, {}), "field_end": (lambda: field_tile(True), dict(around=lambda: tiles(field_tile))), "lilies": (lilies, dict(light=False)), "tussock": (tussock, {}), "field_tile": (field_tile, dict(around=lambda: tiles(field_tile))), "crop_row": (crop_row, {}), "drain_tile": (drain_tile, dict(around=lambda: tiles(drain_tile))),
-    "sand_drain": (sand_drain, dict(ground=0)), "pile_driver": (pile_driver, dict(ground=0)), "sluice_gate": (sluice, dict(ground=0)), "basin": (basin, dict(ground=0)), "pit_banks": (pit_banks, dict(ground=0)), "filter_beds": (filter_beds, dict(ground=0, around=lambda: around_boxes((-7.25, 7.25, 0, .7, .8, 1.3), (-7.25, 7.25, 0, .7, 6.7, 7.2)))),
+    "swamp_bed": (swamp_bed, dict(rays=48)), "swamp_water": (lambda: sheet("swamp"), dict(light=False, lod=False)), "tarn_water": (lambda: sheet("tarn"), dict(light=False, lod=False)), "grass_clump": (grass_clump, {}), "scum": (scum, dict(light=False)), "reedmace": (reedmace, {}), "field_end": (lambda: field_tile(True), dict(around=lambda: tiles(field_tile))), "lilies": (lilies, dict(light=False)), "tussock": (tussock, {}), "field_tile": (field_tile, dict(around=lambda: tiles(field_tile))), "crop_row": (crop_row, {}), 
+    "sluice_gate": (sluice, dict(ground=0)), "basin": (basin, dict(ground=0)), "filter_beds": (filter_beds, dict(ground=0, around=lambda: around_boxes((-7.25, 7.25, 0, .7, .8, 1.3), (-7.25, 7.25, 0, .7, 6.7, 7.2)))),
     "reach": (reach, dict(rays=56)), "river_intake": (river_intake, dict(ground=0)), "dye_purple": (lambda: dye_cloth(0), dict(ground=0)), "dye_blue": (lambda: dye_cloth(1), dict(ground=0)), "dye_rack": (dye_rack, dict(ground=0)), "dye_works": (dye_works, dict(ground=0)), "tarn": (tarn, dict(rays=56)), "headworks": (headworks, dict(ground=0)),
     "crag": (crag, dict(ground=0, rays=56)), "quarry_bench": (quarry_bench, dict(ground=0)),
     "cave_walls": (cave_walls, dict(rays=96, around=lambda: lab_lit(), fill=.022)), "lab": (lab, dict(rays=80, around=lambda: cave_dark(), fill=.022)), "lab_glass": (lab_glass, dict(light=False)), "lab_circle": (lab_marks, dict(rays=48, around=lambda: lab_lit(.05), fill=.022)), "trap_line": (lambda: lab_marks("line"), dict(light=False)), "trap_plate": (trap_plate, dict(rays=48, around=lambda: lab_lit(.05), fill=.022)), "cave_bars": (cave_bars, dict(rays=48, around=lambda: lab_lit(.001), fill=.022)),
