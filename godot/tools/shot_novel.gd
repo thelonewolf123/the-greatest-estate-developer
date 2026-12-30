@@ -42,41 +42,44 @@ func _ready() -> void:
 		await f(1)
 	await f(40)
 	await shot("game-01-seoul")
-	await until("Red means urgent")
-	await shot("game-02-notice")
-	await until("Suho reads the ending")
-	await shot("game-03-ending")
-	await until("He opens the comments")
+	await until("red seizure sticker")
+	await shot("game-02-sticker")
+	await until("Knight of Blood and Iron:")
+	await shot("game-03-novel")
+	await until("opens the comments")
 	await shot("game-04-comment")
-	await until("Silk sheets")
-	await shot("game-05-wake")
+	await until("Relationship Point")
+	await f(30)
+	await shot("game-05-system")
+	await until("Silver hair")
+	await shot("game-06-javier")
 	await until("zzz-never")
 	for i in 120:
 		if main.story._ready_id == "road": break
 		await f(2)
-	main.rig.yaw = deg_to_rad(90); main.rig.pitch = -0.1
+	await f(20)
+	await shot("game-07-room")
+	for k in 3: await work_step()
 	await f(30)
-	await shot("game-06-room")
+	await shot("game-08-notices")
 	await work_step()
 	await f(30)
-	await shot("game-07-mirror")
-	for k in 3: await work_step()
-	for i in 120:
+	await shot("game-09-mirror")
+	for i in 200:
 		if main.dialogue.is_open(): break
 		await f(2)
-	await until("A new quest")
-	await f(40)
-	await shot("game-08-quest")
+	await until("fundraising")
+	await shot("game-10-fundraising")
 	await until("zzz-never")
 	for i in 200:
-		if main.story.current().get("id") == "meet": break
+		if main.story.current().get("id") == "hall": break
 		await f(2)
-	var javier = get_tree().get_nodes_in_group("npcs").filter(func(n): return n.npc_id == "javier")
-	if not javier.is_empty():
-		main.player.teleport(javier[0].global_position + Vector3(0, .6, 2.2))
+	var mother = get_tree().get_nodes_in_group("npcs").filter(func(n): return n.npc_id == "baroness")
+	if not mother.is_empty():
+		main.player.teleport(mother[0].global_position + Vector3(0, .6, 2.2))
 		for i in 200:
 			if main.dialogue.is_open(): break
 			await f(2)
-		await until("Have you slept")
-		await shot("game-09-javier")
+		await until("drink again")
+		await shot("game-11-baroness")
 	get_tree().quit()

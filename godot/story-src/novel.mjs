@@ -209,11 +209,11 @@ const people={
  foreman:person('Sir Bayern','citizen_human',[{from:'briefing',at:'yard',offset:[-4,3]},{from:'avenue',at:'east',offset:[-3,2]},{from:'shield',at:'seam',offset:[-4,3]},{from:'escape',at:'gate',offset:[-3,2]},{from:'footing',at:'ice',offset:[-3,2]},{from:'drain',at:'marez',offset:[-3,2]},{from:'flow',at:'filter',offset:[-3,2]}],'Count the men before you count the tools.',{Tunic:'=#a67141'}),
  lender:person('Creditor','citizen_human',[{from:'creditors',at:'court',offset:[4,2]}],'We were expecting a signature. He brought a ledger.',{Tunic:'=#344344'}),
 
- javier:person('Javier','javier',[{from:'seoul',at:'manor',offset:[-12.2,1.8],y:9.6},...quests.filter(q=>q.id!=='road').map(q=>({from:q.id,at:q.at,offset:[2,1]})),{from:'hall',at:'manor',offset:[2,1]}],'Shall I bring my sword or your measuring stick?'),
+ javier:person('Javier','javier',[{from:'seoul',at:'manor',offset:[-11.6,4.0],y:9.6},...quests.filter(q=>q.id!=='road').map(q=>({from:q.id,at:q.at,offset:[2,1]})),{from:'hall',at:'manor',offset:[2,1]}],'Shall I bring my sword or your measuring stick?'),
  publican:person('Publican','citizen_human',[{from:'contract',at:'pub',offset:[-3,-2]}],'Pay first. Sit down second.',{Tunic:'=#784532'}),
  baron:person('Baron','citizen_human',[{from:'road',at:'manor',offset:[-3,1]},{from:'letters',at:'court',offset:[-2,2]},{from:'route',at:'manor',offset:[-3,1]},{from:'ceremony',at:'marez',offset:[-3,1]},{from:'plans',at:'manor',offset:[-3,1]}],'Show me how the figures add up, son.',{Tunic:'=#523669',Hair:'=#a9a4a1'})
 }
-const data={title:TITLE,start:{place:'manor',offset:[-13.4,1],hour:8,y:9.6},setpieces:{},skills:SKILLS,
+const data={title:TITLE,start:{place:'manor',offset:[-12.8,5.0],hour:8,y:9.6},setpieces:{},skills:SKILLS,
  enemies:{...ENEMIES,newman:{...ENEMIES.newman,name:'Sir Neumann'},wild_ant:{...ENEMIES.wild_ant,name:'Beast ant'}},
  collectibles:COLLECTIBLES,kill_resources:{},resource_nodes:{},roamers:[],resources:{},kingdom:{name:'Frontera Estate',place:'manor'},villages:{},buildings:{},
  speakers:{Suho:'#e8e2d4','Suho (thought)':'#c9c2b4',Maid:'#e6c7b0',Baroness:'#e7b8d0',Ppodong:'#f0c48a',Bangul:'#e89ab0',Hamang:'#f2a5b8',Ruperlan:'#b59ad6','Viscount Lacona':'#d6a66a',Lloyd:'#ffcd86','Lloyd (thought)':'#ffcd86',Javier:'#b5d6ff',Narrator:'#d8d8e0',System:'#9cecff',Baron:'#ebc38b',Publican:'#cfa872',
