@@ -25,13 +25,8 @@ var _orbit_t := 0.0
 
 func _ready() -> void:
 	add_child(ExtraPacks.new())  # the web build's second part, fetched behind the title screen
-	# Hi-DPI browsers would render the 3D scene at 2x (4x the pixels); render 3D at
-	# CSS resolution and let the HUD stay crisp.
-	if OS.has_feature("web"):
-		var dpr: float = DisplayServer.screen_get_scale()
-		if dpr > 1.0:
-			get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-			get_viewport().scaling_3d_scale = clampf(1.0 / dpr, 0.5, 1.0)
+	get_window().size_changed.connect(_fit_window)
+	_fit_window()
 	world = World.new()
 	world.name = "World"
 	add_child(world)
@@ -67,6 +62,17 @@ func _ready() -> void:
 	menus.apply_settings()
 	menus.start_requested.connect(_start)
 	menus.show_title()
+
+
+## The window took another shape, went full screen, or the browser's zoom changed.
+func _fit_window() -> void:
+	var dense := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") else 1.0
+	Lens.fit_ui(get_window(), dense)
+	# Hi-DPI browsers would render the 3D scene at 2x (4x the pixels); render 3D at
+	# CSS resolution and let the HUD stay crisp.
+	var view := get_viewport()
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = clampf(1.0 / dense, 0.5, 1.0)
 
 
 func _process(delta: float) -> void:

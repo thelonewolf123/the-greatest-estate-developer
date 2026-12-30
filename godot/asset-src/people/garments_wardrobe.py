@@ -155,6 +155,17 @@ def tradesman(b):
 
 
 @recipe
+def baker(b):
+    """Otto: floury linen, sleeves rolled, a long apron tied twice round and a soft cap."""
+    b.lining = "#8f8876"
+    linen = b.stuff("shirt", "#b9b1a0", "linen", "#94896f", scale=.8, stitch=1, sheen=.3, wear=.5); apron_ = b.stuff("apron", "#cfc8b8", "linen", "#a39a84", scale=1.2, stitch=1, sheen=.25, wear=.9); wool = b.stuff("trousers", "#5d4a3a", "twill", "#40322a", stitch=1, sheen=.35, wear=.7); boot = b.stuff("leather", "#43301f", "leather", "#80603e", stitch=1, sheen=.05, wear=.9); red = b.stuff("scarf", "#8a3b2c", "linen", "#b98a6a", scale=.7, stitch=1, sheen=.3, wear=.4); cap = b.stuff("cap", "#c9c1b0", "linen", "#a0967f", scale=.9, stitch=1, sheen=.25, wear=.5); H, Nk, k = JAZ(b)
+    trousers(b, wool, 1.62, tri=700, full=.016, knee=.016); boots(b, boot, boot, 1.40, tri=600, slouch=.8); d = shirt(b, linen, tri=1500, end=1.22, hem=.96, cuffs=False, v=(1.39, .26, 1.0), gath=.3); [rolled(b, d, q, linen) for q in "LR"]; stand_collar(b, d, red, h=.024 * k, low=1.32, th=.003)
+    y = H[1] + .10 * k; panel_down(b, apron_, y, follow=.95, width=.56 * k, length=.72 * k, spread=.12, tri=800, gather=.5, cols=22, bend=2.5, creases=1.4); G = bib(b, apron_, y - .015, Nk[1] - .20 * k, w0=.36 * k, w1=.24 * k, th=.002); belt_band(b, apron_, y, .032)
+    for sg in (1, -1): a = G[0, 0 if sg < 0 else -1] + [0, -.010, .0]; strap(b, [a + [-sg * .008, 0, 0], [sg * .085 * k, Nk[1] - .10 * k, .12], [sg * .075 * k, Nk[1] - .035 * k, .02], [sg * .05 * k, Nk[1] - .09 * k, -.10], [-sg * .02 * k, Nk[1] - .22 * k, -.14], [-sg * .10 * k, y + .01, -.12]], apron_, width=.026, k=22)
+    beret(b, cap, cap, puff=.030, lean=.15)
+
+
+@recipe
 def merchant(b):
     b.hide_bones = [f"{q}_{x}" for q in ("shoulder", "upper_arm") for x in "LR"]
     b.lining = "#4a3640"

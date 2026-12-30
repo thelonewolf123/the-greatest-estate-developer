@@ -12,10 +12,10 @@ import numpy as np
 from garments_wardrobe import *
 
 
-CROWD = {"labourer", "tradesman", "merchant", "elder", "maid", "goodwife", "worker_f", "child", "guard", "sister"}      # light builds: coarser trims, 512 px
+CROWD = {"labourer", "baker", "tradesman", "merchant", "elder", "maid", "goodwife", "worker_f", "child", "guard", "sister"}      # light builds: coarser trims, 512 px
 
 
-TRIM = {"lloyd": .80, "lender": .84, "knight": .68, "merchant": .62, "javier": .96, "guard": .92, "sister": .80, "maid": .93, "lacona": .95, "suho": .95}                                          # keeps the busiest outfits inside their triangle budget
+TRIM = {"lloyd": .80, "lender": .84, "knight": .68, "merchant": .62, "baker": .85, "javier": .96, "guard": .92, "sister": .80, "maid": .93, "lacona": .95, "suho": .95}                                          # keeps the busiest outfits inside their triangle budget
 
 
 def outfit(person, name, out_dir, palette=None, detail=1., size=None, tag=None):

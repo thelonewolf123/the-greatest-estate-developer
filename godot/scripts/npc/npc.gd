@@ -964,6 +964,7 @@ func _update_label(delta: float) -> void:
 	var alpha := move_toward(_label.modulate.a, target, delta * LABEL_FADE_SPEED)
 	_label.modulate = Color(label_color.r, label_color.g, label_color.b, alpha)
 	_label.visible = alpha > 0.001
+	if _label.visible: steady(_label, 0.004)
 
 
 # --- story cue ---------------------------------------------------------------
@@ -1015,8 +1016,9 @@ func has_story_cue() -> bool:
 # stops, Javier stops, unless he is standing on him or has fallen behind; he
 # faces Lloyd while they stand. Scenes, talk and work hold him as usual.
 
-const ESCORT_BEHIND := 0.9
-const ESCORT_BESIDE := 1.3
+const ESCORT_BEHIND := 1.1
+const ESCORT_BESIDE := 1.9
+const ESCORT_ROOM := 1.8            ## nearer than this he steps back once Lloyd stands
 const ESCORT_CATCH_UP := 20.0
 
 var escort := false
@@ -1055,7 +1057,7 @@ func _process_escort(delta: float, player: Node3D) -> void:
 		# Lost (a ride, a fall, a door): step in behind him rather than run a marathon.
 		put(goal)
 		return
-	var stay := not moving and d > 1.3 and d < 4.5
+	var stay := not moving and d > ESCORT_ROOM and d < 4.5
 	if stay or _flat_distance(goal) < 0.45:
 		_stop()
 		_state = State.IDLE
@@ -1165,6 +1167,29 @@ func _tick_cue(delta: float, player: Node3D) -> void:
 		_say(CUE_BARKS[randi() % CUE_BARKS.size()])
 		if _model != null and _model.has_anim(greet_anim):
 			_model.play_once(greet_anim, "Idle")
+
+
+## Words over a head shrink as one comes nearer than a few steps, so that they never fill the view.
+static func steady(l: Label3D, size: float, near := 5.0) -> void:
+	var cam := l.get_viewport().get_camera_3d()
+	if cam == null: return
+	var lens := tan(deg_to_rad(cam.fov) * 0.5) / 0.55 * clampf(Lens.aspect_of(l.get_viewport()) / 1.1, .5, 1.0)     # narrower, so smaller
+	l.pixel_size = size * clampf(cam.global_position.distance_to(l.global_position) / near, 0.12, 1.0) * lens
+
+
+## Speech gives way to a name or a face it would lie across on the screen.
+static func clear_of_names(l: Label3D, whose: Node = null) -> bool:
+	var cam := l.get_viewport().get_camera_3d()
+	if cam == null or cam.is_position_behind(l.global_position): return true
+	var at := cam.unproject_position(l.global_position)
+	var unit := l.get_viewport().get_visible_rect().size.y / 900.0
+	for n: Node in l.get_tree().get_nodes_in_group("npcs"):
+		if n == whose or not n is NPC: continue
+		var tag: Label3D = (n as NPC)._label
+		if tag == null or not tag.is_visible_in_tree() or cam.is_position_behind(tag.global_position): continue
+		var d := (at - cam.unproject_position(tag.global_position)) / unit
+		if absf(d.x) < 210.0 and d.y > -50.0 and d.y < 190.0: return false      # nor across the face below it
+	return true
 
 
 ## A short line over the head that does not stop anything.

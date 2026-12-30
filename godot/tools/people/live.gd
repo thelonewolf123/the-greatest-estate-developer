@@ -72,6 +72,11 @@ func _ready() -> void:
 				ev.pressed = down
 				Input.parse_input_event(ev)
 				for i in 6: await get_tree().process_frame
+		if v.has("say") and Crowd.here:                 # somebody behind the nearest name says a line
+			var near := Crowd.here.members.filter(func(m: Crowd.Member) -> bool: return m.out and absf((main.rig.camera.global_transform.affine_inverse() * m.root.global_position).x) < -.25 * (main.rig.camera.global_transform.affine_inverse() * m.root.global_position).z)
+			near.sort_custom(func(a: Crowd.Member, b: Crowd.Member) -> bool: return a.root.global_position.distance_to(main.player.global_position) < b.root.global_position.distance_to(main.player.global_position))
+			Crowd.here._say(near[int(v.get("sayer", 0))], str(v.say))
+			Crowd.here._bubble_left = 60.0
 		for size: Array in v.get("windows", []):   # the same moment in windows of other shapes
 			get_window().size = Vector2i(size[0], size[1])
 			for i in 30: await get_tree().physics_frame

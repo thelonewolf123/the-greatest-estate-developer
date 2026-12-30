@@ -809,6 +809,36 @@ def _():
     for s, sg in (("L", 1), ("R", -1)): c.arm(s, np.tile([.255 * sg, .040, z], (T, 1)), (.72 * sg, .15, -.7), aim((-.10 * sg, .0, 1), (0, 1, 0)))
     return c.hands("flat", life=0.)
 
+def reps(sec, down, hold=.0, base="137_41"):
+    """How deep one repetition is, frame by frame: eased down, held, pushed up faster than it went down."""
+    T = int(round(sec * FPS)) + 1; return curve([(0, 0), (.25, .0), (down, 1.), (down + .10 + hold, 1.), (down + .62 + hold, .10), (down + .80 + hold, -.015), (sec - .3, 0), (sec, 0)], T)
+
+@clip("Squat", True, "keyed on 77_02: a loaded bar across the shoulders, down till the thighs are level and up again")
+def _():
+    sec = 3.6; d = reps(sec, 1.35, .10); c = still(sec, L=(.24, .03), R=(-.24, .03), toe=(30, 30), sway=.15); c.hip = np.repeat(c.hip.mean(0)[None], c.T, 0); T = c.T
+    c.hip = c.hip - np.stack([0 * d, .375 * d, .165 * d], 1); c.rot("hips", rotv(LAT, 27. * d)); c.torso(x=5 + 5 * d); c.gaze(x=-24 * d - 2)
+    c = footwork(c, [(0, .245, .035, 0, 32, 0)], [(0, -.245, .035, 0, 32, 0)], knees=.85); c.breathe(sec, 2.)
+    for s, sg in (("L", 1), ("R", -1)):
+        H = turn(c, "chest", aim((.10 * sg, .80, -.42), (0, -.42, -.90))); p = on(c, "chest", (.335 * sg, 1.470, -.055)); c.arm(s, p - mul(H, PALM), (.55 * sg, -.80, -.25), H)
+    return c.hands("fist", life=.02)
+
+@clip("Swing", True, "keyed on 77_02: a heavy thing swung with both hands from between the knees to the eyes")
+def _():
+    sec = 1.7; T = int(round(sec * FPS)) + 1; t = np.linspace(0, 1, T); w = .5 - .5 * np.cos(2 * np.pi * t); w = w ** .85; d = 1 - w                     # w: 0 between the knees, 1 up in front
+    c = still(sec, L=(.24, .02), R=(-.24, .02), toe=(24, 24), sway=.1); c.hip = np.repeat(c.hip.mean(0)[None], c.T, 0) - np.stack([0 * d, .13 * d, .155 * d - .015], 1); c.rot("hips", rotv(LAT, 50. * d - 3)); c.torso(x=6 * d - 3); c.gaze(x=-30 * d - 2)
+    c = footwork(c, [(0, .235, .03, 0, 24, 0)], [(0, -.235, .03, 0, 24, 0)], knees=.6); mid = (on(c, "chest", (.17, 1.40, .02)) + on(c, "chest", (-.17, 1.40, .02))) / 2
+    a = np.radians(-14 + 92 * w); r = .60 + .03 * w; u = np.stack([0 * a, -np.cos(a), np.sin(a)], 1)
+    for s, sg in (("L", 1), ("R", -1)):
+        q = np.cross(LAT, u); H = aim(u + np.array([-.16 * sg, 0, 0]), np.stack([.25 * sg * np.ones(T), q[:, 1], q[:, 2]], 1) * [1, 1, 1]); c.arm(s, mid + u * (r - .085)[:, None] + np.array([.055 * sg, 0, 0]), (.7 * sg, -.35, -.35), H)
+    return c.hands("fist", life=.02)
+
+@clip("Curl", True, "keyed on 77_02: a bar lifted from the thighs to the chest, elbows still")
+def _():
+    sec = 2.8; d = 1 - reps(sec, 1.05, .05); d = (d - d.min()) / np.ptp(d); c = still(sec, L=(.19, .04), R=(-.19, .01), toe=(20, 20), sway=.15); c.torso(x=-2 - 4 * np.sin(np.pi * d)); c.gaze(x=8 - 8 * d); c.breathe(sec, 1.5)
+    for s, sg in (("L", 1), ("R", -1)):
+        el = on(c, "chest", (.255 * sg, 1.10, .015)); a = np.radians(12 + 118 * d); u = np.stack([0 * a, -np.cos(a), np.sin(a)], 1); b = np.stack([0 * a, -np.sin(a), -np.cos(a)], 1); H = aim(u, b); c.arm(s, el + u * .245, (.35 * sg, -.6, -.75), H)
+    return c.hands("fist", life=.02)
+
 @clip("Guard", True, "CMU 77_02, chin up, both hands stacked on a pommel keyed")
 def _():
     c = calibrate(take("77_02", .1, 7.7)).stance(L=(.15, .02), R=(-.15, .02), toe=(16, 16), sway=.45).gaze(x=-15); c = c.loop(6, 7.4, .8); c.bend("chest", -4); c.gaze(x=2); c.breathe(3.2, 1.2); p = np.array([0, 1.035, .285]) + smooth(c.hip - c.hip.mean(0), 4) * .2

@@ -23,6 +23,7 @@ const DEFAULT_SETTINGS := {
 	"vol_Voice": 1.0,
 	"mouse_sensitivity": 0.0025,
 	"stick_sensitivity": 2.6,
+	"view_width": 90.0,
 	"invert_y": false,
 	"shake": true,
 	"fullscreen": false,
@@ -274,7 +275,7 @@ func _centered_panel(screen: Control, width: float) -> VBoxContainer:
 
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style(0.9))
-	panel.custom_minimum_size = Vector2(width, 0.0)
+	Lens.keep_within(panel, width)
 	center.add_child(panel)
 
 	var box := VBoxContainer.new()
@@ -548,7 +549,13 @@ func _build_journal() -> void:
 	var hint := _label("[" + Inputs.label("menu") + "] Back", 18, SUBTLE)
 	header.add_child(hint)
 
-	var content := HBoxContainer.new()
+	var content := BoxContainer.new()                # the map goes under the text in a narrow window
+	var turn := func() -> void:
+		content.vertical = get_viewport().get_visible_rect().size.x < 960.0
+		hint.visible = not content.vertical                  # the Back button below says the same
+		header.add_theme_constant_override("separation", 6 if content.vertical else 12)
+	get_viewport().size_changed.connect(turn)
+	turn.call()
 	content.add_theme_constant_override("separation", 24)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(content)
@@ -1192,7 +1199,8 @@ func _build_settings() -> void:
 	box.add_child(_title_label("Settings", 40))
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(600.0, 470.0)
+	scroll.custom_minimum_size.y = 470.0
+	Lens.keep_within(scroll, 600.0, 54.0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
@@ -1226,6 +1234,8 @@ func _build_settings() -> void:
 	_toggle_row(rows, "Fullscreen", bool(s.get("fullscreen", false)), _on_fullscreen)
 	_toggle_row(rows, "Shadows", bool(s.get("shadows", true)), _on_shadows)
 	_toggle_row(rows, "Camera shake", bool(s.get("shake", true)), _on_shake)
+	_slider_row(rows, "view_width", "Field of view",
+		70.0, 110.0, 1.0, float(s.get("view_width", 90.0)))
 	_draw_distance_row(rows, float(s.get("draw_distance", 700.0)))
 
 	rows.add_child(HSeparator.new())
@@ -1363,6 +1373,8 @@ func _on_slider_changed(value: float, key: String) -> void:
 			Inputs.mouse_sensitivity = clampf(value, 0.001, 0.006)
 		"stick_sensitivity":
 			Inputs.stick_sensitivity = clampf(value, 1.0, 5.0)
+		"view_width":
+			Lens.set_width(value)
 		"text_speed":
 			pass
 	Game.save()
@@ -1379,6 +1391,8 @@ func _update_slider_label(key: String, value: float) -> void:
 			label.text = "%.4f" % value
 		"stick_sensitivity":
 			label.text = "%.1f" % value
+		"view_width":
+			label.text = "%d°" % roundi(value)
 		"text_speed":
 			label.text = "%d" % roundi(value)
 		_:
@@ -1446,6 +1460,7 @@ func apply_settings() -> void:
 	Inputs.mouse_sensitivity = clampf(float(s.get("mouse_sensitivity", 0.0025)), 0.001, 0.006)
 	Inputs.stick_sensitivity = clampf(float(s.get("stick_sensitivity", 2.6)), 1.0, 5.0)
 	Inputs.invert_y = bool(s.get("invert_y", false))
+	Lens.set_width(float(s.get("view_width", 90.0)))
 
 	_apply_fullscreen(bool(s.get("fullscreen", false)))
 	_apply_shadows(bool(s.get("shadows", true)))
@@ -1463,6 +1478,7 @@ func _sync_settings_controls(s: Dictionary) -> void:
 	_set_slider_value("vol_Voice", float(s.get("vol_Voice", 1.0)))
 	_set_slider_value("mouse_sensitivity", float(s.get("mouse_sensitivity", 0.0025)))
 	_set_slider_value("stick_sensitivity", float(s.get("stick_sensitivity", 2.6)))
+	_set_slider_value("view_width", float(s.get("view_width", 90.0)))
 	_set_slider_value("text_speed", float(s.get("text_speed", 45.0)))
 	if _draw_option != null:
 		_draw_option.selected = 1 if float(s.get("draw_distance", 700.0)) >= 525.0 else 0

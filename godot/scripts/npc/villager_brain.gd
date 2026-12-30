@@ -799,6 +799,9 @@ func _tick_bubble(delta: float) -> void:
 	_bubble_time -= delta
 	if _bubble_time <= 0.0:
 		_bubble.visible = false
+	elif _bubble.is_inside_tree():
+		NPC.steady(_bubble, 0.0048, 7.0)
+		_bubble.transparency = 0.0 if NPC.clear_of_names(_bubble, host) else 1.0
 
 
 func bubble_text() -> String:
