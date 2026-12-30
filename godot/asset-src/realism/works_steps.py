@@ -148,17 +148,18 @@ def ondol_clay():
 
 # --- the avenue: its end, cut open ----------------------------------------------------------------
 LAYERS = [(5.00, -1.28, "soil", (.46, .38, .32)), (4.05, -1.00, "sand", (.62, .56, .46)), (3.25, -.72, "gravel", (.62, .60, .57)), (2.45, -.44, "stones", None), (1.65, -.18, "gravel", (.50, .47, .43)), (.90, -.03, "sand", (.66, .60, .50))]
+rise = lambda x: np.interp(x, [0, 1.5, 3.5, 5.6], [0, .08, .24, .45])        # the land climbs beyond the end of the job
 def road_walls(m, L, depth=1.28, ramp=0.0):
     """The trench's earth sides and far end: cut clean by a hamster the size of a house, drying in bands."""
     band = lambda Y: np.stack([np.interp(Y, [-1.4, -.9, -.45, -.12, .05], c) for c in ((.60, .66, .56, .44, .38), (.49, .53, .45, .35, .32), (.37, .40, .36, .29, .24))], -1)
     for e in (-1, 1):
-        X = np.linspace(0, L, 23); y = np.linspace(-depth, .10, 9); U, V = np.meshgrid(X, y, indexing="ij"); lo = -np.clip(X / ramp, 0, 1) * depth if ramp else np.full(23, -depth); V = lo[:, None] + (V + depth) / (depth + .10) * (.10 - lo[:, None]); q = np.stack([U.ravel(), V.ravel() * 2, 0 * U.ravel() + e], 1); n = noise3(q, 1.6, 3).reshape(U.shape); Zz = e * (2.46 + .10 * (V + depth) + .05 * n); G = np.stack([U, V, Zz], 2); m.grid(G, np.stack([U, V], 2), "soil", np.clip(band(V) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=e < 0)
+        X = np.linspace(0, L, 23); y = np.linspace(-depth, .10, 9); U, V = np.meshgrid(X, y, indexing="ij"); lo = -np.clip(X / ramp, 0, 1) * depth if ramp else np.full(23, -depth); V = lo[:, None] + (V + depth) / (depth + .10) * (.10 + rise(X)[:, None] - lo[:, None]); q = np.stack([U.ravel(), V.ravel() * 2, 0 * U.ravel() + e], 1); n = noise3(q, 1.6, 3).reshape(U.shape); Zz = e * (2.46 + .10 * (V + depth) + .05 * n); G = np.stack([U, V, Zz], 2); m.grid(G, np.stack([U, V], 2), "soil", np.clip(band(V) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=e > 0)
         for i in range(9): r = m.rng.uniform(.05, .14); x = m.rng.uniform(.6, L - .3); m.stone((x, m.rng.uniform(-.9, -.1) * (1 if not ramp else np.clip(x / ramp, .2, 1)), e * 2.50), (r * 1.4, r, r), "rock", tn(m.rng.uniform(.7, 1.2)), None, 2, .25, .4)
         for i in range(12): x = m.rng.uniform(.4, L - .2); y0 = m.rng.uniform(-.28, -.05); m.tube([(x, y0, e * 2.50), (x + m.rng.uniform(-.06, .06), y0 - .08, e * 2.44), (x + m.rng.uniform(-.1, .1), y0 - m.rng.uniform(.12, .3), e * 2.42)], [.007, .004, .001], 4, "bark", tn(.7), caps=False)
-    U, V = np.meshgrid(np.linspace(-2.52, 2.52, 15), np.linspace(-depth, .10, 9), indexing="ij"); n = noise3(np.stack([U.ravel(), V.ravel() * 2, 0 * U.ravel()], 1), 1.6, 9).reshape(U.shape); m.grid(np.stack([L + .10 * (V + depth) + .05 * n, V, U], 2), np.stack([U, V], 2), "soil", np.clip(band(V) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=False)
+    U, V = np.meshgrid(np.linspace(-2.52, 2.52, 15), np.linspace(-depth, .52, 9), indexing="ij"); n = noise3(np.stack([U.ravel(), V.ravel() * 2, 0 * U.ravel()], 1), 1.6, 9).reshape(U.shape); m.grid(np.stack([L + .10 * (V + depth) + .05 * n, V, U], 2), np.stack([U, V], 2), "soil", np.clip(band(V) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=False)
     for e in (-1, 1):                                                                # what came out, thrown to both sides
-        X = np.linspace(-.1, L + .3, 21); Z = np.array([2.50, 2.62, 2.85, 3.15, 3.5, 3.8, 4.0]); prof = np.array([.06, .16, .40, .52, .34, .10, -.05]); U, W_ = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W_.ravel() * e], 1); n = noise3(q, 1.1, 8).reshape(U.shape) * .5 + noise3(q, 3.4, 9).reshape(U.shape) * .25; m.grid(np.stack([U, prof[None] * (1 + .5 * n) + .02 * n, W_ * e], 2), np.stack([U, W_], 2), "soil", np.array([.56, .46, .38]) * (1 + .15 * n[..., None]), True, .12, flip=e > 0)
-        for i in range(14): r = m.rng.uniform(.05, .16); m.stone((m.rng.uniform(0, L), .30 + r * .2, e * m.rng.normal(3.15, .28)), (r * 1.5, r, r * 1.1), "rock" if i % 3 else "soil", tn(m.rng.uniform(.6, 1.2)), rot_y(m.rng.uniform(0, 6)), 2, .25, .4, .2)
+        X = np.linspace(-.1, L + .3, 21); Z = np.array([2.50, 2.62, 2.85, 3.15, 3.5, 3.8, 4.0]); prof = np.array([.06, .16, .40, .52, .34, .10, -.05]); U, W_ = np.meshgrid(X, Z, indexing="ij"); q = np.stack([U.ravel(), 0 * U.ravel(), W_.ravel() * e], 1); n = noise3(q, 1.1, 8).reshape(U.shape) * .5 + noise3(q, 3.4, 9).reshape(U.shape) * .25; m.grid(np.stack([U, prof[None] * (1 + .5 * n) + .02 * n + rise(U), W_ * e], 2), np.stack([U, W_], 2), "soil", np.array([.56, .46, .38]) * (1 + .15 * n[..., None]), True, .12, flip=e > 0)
+        for i in range(14): r = m.rng.uniform(.05, .16); xx = m.rng.uniform(0, L); m.stone((xx, .30 + float(rise(xx)) + r * .2, e * m.rng.normal(3.15, .28)), (r * 1.5, r, r * 1.1), "rock" if i % 3 else "soil", tn(m.rng.uniform(.6, 1.2)), rot_y(m.rng.uniform(0, 6)), 2, .25, .4, .2)
 
 def road_ramp():
     """The trench where it leaves the ground: Ppodong's ramp going down to 1.28, claw marks across it. Starts at x=0, 5.2 long, 5 wide."""
@@ -269,10 +270,9 @@ def sh_hot(cut=False):
     return m
 
 def sh_cold():
-    """The same steel gone cold: rods sorted by length on bearers, a few hoops bent for the next ring."""
+    """The same steel gone cold: rods sorted by length on bearers."""
     m = Mesh(345); [m.beam((x, .06, -.55), (x, .06, .55), .12, .12, tint=vary(m, .9), rough=.01) for x in (-.8, .8)]; rust = lambda: np.clip(STEEL(m, 1.0, .3) * [1.18, .95, .82], 0, 1)
     for i in range(26): x = m.rng.uniform(-.06, .06); z = -.46 + .083 * (i % 12) + .04 * (i // 12); m.tube([(-1.25 + x, .145 + .055 * (i // 12), z), (1.25 + x, .145 + .055 * (i // 12), z)], .026, 5, "iron", rust())
-    for i in range(3): A = np.linspace(.1, pi - .1, 15); m.tube(np.stack([-1.5 - .05 * i + 0 * A, np.sin(A) * 1.35 + .02 - .16 * (0 * A + 1), np.cos(A) * 1.35], 1), .024, 5, "iron", rust())
     return m
 
 def sh_pipe():
@@ -302,6 +302,239 @@ def sh_plates():
         with m.push((.05 * i, .02, -.10 * i), rot_x(-1.10)): m.grid(P_ + [0, .06 * i, 0], P_[..., [0, 2]], "iron", STEEL(m, 1.5, .2), True, .15, flip=True); m.grid(P_ + [0, .06 * i - .02, 0], P_[..., [0, 2]], "iron", STEEL(m, 1.2, .2), True, .15, flip=False)
     put(m, P.crate(3, open_=True), (1.2, 0, .1), .3); return m
 
+# --- the quarry: one outcrop, painted, then split ---------------------------------------------------------------
+GRANITE = np.array([.66, .645, .625])
+def hit(tris, O, D):
+    """Where rays O + t D first meet the triangles (n,3,3); nan where they miss."""
+    a, e1, e2 = tris[:, 0], tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]; h = np.cross(D, e2); d = (e1 * h).sum(1); ok = np.abs(d) > 1e-9; f = np.where(ok, 1 / np.where(ok, d, 1), 0); out = []
+    for o in np.atleast_2d(O): s_ = o - a; u = f * (s_ * h).sum(1); q = np.cross(s_, e1); v = f * (q @ D); t = f * (e2 * q).sum(1); good = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-4); out.append(t[good].min() if good.any() else np.nan)
+    return np.array(out)
+
+def outcrop():
+    """A shoulder of granite standing out of the ground, 3.1 along z and 1.9 high, its face towards -x: worn beds, cracks, scree at its foot."""
+    m = Mesh(361); L = 1.62; u = np.linspace(-1, 1, 25); X = np.sign(u) * np.abs(u) ** .9 * L; a = np.concatenate([np.linspace(-.04, .45, 17), np.linspace(.45, 1.04, 13)[1:]]); U, A = np.meshgrid(X, a, indexing="ij"); th = np.clip(A, 0, 1) * pi; c, s_ = np.cos(th), np.sin(th)
+    top = np.interp(U, [-1.62, -1.35, -.7, -.1, .5, 1.1, 1.45, 1.62], [.25, 1.0, 1.62, 1.86, 1.50, 1.72, .95, .2]); D = np.interp(np.abs(U), [0, 1.1, 1.62], [1.05, .95, .35]); Z = np.sign(c) * np.abs(c) ** .62 * D; Y = np.abs(s_) ** .66 * top - .3 * (A < 0) - .3 * (A > 1); off, k, fix = beds(U * 1.6, Y * 1.5, Z, 71, .62); q = np.stack([U.ravel(), Y.ravel(), Z.ravel()], 1); fine = fbm3(q, 1.6, 72).reshape(U.shape) * .13 + noise3(q, 5.0, 73).reshape(U.shape) * .03
+    n = np.stack([.25 * U / L, .45 * s_, c], 2); n /= np.linalg.norm(n, axis=2, keepdims=True); d = (off * .46 + fine) * np.clip(Y / .2 + 1, .3, 1) * np.clip((L - np.abs(U)) / .3, .3, 1); G = np.stack([U + .10 * noise3(q, 1.4, 74).reshape(U.shape), Y + fine * .4 * (s_ > .85), Z], 2) + n * d[..., None]; T = GRANITE * (.86 + .26 * fix[..., None]) * (1 + .10 * noise3(q, 2.2, 75).reshape(U.shape))[..., None]; g = np.clip(.06 + .5 * noise3(q, .9, 76).reshape(U.shape) * (s_ > .6) + .25 * np.clip(1 - Y / .5, 0, 1), 0, .6); run = np.cumsum(np.concatenate([np.zeros((25, 1)), np.hypot(np.diff(Y, axis=1), np.diff(Z, axis=1))], 1), 1)
+    with m.push((0, 0, 0), -pi / 2): m.grid(G, np.stack([U, run], 2), "rock", np.clip(T, 0, 1), True, g, True)
+    if (m.n[-1] * (m.p[-1] - [0, .4, 0])).sum(1).mean() < 0: m.n[-1] = -m.n[-1]; [arr.__setitem__(-1, arr[-1].reshape((-1, 3) + arr[-1].shape[1:])[:, ::-1].reshape(arr[-1].shape)) for arr in (m.p, m.n, m.uv, m.c, m.k)]
+    hew(m, 0, 36); scree(m, [(m.rng.uniform(-1.3, 1.3), .02, m.rng.choice([-1, 1]) * m.rng.uniform(1.0, 1.8), m.rng.uniform(.08, .34)) for _ in range(12)] + [(-1.15 - abs(m.rng.normal(0, .25)), .02, m.rng.uniform(-1.4, 1.4), m.rng.uniform(.07, .26)) for _ in range(20)]); return m
+
+def outcrop_marks():
+    """Red paint on that rock: a line to split along, a cross at each place the sword goes in, a number."""
+    r = STAY_("outcrop", outcrop); T = r.arrays()[0].reshape(-1, 3, 3); m = Mesh(362); red = dye("#b8382a", "paint")
+    def stroke(pts, w=.05):
+        c = []; pts = np.asarray(pts, float); n = max(2, int(np.linalg.norm(np.diff(pts, axis=0), axis=1).sum() / .06)); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); t = np.linspace(0, d[-1], n + 1); P_ = np.stack([np.interp(t, d, pts[:, i]) for i in (0, 1)], 1); g = np.gradient(P_, axis=0); g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9); side = np.stack([-g[:, 1], g[:, 0]], 1); k = w / 2 * (1 + .35 * noise3(np.stack([t * 9, 0 * t, 0 * t + w], 1), 1.0, 3))[:, None]
+        G = []
+        for e in (-1, 1): q = P_ + side * k * e; x = -4 + hit(T, np.column_stack([np.full(len(q), -4.0), q[:, 1], q[:, 0]]), np.array([1.0, 0, 0])); G.append(np.column_stack([x - .014, q[:, 1], q[:, 0]]))
+        G = np.stack(G); ok = np.isfinite(G[..., 0]).all(0)
+        for i in range(n):
+            if ok[i] and ok[i + 1] and abs(G[:, i, 0] - G[:, i + 1, 0]).max() < .16: q = G[:, i:i + 2]; m.flat([q[0, 0], q[0, 1], q[1, 1], q[1, 0]], (-1, 0, 0), "paint", red)
+    for z in np.arange(-.75, .80, .30): stroke([(z, 1.02 + .05 * math.sin(z * 4)), (z + .17, 1.02 + .05 * math.sin(z * 4 + .6))], .035)
+    for z, y in ((-.62, .62), (0, .60), (.62, .64), (-.32, 1.36), (.36, 1.34)): stroke([(z - .09, y - .09), (z + .09, y + .09)], .042); stroke([(z - .09, y + .09), (z + .09, y - .09)], .042)
+    A = np.linspace(0, tau, 14); stroke([(math.cos(a) * .19, .60 + math.sin(a) * .19) for a in A], .03); return m
+
+def outcrop_split():
+    """The same rock a breath later: let go along the paint, bright new faces with half of each bore in them, the weathered skin still on their backs, chips over everything."""
+    m = Mesh(363); fresh = lambda v=1.0: np.clip(np.array([.755, .735, .70]) * v * m.rng.uniform(.92, 1.06), 0, 1)
+    def lump(at, size, yaw, tip=0.0, bores=3):
+        """A block: true where it split, rough and brown where it was the outside of the rock."""
+        x, y, z = np.asarray(size, float) / 2
+        with m.push(at, rot_y(yaw) @ rot_z(tip)):
+            for f, (O, A_, B_) in enumerate((((-x, 0, 0), (0, 0, z), (0, y, 0)), ((0, 0, z), (x, 0, 0), (0, y, 0)), ((0, 0, -z), (-x, 0, 0), (0, y, 0)), ((x, 0, 0), (0, 0, -z), (0, y, 0)), ((0, y, 0), (x, 0, 0), (0, 0, -z)))):
+                rough = f in (3, 4); U, V = np.meshgrid(np.linspace(-1, 1, 6), np.linspace(-1, 1, 6), indexing="ij"); n_ = np.cross(np.asarray(A_, float), np.asarray(B_, float)); n_ = unit(n_); G = np.asarray(O, float) + U[..., None] * np.asarray(A_, float) + V[..., None] * np.asarray(B_, float); w = G.reshape(-1, 3) + np.asarray(at, float) * 3; e = np.minimum(1 - np.abs(U), 1 - np.abs(V)); h_ = noise3(w, 2.6, 5).reshape(U.shape) * (.11 if rough else .022) + noise3(w, 7.0, 6).reshape(U.shape) * (.03 if rough else .008) - .035 * (e < .01); G = G + n_ * h_[..., None]; m.grid(G, np.stack([(G * unit(A_)).sum(2), (G * unit(B_)).sum(2)], 2), "rock" if rough else "cut", GRANITE * .9 if rough else fresh(), True, .25 if rough else .03, flip=False)
+            for q in np.linspace(-z + .18, z - .18, bores) if bores else (): m.slab((-x + .010, y * .30, q), (.03, y * 1.3, .036), "cut", GRANITE * .72)
+    for a in (((.52, .55, -.66), (1.15, 1.10, 1.22), .10, 0, 4), ((.60, .46, .74), (1.02, .92, 1.15), -.16, 0, 3), ((-.62, .36, -.40), (.92, .72, 1.0), .42, .07, 3), ((-.75, .30, .85), (.78, .60, .70), -.62, -.12, 0), ((.40, 1.36, -.42), (.80, .56, .95), .34, .06, 3)): lump(*a)
+    for x, z, r, a in ((-1.25, .15, .42, .3), (1.25, -.1, .7, 1.0), (.1, 1.5, .40, 2.0), (-1.1, -1.2, .34, .8)): m.stone((x, r * .3, z), (r * 1.5, r, r * 1.2), "cut" if r < .5 else "rock", fresh() if r < .5 else GRANITE, rot_y(a) @ rot_x(.3), 3, .35, .5)
+    for i in range(80): a = m.rng.uniform(0, tau); d = m.rng.uniform(.5, 2.1); r = m.rng.uniform(.03, .15) * (1.5 - d * .4); m.stone((-.35 + math.cos(a) * d, r * .25, math.sin(a) * d), (r * 1.6, r * .8, r * 1.2), "cut" if i % 3 else "rock", fresh(.98) if i % 3 else GRANITE, rot_y(m.rng.uniform(0, 6)), 1, .35, .5)
+    return m
+
+def paint_pot():
+    """The jar of red paint and the brush laid across it."""
+    m = Mesh(364); m.lathe([(.0002, 0), (.10, 0), (.13, .06), (.13, .16), (.095, .22), (.105, .24), (.085, .24), (.08, .20), (.0002, .20)], 14, "clay", tn(1.2)); m.lathe([(.082, .205), (.0002, .207)], 12, "smooth", dye("#a02a20")); m.tube([(-.17, .255, .02), (.06, .25, -.01)], .011, 6, "oak", vary(m, 1.5)); m.tube([(.06, .25, -.01), (.12, .245, -.02), (.17, .22, -.02)], [.014, .022, .004], 6, "smooth", dye("#a02a20")); [m.slab((x, .004, z), (.04, .003, .03), "smooth", dye("#a02a20"), rot_y(x * 9)) for x, z in ((.2, .1), (.12, .16), (.26, -.04))]; return m
+
+
+# --- the icehouse: its pit, its floor, its first course, its insulation --------------------------------------------
+def ice_pit():
+    """What Ppodong dug and threw up: banks of raw earth round the place on three sides, cut clean within, a way in at the front."""
+    m = Mesh(371); X = np.unique(np.concatenate([np.linspace(-8.5, -5.6, 11), [-5.55, -5.5, 5.5, 5.55], np.linspace(5.6, 8.5, 11), np.linspace(-5.2, 5.2, 14)])); Z = np.unique(np.concatenate([np.linspace(-9.4, -6.6, 10), [-6.55, -6.5, 6.2, 6.25], np.linspace(6.3, 7.5, 6), np.linspace(-6, 6, 17)])); U, V = np.meshgrid(X, Z, indexing="ij")
+    q = np.stack([U.ravel(), 0 * U.ravel(), V.ravel()], 1); n = noise3(q, .55, 5).reshape(U.shape); f = noise3(q, 1.9, 6).reshape(U.shape); dx, db, df = np.abs(U) - 5.5, -6.5 - V, (V - 6.2) * 2.2; d = np.maximum(np.maximum(dx, db), df); corner = np.where((dx > 0) & (db > 0), np.hypot(dx, db), d); h = np.interp(corner, [0, .06, .35, .8, 1.25, 2.1, 2.75], [.0, .55, 1.62, 1.92, 1.60, .55, -.10]) * (1 + .10 * n) + .05 * f * (d > .1); front = np.clip((V - 5.2) / 1.2, 0, 1); h = h * (1 - front * .55) * np.where((np.abs(U) < 5.4) & (V > 6), np.clip((np.abs(U) - 2.5) / 1.2, 0, 1), 1); h = np.where(d <= 0, -.3, h); cut = np.clip(1 - d / .4, 0, 1)[..., None]; band = np.array([.60, .50, .42]) * (1 - cut) + np.where((h % .55 < .12)[..., None], np.array([.70, .60, .50]), np.array([.50, .40, .34])) * cut
+    ok = d > -.02; G = np.stack([U, h, V], 2); keep = ok[:-1, :-1] | ok[1:, :-1] | ok[1:, 1:] | ok[:-1, 1:]; du, dv = np.gradient(G, axis=0), np.gradient(G, axis=1); N = -np.cross(du, dv); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9); T = np.clip(band * (1 + .16 * f[..., None]), 0, 1); c = lambda A: (A[:-1, :-1][keep], A[1:, :-1][keep], A[1:, 1:][keep], A[:-1, 1:][keep]); tri = lambda A: (lambda a, b, c_, d_: np.concatenate([np.stack([a, c_, b], 1), np.stack([a, d_, c_], 1)]))(*c(A)); side = (dx >= np.maximum(db, df)); m.tris(tri(G), tri(N), tri(np.stack([U + np.where(side, np.sign(U) * h * -1.2, 0), V + np.where(side, 0, h * 1.2)], 2)), "soil", tri(T).reshape(-1, 3), .12)
+    for i in range(60): a = m.rng.uniform(0, 3); e = m.rng.choice([-1, 1]); r = m.rng.uniform(.06, .24); x, z = (e * m.rng.uniform(6.0, 7.8), m.rng.uniform(-8, 6)) if a < 2 else (m.rng.uniform(-7, 7), m.rng.uniform(-8.6, -7.1)); hh = float(np.interp(max(abs(x) - 5.5, -6.5 - z), [0, .35, .8, 1.25, 2.1, 2.75], [0, 1.62, 1.92, 1.6, .55, -.1])); m.stone((x, hh, z), (r * 1.5, r, r * 1.2), "rock" if i % 3 else "soil", tn(m.rng.uniform(.6, 1.2)), rot_y(m.rng.uniform(0, 6)), 2, .25, .5, .2)
+    for x in (-4.6, -2.3, 0, 2.3, 4.6): m.beam((x, 0, -6.44), (x, 1.75, -6.62), .12, .12, tint=pine(m, .7), rough=.01)
+    for e in (-1, 1):
+        for z in (-4.8, -1.6, 1.6, 4.6): m.beam((e * 5.46, 0, z), (e * 5.62, 1.7, z), .12, .12, tint=pine(m, .7), rough=.01)
+        for y in (.45, .95, 1.45): m.bar((e * (5.50 + .09 * y), y, 0), (.05, .26, 12.2), "oak", pine(m, .6), rot_z(-e * .09), .01, "z", .02, 8, .35)
+    for y in (.45, .95, 1.45): m.bar((0, y, -6.50 - .09 * y), (10.6, .26, .05), "oak", pine(m, .6), rot_x(-.09), .01, "x", .02, 8, .35)
+    return m
+
+def ice_dirt():
+    """The bottom of the pit before anyone has levelled it: 11 by 12.8, clods and claw marks."""
+    m = Mesh(372); ground_grid(m, np.linspace(-5.56, 5.56, 29), np.linspace(-6.56, 6.5, 33), lambda U, V: .035 - .02 * np.abs(np.sin(V * 4.2 + .6 * np.sin(U))) ** 3, "soil", lambda U, V, n: np.array([.50, .41, .35]) * (1 + .16 * n[..., None]), .026, 5, .15)
+    for i in range(40): r = m.rng.uniform(.04, .17); m.stone((m.rng.uniform(-5.2, 5.2), .05, m.rng.uniform(-6.2, 6.2)), (r * 1.5, r, r * 1.2), "rock" if i % 3 else "soil", tn(m.rng.uniform(.6, 1.1)), rot_y(m.rng.uniform(0, 6)), 2, .25, .5, .2)
+    return m
+
+def ice_floor():
+    """A third of the icehouse floor: flags bedded in lime, falling to a gap left down the middle for the drain. 8.4 by 4.1."""
+    m = Mesh(373); Q = []; hgt = lambda x: .085 + .045 * abs(x) / 4.2
+    ground_grid(m, np.linspace(-4.22, 4.22, 13), np.linspace(-2.06, 2.06, 7), lambda U, V: .068 + .045 * np.abs(U) / 4.2 - .05 * (np.abs(U) < .2), "plaster", (.52, .50, .46), .006, 3, .2)
+    for e in (-1, 1):
+        X = e * np.array([.19, 1.15, 2.2, 3.2, 4.2])
+        for a, b in zip(X[:-1], X[1:]): z = split(m.rng, -2.04, 2.04, m.rng.uniform(.8, 1.2)); Q += [[(a + e * .008, hgt(a), q - .008), (b - e * .008, hgt(b), q - .008), (b - e * .008, hgt(b), p + .008), (a + e * .008, hgt(a), p + .008)] for p, q in zip(z[:-1], z[1:])]
+    stones(m, Q, .016, .016, "cut", GREY * .80, .34, lambda p: np.clip(.18 + .35 * noise3(p, 1.1, 4), 0, .6), .005, (0, 1, 0), .05); return m
+
+def ice_gutter():
+    """Four metres of the drain that runs down the middle: cut stone, its lid on for half the way."""
+    m = Mesh(374); z = split(m.rng, -2.04, 2.04, .8)
+    for a, b in zip(z[:-1], z[1:]):
+        for e in (-1, 1): m.bar((e * .125, .085, (a + b) / 2), (.08, .10, b - a - .012), "cut", np.clip(GREY * 1.12 * m.rng.uniform(.92, 1.06), 0, 1), None, .012, "z", .004, 1, .1)
+        m.box((0, .058, (a + b) / 2), (.18, .02, b - a), "cut", GREY * .7, None, .004, "z", grime=.4)
+        if a < .3: m.bar((0, .148, (a + b) / 2), (.34, .05, b - a - .02), "cut", np.clip(GREY * 1.18 * m.rng.uniform(.92, 1.06), 0, 1), rot_y(m.rng.uniform(-.02, .02)), .014, "z", .005, 1, .08); [m.slab((0, .1745, (a + b) / 2 + q), (.13, .004, .022), "smooth", dye("#0d0e0d")) for q in (-.12, 0, .12)]
+    return m
+
+def ice_course(k):
+    """The walls to a metre, in three goes: the back, the left with half the front, the right with the other half. Straw and clay between their two skins."""
+    m = Mesh(375 + k); h = 1.0; g = weather(0, (), .6, .9); o = dict(grime=g, tint=GREY); T = lambda x0, x1, z0, z1: cap(m, x0, x1, z0, z1, h, 1.1, grime=.12, tint=GREY); wall = lambda x0, x1, z0, z1, s: block(m, x0, x1, 0, h, z0, z1, .46, 1.15, s, **o)
+    if k == 0: wall(-OX, OX, -OZ, -OZ + .36, "zZ"); wall(-IX, IX, -IZ - .3, -IZ, "Zz"); T(-OX, OX, -OZ, -OZ + .36); T(-IX, IX, -IZ - .3, -IZ); return m
+    e = -1 if k == 1 else 1; a, b = sorted((e * OX, e * (OX - .36))); wall(a, b, -OZ + .36, OZ, "X" if e > 0 else "x"); T(a, b, -OZ + .36, OZ); a, b = sorted((e * IX, e * (IX + .36))); wall(a, b, -IZ, IZ, "x" if e > 0 else "X"); T(a, b, -IZ, IZ)
+    a, b = sorted((e * 1.6, e * OX)); wall(a, b, IZ - .02, OZ, "Zz" + ("x" if e > 0 else "X")); T(a, b, IZ, OZ); a, b = sorted((e * (IX + .36), e * (OX - .36))); straw(m, a, b, -IZ, IZ, h - .10); return m
+
+def ice_daub():
+    """One bay packed: husks, straw and sawdust in lime clay, trowelled between two ribs, 1.86 along z and 1.42 high, its face towards -x at x=0."""
+    m = Mesh(378); U, V = np.meshgrid(np.linspace(-.93, .93, 13), np.linspace(.0, 1.42, 10), indexing="ij"); q = np.stack([U.ravel(), V.ravel(), 0 * U.ravel()], 1); n = noise3(q, 2.6, 4).reshape(U.shape); f = noise3(q, 7.0, 5).reshape(U.shape); e = np.minimum(np.minimum(.93 - np.abs(U), 1.42 - V) / .10, 1); X = -.02 - .075 * np.sqrt(np.clip(e, 0, 1)) - .014 * n - .006 * f; m.grid(np.stack([X, V, U], 2), np.stack([U, V], 2), "plaster", np.clip(np.array([.60, .54, .42]) * (1 + .10 * n[..., None]), 0, 1), True, .06, flip=False)
+    if (m.n[-1][:, 0]).mean() > 0: m.n[-1] = -m.n[-1]; [arr.__setitem__(-1, arr[-1].reshape((-1, 3) + arr[-1].shape[1:])[:, ::-1].reshape(arr[-1].shape)) for arr in (m.p, m.n, m.uv, m.c, m.k)]
+    for i in range(70): a = m.rng.uniform(0, pi); c = np.array([-.106, m.rng.uniform(.08, 1.32), m.rng.uniform(-.84, .84)]); d = np.array([0, math.sin(a), math.cos(a)]) * m.rng.uniform(.03, .09); w = np.array([0, d[2], -d[1]]); w = w / np.linalg.norm(w) * .004; m.flat([c - d - w, c + d - w, c + d + w - [.006, 0, 0], c - d + w - [.006, 0, 0]], (-1, 0, 0), "straw", np.array([.62, .58, .42]) * m.rng.uniform(.8, 1.15))
+    return m
+
+def ice_skin():
+    """A third of the vault under its waterproof coat of lime clay, 4.1 along z, ragged where the trowel stopped."""
+    m = Mesh(379); A = np.linspace(VA + .03, pi - VA - .03, 23); Z = np.concatenate([[-2.06, -1.98], np.linspace(-1.6, 1.6, 7), [1.98, 2.06]]); U, V = np.meshgrid(A, Z, indexing="ij"); q = np.stack([U.ravel() * 5, V.ravel(), 0 * U.ravel()], 1); n = noise3(q, .9, 5).reshape(U.shape); f = noise3(q, 3.1, 8).reshape(U.shape); edge = np.abs(V) > 2.0; r = VR + .565 + .03 * n + .018 * f - .09 * edge; V2 = V + np.where(np.abs(V) > 1.9, .16 * noise3(q * [1.4, 0, 0] + [0, 3, 0], 1.0, 9).reshape(U.shape), 0); m.grid(np.stack([np.cos(U) * r, VC + np.sin(U) * r, V2], 2), np.stack([U * 5, V], 2), "plaster", np.clip(np.array([.58, .52, .43]) * (1 + .12 * n[..., None]), 0, 1), True, .10, flip=True); return m
+
+def ice_tray():
+    """A mould for ice cut from left-over granite, like a very large ice tray: two cells, bedded with straw."""
+    m = Mesh(380); t = lambda: np.clip(GREY * 1.05 * m.rng.uniform(.92, 1.06), 0, 1)
+    for e in (-1, 1): m.box((0, .16, e * .385), (1.0, .32, .08), "cut", t(), None, .014, "x", .004, 1, .1, open=("-y",)); m.box((e * .46, .16, 0), (.08, .32, .70), "cut", t(), None, .014, "z", .004, 1, .1, open=("-y",))
+    m.box((0, .15, 0), (.07, .28, .70), "cut", t(), None, .012, "z", .003, 1, .1, open=("-y",)); m.slab((0, .03, 0), (.96, .05, .76), "cut", GREY * .8); [m.slab((x, .07, 0), (.36, .02, .66), "straw", (.60, .57, .46)) for x in (-.235, .235)]; return m
+
+def ice_tray_top():
+    """The two sheets of water (or young ice) in that mould."""
+    m = Mesh(381); [m.flat([(x - .19, .265, .345), (x + .19, .265, .345), (x + .19, .265, -.345), (x - .19, .265, -.345)], (0, 1, 0), "smooth") for x in (-.235, .235)]; return m
+
+def ice_bale():
+    """A bale of straw, as the icehouse's lanterns show it."""
+    m = P.hay_bale(3); return m
+
+def ice_tools():
+    """Sacks of husk and sawdust, a barrow of lime clay, a shovel: what the packing is mixed from. Laid out round (-1.5, 0) in the store."""
+    m = Mesh(383)
+    with P.coarse(.8): put(m, P.wheelbarrow(3, "earth"), (-.75, .03, .25), 2.4); put(m, P.sack(3, state="open", fill="grain"), (-1.45, .03, -2.7), .3); put(m, P.sack(5), (-1.95, .03, -3.2), 1.0); put(m, P.sack(6, state="slumped"), (-1.1, .03, -3.3), 2.0); put(m, P.shovel(4), (-1.6, -.12, .95), rot_x(.2))
+    return m
+
+def sod_stack():
+    """Cut turf and a basket of thorn seed, waiting to go on the roof."""
+    m = Mesh(382)
+    for i, (x, y, z, a) in enumerate(((-.3, .07, 0, .1), (.28, .07, .05, -.05), (-.05, .21, .02, .2), (.75, .07, -.15, .5), (-.1, .35, .0, -.1))):
+        with m.push((x, y, z), rot_y(a)): m.box((0, -.015, 0), (.54, .10, .42), "soil", np.array([.46, .38, .32]), None, .02, "x", .018, 3, .2); U, V = np.meshgrid(np.linspace(-.29, .29, 7), np.linspace(-.23, .23, 6), indexing="ij"); q = np.stack([U.ravel() + i, 0 * U.ravel(), V.ravel()], 1); m.grid(np.stack([U, .045 + .016 * noise3(q, 9, 3).reshape(U.shape) - .03 * ((np.abs(U) > .27) | (np.abs(V) > .21)), V], 2), np.stack([U, V], 2), "grass", np.array([.46, .47, .38]), True, .1, flip=True)
+    put(m, P.basket(6, .17, .16, None, True), (.25, 0, .55)); heap(m, (.25, .08, .55), .15, .08, "crust", dye("#7d6238", "crust"), 10, 5); return m
+
+
+# --- Ruperlan's traps -------------------------------------------------------------------------------------------
+DARKSTONE = GREY * .74
+def slot_wall():
+    """One of three that shut the passage: black dressed stone, iron-lipped slots in two rows, arrow points in them with something green on the steel. 1.55 along z, faces -x."""
+    m = Mesh(391); g = weather(0, (), .5, .8); block(m, -.26, .26, 0, 2.18, -.775, .775, .40, .62, "xXzZ", tint=DARKSTONE, grime=g); m.box((0, 2.26, 0), (.66, .17, 1.62), "cut", DARKSTONE * 1.08, None, .03, "z", .008, 2, .3)
+    for y in (.92, 1.52):
+        for z in (-.40, 0, .40):
+            m.slab((-.275, y, z), (.03, .30, .20), "iron", STEEL(m, 1.0)); m.slab((-.293, y, z), (.008, .20, .055), "smooth", dye("#050505")); rivets(m, [(-.291, y + a * .125, z + b * .075) for a in (-1, 1) for b in (-1, 1)], "-x", .012); m.tube([(-.20, y, z), (-.345, y, z)], .009, 5, "oak", vary(m, 1.0)); m.lathe([(.020, 0), (.015, .03), (.0002, .085)], 4, "iron", np.array([.36, .52, .28]), (-.34, y, z), rot_z(pi / 2))
+    return m
+
+def slot_broken():
+    """The same after the shovel: a stump, its courses torn, stones and bent iron and snapped arrows all over the floor before it."""
+    m = Mesh(392); g = weather(0, (), .5, .8); block(m, -.26, .26, 0, .36, -.775, .775, .36, .62, "xXzZ", top=True, tint=DARKSTONE, grime=g); [dressed(m, (x, y, z), (.44, .36, w), tint=DARKSTONE, yaw=a, rough=.02) for x, y, z, w, a in ((.02, .54, -.55, .40, .1), (.05, .52, .60, .30, -.3))]
+    for i in range(16): r = m.rng.uniform(.16, .36); a = m.rng.uniform(-1.3, 1.3); d = m.rng.uniform(.35, 1.0); m.box((-.20 - math.cos(a) * d * (1 if i % 4 else -.7), r * .32, math.sin(a) * d * .95), (r * 1.4, r * .75, r), "cut", np.clip(DARKSTONE * m.rng.uniform(.9, 1.25), 0, 1), rot_y(m.rng.uniform(0, 6)) @ rot_x(m.rng.uniform(-.5, .5)) @ rot_z(m.rng.uniform(-.4, .4)), .02, None, .02, 1, .1)
+    for i in range(46): r = m.rng.uniform(.03, .11); a = m.rng.uniform(0, tau); d = m.rng.uniform(.2, 1.3); m.stone((-.25 + math.cos(a) * d, r * .3, math.sin(a) * d * .9), (r * 1.5, r * .8, r), "cut", DARKSTONE * m.rng.uniform(.8, 1.4), rot_y(m.rng.uniform(0, 6)), 1, .3, .7)
+    for i in range(9): a = m.rng.uniform(0, tau); c = np.array([-.5 + m.rng.uniform(-.5, .3), .03 + .02 * (i % 3), m.rng.uniform(-.8, .8)]); L = m.rng.uniform(.10, .30); d = np.array([math.cos(a), 0, math.sin(a)]); m.tube([c, c + d * L], .008, 5, "oak", vary(m, 1.3)); (m.lathe([(.018, 0), (.014, .03), (.0002, .08)], 4, "iron", np.array([.36, .52, .28]), c + d * L, np.column_stack([unit(np.cross(d, [0, 0, 1.0]) + [0, 1e-3, 0]), d, unit(np.cross(unit(np.cross(d, [0, 0, 1.0]) + [0, 1e-3, 0]), d))])) if i % 2 else None)
+    for i in range(3): m.slab((-.55 - .2 * i, .03, -.5 + .5 * i), (.20, .02, .28), "iron", STEEL(m, 1.0), rot_y(i * 1.3) @ rot_z(.12)); m.slab((-.55 - .2 * i, .043, -.5 + .5 * i), (.19, .006, .05), "smooth", dye("#050505"), rot_y(i * 1.3) @ rot_z(.12))
+    return m
+
+def steel_wall():
+    """The wall that drops: riveted steel nine and a half wide and 5.6 high in the plane x=0, its face towards +x, teeth along its foot, still scraping dust off its rails."""
+    m = Mesh(393); zs = np.linspace(-4.75, 4.75, 6); ys = np.array([0, 1.35, 2.7, 4.05, 5.6])
+    for a, b in zip(zs[:-1], zs[1:]):
+        for c, d in zip(ys[:-1], ys[1:]):
+            t = dye("#767c82", "plaster", m.rng.uniform(.75, 1.1)); m.slab((0, (c + d) / 2, (a + b) / 2), (.10 + m.rng.uniform(-.006, .006), d - c - .012, b - a - .012), "plaster", t, None, "y", .25); k = [(q, w) for q in np.linspace(a + .09, b - .09, 4) for w in (c + .08, d - .08)] + [(q, w) for w in (c + .5, d - .5) for q in (a + .09, b - .09)]; rivets(m, [(.052, w, q) for q, w in k], "x", .026)
+    for z in zs[1:-1]: m.box((.075, 2.8, z), (.06, 5.6, .16), "iron", STEEL(m, 1.6), None, .012, "y", .003, 3)
+    for y in (1.35, 4.05): m.box((.08, y, 0), (.07, .20, 9.4), "iron", STEEL(m, 1.6), None, .012, "z", .003, 4); rivets(m, [(.117, y, z) for z in np.linspace(-4.5, 4.5, 22)], "x", .030)
+    for i in range(24): z = -4.55 + 9.1 / 23 * i; m.lathe([(.075, .16), (.0002, -.14)][::-1], 4, "iron", STEEL(m, 1.5), (0, .0, z))
+    for i in range(14): z, y, L, a = m.rng.uniform(-4, 4), m.rng.uniform(.6, 2.6), m.rng.uniform(.3, 1.2), m.rng.uniform(-.5, .5); m.slab((.0525, y, z), (.004, .012, L), "iron", STEEL(m, 3.0), rot_x(a))
+    for i in range(40): r = m.rng.uniform(.03, .14); m.stone((m.rng.choice([-1, 1]) * m.rng.uniform(.1, .5), r * .3, m.rng.uniform(-4.4, 4.4)), (r * 1.4, r * .8, r), "rock", tn(m.rng.uniform(.4, .8)), rot_y(m.rng.uniform(0, 6)), 1, .3, .7)
+    return m
+
+def gas_vent():
+    """A grate in the roof with a throat of brass: where the sweet smell comes from. Hangs down from y=0."""
+    m = Mesh(394); m.box((0, -.05, 0), (.86, .10, .86), "iron", STEEL(m, 1.0), None, .02, "x"); m.slab((0, -.104, 0), (.66, .01, .66), "smooth", dye("#040504")); [m.bar((-.27 + .09 * i, -.125, 0), (.022, .03, .70), "iron", STEEL(m, 1.5), rot_z(.5), .004, "z") for i in range(7)]; m.lathe([(.05, -.30), (.13, -.22), (.10, -.14), (.10, -.10)][::1], 12, "brass", dye("#8d6a3a", "brass")); m.lathe([(.048, -.295), (.03, -.24), (.0002, -.24)], 10, "smooth", dye("#040504")); m.tube([(.40, -.05, 0), (.8, .02, 0), (1.3, .3, 0)], .05, 7, "brass", dye("#8d6a3a", "brass"), caps=False); return m
+
+def dig_hole():
+    """The way out: a shaft with its spoil thrown up all round, going down under the steel; a shovel stuck in the heap."""
+    m = Mesh(395); R = np.array([0, .30, .42, .52, .66, .85, 1.1, 1.4, 1.7]); H = np.array([.030, .032, .06, .22, .42, .50, .34, .12, -.05]); A = np.linspace(0, tau, 23); U, B = np.meshgrid(np.arange(9), A, indexing="ij"); q = np.stack([np.cos(B.ravel()) * R[U.ravel()] * 2, np.sin(B.ravel()) * R[U.ravel()] * 2, 0 * B.ravel()], 1); n = noise3(q, 1.1, 5).reshape(U.shape); n[:, -1] = n[:, 0]; r = R[U] * (1 + .12 * n * (U > 1)); Y = H[U] * (1 + .35 * n); dark = np.array([.02, .03, .10, .45, .9, 1, 1, 1, 1])[U][..., None]; m.grid(np.stack([r * np.cos(B), Y, r * np.sin(B)], 2), np.stack([r * np.cos(B), r * np.sin(B)], 2), "soil", np.array([.46, .37, .30]) * dark, True, .1, flip=True)
+    for i in range(34): a = m.rng.uniform(0, tau); d = m.rng.uniform(.6, 1.6); s_ = m.rng.uniform(.04, .16); m.stone((math.cos(a) * d, float(np.interp(d, R, H)) + s_ * .1, math.sin(a) * d), (s_ * 1.4, s_, s_), "rock" if i % 2 else "soil", tn(m.rng.uniform(.4, .9)), rot_y(m.rng.uniform(0, 6)), 1, .3, .6)
+    put(m, P.shovel(6), (-.75, .32, .75), rot_x(.3) @ rot_z(-.25)); return m
+
+
+# --- the prison behind the wall, the lever, the steel chest ----------------------------------------------------------
+def prison_front():
+    """Two cells cut in the rock, 5.3 wide and 2.95 high, front towards +z at z=0: dressed jambs and a long lintel, a rail for the
+    sliding panels, straw and a bucket in the dark."""
+    m = Mesh(401); g = weather(0, (2.3,), .5, .7); d = -1.25
+    for a, b, s_ in ((-2.65, -2.12, "xXZ"), (-.26, .26, "xXZ"), (2.12, 2.65, "xXZ")): block(m, a, b, 0, 2.30, -.62, 0, .42, .5, s_, tint=DARKSTONE * 1.05, grime=g)
+    block(m, -2.65, 2.65, 2.30, 2.95, -.62, .04, .33, 1.1, "xXZ", top=True, tint=DARKSTONE * 1.12, grime=.3); m.box((0, 2.32, .12), (8.4, .10, .05), "iron", STEEL(m, 1.2), None, .01, "x", .003, 5); [m.slab((x, 2.36, .06), (.10, .16, .12), "iron", STEEL(m, 1.0)) for x in (-2.4, 0, 2.4)]
+    for e in (-1, 1):
+        x0, x1 = sorted((e * .24, e * 2.14)); U, V = np.meshgrid(np.linspace(x0, x1, 9), np.linspace(0, 2.34, 9), indexing="ij"); n = noise3(np.stack([U.ravel(), V.ravel(), 0 * U.ravel()], 1), 1.6, 5).reshape(U.shape); m.grid(np.stack([U, V, d + .10 * n], 2), np.stack([U, V], 2), "rock", tn(.7), True, .3)
+        for x, f in ((x0, 1), (x1, -1)): Z = np.linspace(d - .1, -.60, 4); G = np.stack([np.stack([0 * Z + x, 0 * Z + y, Z], 1) for y in (0, 1.2, 2.34)]); m.grid(G, G[..., [2, 1]], "rock", tn(.7), True, .3, flip=f < 0)
+        m.flat([(x0, 2.33, d), (x1, 2.33, d), (x1, 2.33, -.3), (x0, 2.33, -.3)], (0, -1, 0), "rock", tn(.6)); m.flat([(x0, .03, d), (x1, .03, d), (x1, .03, 0), (x0, .03, 0)], (0, 1, 0), "flags", tn(.5), grime=.5); straw(m, x0 + .1, x1 - .1, d + .1, -.35, .07, 34, (.36, .34, .27))
+    with P.coarse(.6): put(m, P.bucket(3), (1.75, .04, -.95)); put(m, P.bowl(3, "clay"), (-.6, .05, -.45))
+    chain(m, (-1.7, 1.5, d + .06), (-1.55, .5, d + .25), .016); return m
+
+def prison_bars():
+    """The bars of both cells, on one frame; the lever lifts them."""
+    m = Mesh(402)
+    for e in (-1, 1):
+        for x in np.linspace(.36, 2.02, 10): m.tube([(e * x, .02, -.30), (e * x, 2.32, -.30)], .020, 6, "iron", STEEL(m, 1.2), caps=False)
+        for y in (.30, 1.15, 2.0): m.box((e * 1.19, y, -.30), (1.88, .07, .025), "iron", STEEL(m, 1.4), None, .005, "x"); 
+    return m
+
+def prison_panel():
+    """One of the two timber panels that hid them: 2.05 by 2.24, hung from the rail."""
+    m = Mesh(403)
+    for i in range(6): m.bar((-.855 + .342 * i, 1.14, .0), (.336, 2.22, .055), "oak", vary(m, .85), None, .008, "y", .006, 4, .25)
+    for y in (.35, 1.95): m.slab((0, y, .034), (2.02, .10, .016), "iron", STEEL(m, 1.0)); rivets(m, [(x, y, .042) for x in np.linspace(-.92, .92, 8)], "z", .016)
+    for x in (-.72, .72): m.lathe([(.0002, -.02), (.075, -.02), (.075, .02), (.0002, .02)], 12, "iron", STEEL(m, 1.3), (x, 2.38, -.005), rot_x(pi / 2)); m.slab((x, 2.25, .02), (.06, .26, .012), "iron", STEEL(m, 1.1))
+    return m
+
+def lever_base():
+    m = Mesh(404); m.box((0, .10, 0), (.62, .20, .46), "cut", DARKSTONE * 1.1, None, .02, "x", .006, 1, .2); [m.panel([(-.24, .20), (.24, .20), (.20, .42), (.10, .52), (-.10, .52), (-.20, .42)], .016, "iron", STEEL(m, 1.2), (0, 0, z)) for z in (-.07, .07)]; m.tube([(0, .30, -.11), (0, .30, .11)], .03, 8, "iron", STEEL(m, 1.6)); chain(m, (.22, .30, 0), (.95, .05, -.5), .015); return m
+def lever_arm():
+    """Pivots at its foot; stands straight up."""
+    m = Mesh(405); m.tube([(0, 0, 0), (0, .95, 0)], [.026, .020], 7, "iron", STEEL(m, 1.5)); m.tube([(0, .90, 0), (0, 1.16, 0)], .034, 8, "oak", dye("#6a2a22", "oak") if False else vary(m, 1.3)); m.lathe([(.0002, 1.15), (.045, 1.17), (.048, 1.21), (.0002, 1.25)], 9, "brass", dye(P.BRASS, "brass")); return m
+
+def steel_chest():
+    """Ruperlan's chest without its lid: steel plate and bands, 1.3 by .72, a keyhole that wants blood, and what he collected."""
+    m = Mesh(406); w, h, d = 1.3, .56, .72
+    for a, s_, n in (((0, h / 2, d / 2 - .015), (w, h, .03), 0), ((0, h / 2, -d / 2 + .015), (w, h, .03), 0), ((w / 2 - .015, h / 2, 0), (.03, h, d - .06), 0), ((-w / 2 + .015, h / 2, 0), (.03, h, d - .06), 0)): m.box(a, s_, "iron", STEEL(m, 1.5, .1), None, .006, None, .002, 2, .1)
+    m.slab((0, .05, 0), (w - .06, .02, d - .06), "linen", dye("#3a2440", "linen"))
+    for x in (-.45, 0, .45): m.box((x, h / 2, d / 2 + .012), (.09, h + .01, .022), "iron", STEEL(m, 2.0), None, .005, "y"); rivets(m, [(x + q * .028, y, d / 2 + .023) for q in (-1, 1) for y in np.linspace(.07, h - .07, 5)], "z", .011)
+    m.lathe([(.0002, 0), (.085, 0), (.085, .02), (.06, .028), (.0002, .028)], 14, "brass", dye("#8d6a3a", "brass"), (0, .38, d / 2 + .02), rot_x(pi / 2)); m.slab((0, .37, d / 2 + .049), (.012, .05, .004), "smooth", dye("#1a0505"))
+    for x in (-.55, .55): [m.box((x, .03, z), (.12, .06, .12), "iron", STEEL(m, 1.1), None, .01) for z in (-.28, .28)]
+    with P.coarse(.6):
+        for i, (x, z, k) in enumerate(((-.45, .1, 0), (-.28, -.15, 2), (-.1, .12, 1), (.42, -.12, 3), (.22, .16, 0))): flask(m, (x, .07, z), k, .85, GLASS[(i * 5 + 2) % 6] * .5)
+        put(m, P.scroll(3), (.10, .14, -.18), .4); put(m, P.ledger(5, False), (.44, .08, .16), .5)
+    return m
+def steel_lid():
+    """Its lid, hinged at the back edge: origin on the hinge, reaching +z."""
+    m = Mesh(407); w, d = 1.32, .74; U, V = np.meshgrid(np.linspace(-w / 2, w / 2, 7), np.linspace(0, 1, 9), indexing="ij"); H = .16 * np.sin(np.clip(V * pi, 0, pi)) ** .6; G = np.stack([U, H + .02, V * d], 2); m.grid(G, np.stack([U, V * d], 2), "iron", STEEL(m, 1.6), True, .1, flip=True); m.grid(G - [0, .02, 0], np.stack([U, V * d], 2), "iron", STEEL(m, .8), True, .2, flip=False)
+    for e in (-1, 1): o = np.array([[0, .0]] + [[v, .16 * math.sin(v * pi) ** .6 + .02] for v in np.linspace(0, 1, 9)] + [[1, 0]]) * [d, 1]; m.panel(o if e < 0 else o, .02, "iron", STEEL(m, 1.4), (e * (w / 2 - .01), 0, 0), rot_y(-pi / 2))
+    for x in (-.45, 0, .45): v = np.linspace(.0, 1, 9); y = .16 * np.sin(v * pi) ** .6 + .035; G = np.stack([np.stack([0 * v + x + e * .045, y, v * d], 1) for e in (-1, 1)]); m.grid(G, G[..., [0, 2]], "iron", STEEL(m, 2.0), True, .05, flip=True); rivets(m, [(x, float(np.interp(t, v, y)) + .002, t * d) for t in (.15, .4, .65, .88)], "y", .012)
+    return m
+
 def loose_heap(kind):
     """What the carts tipped beside the job, a shovel in it."""
     m = Mesh(325); h = {"sand": ("sand", (.62, .56, .46), 1.35, .72, 0, None), "gravel": ("gravel", (.60, .58, .55), 1.25, .62, 40, "rock"), "peat": ("soil", BLACK * 1.1, 1.3, .60, 20, None)}[kind]; heap(m, (0, 0, 0), h[2], h[3], h[0], h[1], 20, 7, h[4], .06, h[5]); put(m, P.shovel(5), (.55, .28, .3), rot_x(.25) @ rot_z(.3)); return m
@@ -312,6 +545,11 @@ STEPS = {
     "road_ramp": (road_ramp, {}), "road_cut": (road_cut, {}), "plank_way": (plank_way, dict(ground=0)), "rope_rail": (rope_rail, dict(ground=0)),
     "heap_sand": (lambda: loose_heap("sand"), dict(ground=0)), "heap_gravel": (lambda: loose_heap("gravel"), dict(ground=0)),
     "sh_drum": (sh_drum, dict(ground=0)), "sh_ring": (sh_ring, dict(ground=0)), "sh_hot": (sh_hot, dict(light=False)), "sh_cut": (lambda: sh_hot(True), dict(light=False)), "sh_cold": (sh_cold, dict(ground=0)), "sh_pipe": (sh_pipe, dict(ground=0)), "sh_face": (sh_face, dict(around=lambda: mine_air(), fill=.004)), "sh_plates": (sh_plates, dict(ground=0)),
+    "outcrop": (outcrop, dict(ground=0)), "outcrop_marks": (outcrop_marks, dict(ground=0, around=lambda: STAY_("outcrop", outcrop))), "outcrop_split": (outcrop_split, dict(ground=0)), "paint_pot": (paint_pot, dict(ground=0)),
+    "ice_pit": (ice_pit, dict(ground=0)), "ice_dirt": (ice_dirt, dict(around=lambda: STAY_("ice_pit", ice_pit))), "ice_floor": (ice_floor, dict(around=lambda: STAY_("ice_pit", ice_pit))), "ice_gutter": (ice_gutter, dict(ground=0)), "ice_course_0": (lambda: ice_course(0), dict(ground=0)), "ice_course_1": (lambda: ice_course(1), dict(ground=0)), "ice_course_2": (lambda: ice_course(2), dict(ground=0)),
+    "ice_daub": (ice_daub, dict(around=lambda: ice_lit(4.25, 0, 1.19), fill=.035)), "ice_skin": (ice_skin, dict(ground=0)), "ice_tray": (ice_tray, dict(around=lambda: ice_lit(3.38, .81, 0), fill=.035)), "ice_tray_top": (ice_tray_top, dict(light=False)), "sod_stack": (sod_stack, dict(around=lambda: ice_lit(0, 0, 0), fill=.06)), "ice_bale": (ice_bale, dict(around=lambda: ice_lit(-1.5, 0, 2.2), fill=.045)), "ice_tools": (ice_tools, dict(around=lambda: ice_lit(0, 0, 0), fill=.045)),
+    "slot_wall": (slot_wall, dict(rays=60, around=lambda: lab_lit(.05), fill=.022)), "slot_broken": (slot_broken, dict(rays=60, around=lambda: lab_lit(.05), fill=.022)), "steel_wall": (steel_wall, dict(rays=60, around=lambda: lab_lit(.05), fill=.05)), "gas_vent": (gas_vent, dict(light=False)), "dig_hole": (dig_hole, dict(rays=60, around=lambda: lab_lit(.05), fill=.022)),
+    "prison_front": (prison_front, dict(ground=0)), "prison_bars": (prison_bars, dict(ground=0)), "prison_panel": (prison_panel, dict(ground=0)), "lever_base": (lever_base, dict(ground=0)), "lever_arm": (lever_arm, {}), "steel_chest": (steel_chest, dict(ground=0)), "steel_lid": (steel_lid, {}),
 #STEPS
 }
 

@@ -14,6 +14,11 @@ static func site(id: String, state: int, root: Node3D, estate: Dictionary, job :
 		"gate": _first_metre(root, n.call("bangul"), n.call("shield"))
 		"seam": _heading(root, n.call("shield"))
 		"works": pass
+		"quarry": _quarry(root, n.call("quarry"))
+		"flog":
+			_gorge(root)
+			_prison(root, n.call("reckoning"))
+		"cave": _laboratory(root, n.call("traps"), n.call("asleep"), n.call("reckoning"))
 		_: EstateWorks.site(id, state, root, estate, job)
 
 
@@ -140,6 +145,7 @@ static func _heading(root: Node3D, n: int) -> void:
 	var on := 1.0 if n >= 2 else 0.0
 	_lit_below(_put(root, "sh_drum", _at(10.4 + on, 0, 0), 60, false))
 	_underground(_put(root, "sh_face", _at(12.5 + on, 0, 0), 60, false))
+	_lamp(root, Vector3(9.4 + on, 3.0, .3), 1.5, 4.5, Color("#ffb870"))
 	var rings := [_at(7.42, 0, 0)]
 	if n >= 2: rings.append(_at(8.43, 0, 0))
 	_lit_below(_many(root, "sh_ring", rings, 60, false))
@@ -149,3 +155,123 @@ static func _heading(root: Node3D, n: int) -> void:
 		if hot: hot.material_override = MineDressing.loose()
 		_lamp(root, Vector3(3.0, .6, 1.0), 1.6, 4.5, Color("#ff7a2c"))
 	if n >= 3: _lit_below(_put(root, "sh_cold", _at(4.4, 0, -1.0, .06), 50, false))
+
+
+# --- rock: the quarry, Flogia gorge, the laboratory ----------------------------------------------
+
+## Two walls of layered rock six metres either side of the way, and in it the granite Lloyd wants:
+## 0 as it lies, 1 staked out, 2 painted, then a third of it split at each stroke.
+static func _quarry(root: Node3D, n: int) -> void:
+	_put(root, "crag", _at(0, 0, -6.6), 260)
+	_put(root, "crag", _at(.4, 0, 6.4, PI), 260)
+	_put(root, "quarry_bench", _at(-1.6, 0, -5.2), 200)
+	var spots := [_at(5.7, 0, -2.45, .16, 1.04), _at(6.1, 0, .05, -.10, .92), _at(5.6, 0, 2.45, .30)]
+	var split := 0 if n < 0 else clampi(n - 2, 0, 3)
+	_many(root, "outcrop_split", spots.slice(0, split), 200, true)
+	_many(root, "outcrop", spots.slice(split), 200, true)
+	if n >= 2 and n < DONE:
+		_many(root, "outcrop_marks", spots.slice(split), 60)
+		_put(root, "paint_pot", _at(.9, .0, .7, .5), 40, false)
+	if n in [0, 1]: _put(root, "paint_pot", _at(-3.6, .0, 1.0, .5), 40, false)
+	if n == 1: _strew(root, [["survey_stakes", 3.9, -2.3, PI / 2], ["survey_stakes", 3.9, 1.0, PI / 2], ["survey_arrow", 3.7, .1, 0], ["survey_arrow", -3.0, .8, 1.2]], 60)
+	if split < 3 and n >= 2: _ghost(root, "outcrop_marks", spots[split].translated(Vector3(-.012, 0, 0)), 40)
+	if n >= DONE: _put(root, "crane", _at(-3.4, 0, 2.5, PI / 2), 200)
+	_strew(root, [["ashlar_pile", 9.6, -3.4, .1], ["wheelbarrow", -2.6, -2.0, .5], ["ladder", 1.6, 3.6, PI], ["timber_pile", -4.8, -3.2, .1], ["tool_rack", 2.6, -4.0, 0], ["barrel_water", 2.2, 3.9, 0], ["wagon", 10.6, .4, 1.5]], 110)
+
+
+## The same rock left alone: a narrow gorge, wet, ferny, with cold mist in it.
+static func _gorge(root: Node3D) -> void:
+	_put(root, "crag", _at(0, 0, -6.2), 260)
+	_put(root, "crag", _at(.4, 0, 6.2, PI), 260)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ferns := []
+	var weeds := []
+	for i in 54:
+		var side := -1.0 if i % 2 else 1.0
+		var at := _at(rng.randf_range(-7.4, 7.4), .0, side * rng.randf_range(2.9, 4.3), rng.randf() * TAU, rng.randf_range(.7, 1.3))
+		(ferns if i % 3 else weeds).append(at)
+	Plants.scatter(root, "Fern_1", ferns, 70)
+	Plants.scatter(root, "wall_weeds", weeds, 60)
+	for q in [[-4.6, -4.55, 0.0], [3.4, -4.5, 0.0], [-2.6, 4.55, PI], [4.8, 4.5, PI]]: Plants.put(root, "ivy_tall", _at(q[0], .2, q[1], q[2], 1.25), 80)
+	Plants.scatter(root, "Rock_Medium_2", [_at(-6.6, -.1, 3.3, .5, .5), _at(5.8, -.1, -3.4, -.2, .42), _at(1.4, -.1, 3.6, 1.4, .3)], 110, true)
+	var fog := _smoke(Vector3(0, .5, 0), 14, 3.0, 15.0, .15)
+	fog.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fog.emission_box_extents = Vector3(7, .2, 3.4)
+	fog.gravity = Vector3(.006, .003, 0)
+	fog.initial_velocity_min = .02
+	fog.initial_velocity_max = .10
+	fog.visibility_range_end = 80
+	root.add_child(fog)
+
+
+## Two cells in the gorge's wall by the way out. 0 hidden by timber panels, 1 the lever is down: panels
+## aside, bars up; done: his steel chest stands open too.
+static func _prison(root: Node3D, n: int) -> void:
+	if n < 0: return
+	var front := _at(-3.0, 0, -3.05, .04)
+	var open := n >= 1
+	_put(root, "prison_front", front, 90)
+	if not open: _put(root, "prison_bars", front, 60)
+	_many(root, "prison_panel", [front * _at(-3.05 if open else -1.19, 0, .17), front * _at(3.05 if open else 1.19, 0, .17)], 90, true)
+	# The gorge grows back round what was cut into it.
+	Plants.scatter(root, "Rock_Medium_2", [front * _at(-3.5, -.15, -.5, .6, .62), front * _at(3.45, -.15, -.45, 2.2, .55), front * _at(-1.2, 2.72, -.75, 1.4, .42), front * _at(1.6, 2.70, -.70, 3.0, .5)], 110, true)
+	Plants.scatter(root, "Fern_1", [front * _at(-3.0, 0, .45, 1), front * _at(3.0, 0, .55, 2, .8), front * _at(.2, 2.9, -.3, 3, .7), front * _at(-2.2, 2.9, -.25, 4, .8)], 60)
+	Plants.put(root, "ivy_tall", front * _at(2.45, .5, .06, 0, .9), 70)
+	var lever := front * _at(1.35, 0, 1.55, .3)
+	_put(root, "lever_base", lever, 50)
+	_put(root, "lever_arm", lever * Transform3D(Basis(Vector3.BACK, -.85 if open else .62), Vector3(0, .30, 0)), 50)
+	if open: _lamp(root, front * Vector3(0, 1.4, -.5), .9, 3.4)
+	else: _ghost(root, "lever_arm", lever * Transform3D(Basis(Vector3.BACK, -.85), Vector3(0, .30, 0)), 30)
+	var chest := _at(3.1, .0, -1.75, -.12)
+	_put(root, "steel_chest", chest, 60)
+	_put(root, "steel_lid", chest * Transform3D(Basis(Vector3.RIGHT, -1.75 if n >= DONE else 0.0), Vector3(0, .56, -.36)), 60)
+	if n >= DONE: _lamp(root, chest * Vector3(0, .7, .1), .7, 2.2, Color("#8fe8c8"))
+	_strew(root, [["lantern", 2.1, -1.9, .4], ["crate", 4.6, -2.3, .3]], 50)
+
+
+## Ruperlan's laboratory, open to the west. Traps: 0 nothing to be seen, 1 the warded lines sensed,
+## then one arrow wall down at a stroke. Asleep: 0 steel walls before and behind, gas from the roof,
+## 1 the vents found, done: the hole they left by. The barrier goes up when the captives go free.
+static func _laboratory(root: Node3D, traps: int, asleep: int, freed: int) -> void:
+	_put(root, "cave_walls", Transform3D.IDENTITY, 200)
+	_put(root, "lab", Transform3D.IDENTITY, 45, false)
+	_put(root, "lab_circle", _at(-.4, .085, 0), 45, false)
+	var glass := _put(root, "lab_glass", Transform3D.IDENTITY, 45, false)
+	if glass:
+		var lit := _glow(Color.WHITE, .85)
+		lit.set_shader_parameter("own_colour", 1.0)
+		glass.material_override = lit
+	var plates := []
+	for i in 5: plates.append(_at(-4 + i * 2.0, .05, 0))
+	_many(root, "trap_plate", plates, 45, false)
+	if traps >= 1 and traps < DONE:
+		var lines := _many(root, "trap_line", plates.map(func(t: Transform3D) -> Transform3D: return t.translated(Vector3(0, .012, 0))), 45, false)
+		if lines: lines.material_override = _glow(Color(1.0, .28, .55), 1.5)
+		_lamp(root, Vector3(-1.5, .5, 0), .8, 4.0, Color("#ff5a9c"))
+	# the arrow walls, before the great vats
+	var down := clampi(traps - 1, 0, 3) if traps >= 0 else 0
+	var walls := [_at(2.75, .03, -1.6), _at(2.75, .03, 0), _at(2.75, .03, 1.6)]
+	_many(root, "slot_broken", walls.slice(0, down), 60, false)
+	_many(root, "slot_wall", walls.slice(down), 60, true)
+	if traps >= 1 and down < 3: _ghost(root, "slot_broken", walls[down], 30)
+	_put(root, "cave_bars", _at(4.3, .04 if freed < 1 else 3.35, 0), 60)
+	if asleep >= 0:
+		var shut := asleep < DONE
+		_put(root, "steel_wall", _at(-4.75, 0.0 if shut else 3.9, 0), 90)
+		if shut: _put(root, "steel_wall", _at(3.75, 0, 0, PI), 90)
+		var vents := [_at(-2.2, 4.7, -.9, .3), _at(-1.0, 4.75, 1.3, 2.2), _at(1.6, 4.7, .5, 4.0)]
+		_many(root, "gas_vent", vents, 40)
+		if shut:
+			for t: Transform3D in vents:
+				var gas := _smoke(t.origin + Vector3(0, -.35, 0), 12, .55, 5.0, .26 if asleep == 0 else .10)
+				gas.direction = Vector3.DOWN
+				gas.gravity = Vector3(.05, -.16, .02)
+				root.add_child(gas)
+				if asleep == 1: _ghost(root, "gas_vent", t.scaled_local(Vector3.ONE * 1.06), 30)
+			if asleep == 1:
+				_ghost(root, "dig_hole", _at(1.9, .05, .9), 30)
+				_lamp(root, Vector3(-1.2, 3.6, .2), .9, 4.0, Color("#e8c0ff"))
+		else: _put(root, "dig_hole", _at(1.9, .05, .9), 45, false)
+	for z in [-2.97, 2.97]: _lamp(root, Vector3(2.4, 1.3, z * .8), .9, 5.5, Color("#7dffb0"))
+	root.add_child(_smoke(Vector3(-3.1, 1.7, 3.75), 6, .22, 3.0, .16))

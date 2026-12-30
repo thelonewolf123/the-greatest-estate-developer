@@ -20,7 +20,7 @@ const FELLED := {
 
 ## Where the grass gives way, from the site's own middle: [x0, z0, x1, z1].
 const BARE := {
-	"ice": [[-8.2, -8.8, 8.2, 7.2]], "marez": [[-16.5, -15, 16.5, 15]], "ditch": [[-11.2, -8.8, 11.2, 8.8]],
+	"ice": [[-8.6, -9.5, 8.6, 7.6]], "marez": [[-16.5, -15, 16.5, 15]], "ditch": [[-11.2, -8.8, 11.2, 8.8]],
 	"farm": [[-11.2, -8.8, 11.2, 8.8]], "cistern": [[-8.6, -1, 8.6, 8.6]], "filter": [[-14, 0, 8, 8]],
 	"radona": [[-7.4, -.2, 7.4, 8.2]], "dye": [[-7.4, -3.6, 7.4, 8.2]], "capua": [[-13, .6, 13, 14]],
 	"arches": [[35, -7, 41, 2.2]], "cave": [[-7.2, -5, 8.6, 5]], "lacona": [[-7, -10, 7, 10]],
@@ -434,16 +434,13 @@ static func site(id: String, state: int, root: Node3D, estate: Dictionary, job :
 	_fell(id, state > 0 or id in ["radona", "cave", "farm"])
 	match id:
 		"arches": _arches(root, state)
-		"ice": _icehouse(root, state)
+		"ice": _icehouse(root, estate, job)
 		"marez", "ditch", "farm": _marsh(id, root, state, estate.done.has("drain"), estate.done.has("migration"))
 		"cistern": _reservoir(root, state)
 		"filter": _purification(root, state)
 		"radona": _prona(root, state, estate.get("polluted", false))
 		"dye": _wharf(root, estate.get("polluted", false))
 		"capua": _tarn(root)
-		"quarry": _quarry(root)
-		"flog": _gorge(root)
-		"cave": _laboratory(root, state)
 		"lacona": _court(root)
 
 
@@ -523,47 +520,90 @@ static func _arches(root: Node3D, state: int) -> void:
 	_strew(root, [["ashlar_pile", 10, 1.2, .3], ["ashlar_pile", -14.2, 2.6, -.2], ["stone_pile", -5.6, 1.2, .5], ["timber_pile", 19, 2.2, .1], ["plank_pile", 21.5, 1.4, 1.2], ["wheelbarrow", 6.4, .8, .8], ["carry_stone", 7.6, 0, 1.0], ["carry_stone", -4.8, -.4, .2], ["barrel_water", -12, -.6, 0], ["bucket", -11.3, -.4, 0]], 110)
 
 
-## The cold store: 10 by 12 metres, its door towards +z. 0 sills in the trench, 1 the first
-## course, 2 and 3 double walls waist high with the vault to come in light, 4 the vault closed, 10 clay going on, moulds inside,
-## 12 the turf roof, 20 the first ice.
-static func _icehouse(root: Node3D, state: int) -> void:
-	if state < 4:
-		_put(root, "ice_footing", _at(0, 0 if state == 0 else -.12, 0))
-		if state > 0: _put(root, "ice_low", _at(0, -.62 if state == 1 else 0.0, 0))
-		if state == 1: _ghost(root, "ice_low", Transform3D.IDENTITY, 90, .42)
-		elif state > 1: _ghost(root, "ice_shell", Transform3D.IDENTITY, 90, 1.03)
-		_strew(root, [["ashlar_pile", 8.2, 2.5, PI/2], ["stone_pile", -8.0, 3.5, 1.2], ["timber_pile", -8.3, -2.0, PI/2], ["wheelbarrow_earth", 7.0, 6.6, .7], ["shovel", -6.6, 6.2, .4], ["hay_bale", 7.7, -2.6, .3], ["hay_bale", 7.6, -3.9, .2], ["sack", 6.7, -1.2, .8], ["sack_slumped", 6.9, -.4, 2.0]], 90)
+## The cold store: 10 by 12 metres, its door towards +z. Dug and thrown up; levelled and flagged in
+## three strokes; the first course and its drain in three; then the walls and the vault. Sealed: three
+## bays packed at a time and the vault coated, the turf roof, moulds of water, and by dawn ice.
+static func _icehouse(root: Node3D, estate: Dictionary, job: String) -> void:
+	var laid := strokes(estate, job, "footing")
+	var sealed := strokes(estate, job, "seal")
+	var iced := strokes(estate, job, "friends")
+	if laid < 0: return
+	const THIRDS := [-4.0, 0.0, 4.0]
+	if laid < DONE:
+		_put(root, "ice_pit", Transform3D.IDENTITY, 170)
+		_put(root, "ice_dirt", Transform3D.IDENTITY, 90, false)
+		var floors := []
+		for i in mini(laid, 3): floors.append(_at(0, .022, THIRDS[i], PI if i == 1 else 0.0))
+		_many(root, "ice_floor", floors, 90, false)
+		if laid < 3: _ghost(root, "ice_floor", _at(0, .03, THIRDS[laid]), 60)
+		var gutters := []
+		for i in clampi(laid - 3, 0, 3):
+			gutters.append(_at(0, .034, THIRDS[i], PI if i == 0 else 0.0))
+			_put(root, "ice_course_%d" % i, _at(0, -.62, 0), 110)
+		_many(root, "ice_gutter", gutters, 50, false)
+		if laid in [3, 4, 5]: _ghost(root, "ice_course_%d" % (laid - 3), Transform3D.IDENTITY, 60, .42)
+		if laid == 6: _ghost(root, "ice_shell", Transform3D.IDENTITY, 90, .42)
+		# Granite comes in as fast as it is used: blocks where the next stroke wants them.
+		if laid < 3: _strew(root, [["shovel", -3.6, THIRDS[laid] * .4 + .9, .4, .08], ["pick", -2.2, THIRDS[laid] * .4 - .8, 1.2, .08], ["wheelbarrow_earth", -1.0, THIRDS[laid] * .4 + 1.6, 2.2, .05]], 60)
+		else: _strew(root, [["carry_stone", -1.2, -1.6 + (laid - 3) * 1.6, .3, .12], ["carry_stone", 1.3, -1.1 + (laid - 3) * 1.6, 1.2, .12], ["hammer", .8, .5, 1, .13]], 60)
+		_strew(root, [["ashlar_pile", 3.4, 9.6, PI/2], ["ashlar_pile", -4.4, 9.3, .2], ["stone_pile", -7.4, 9.4, 1.2], ["wheelbarrow_earth", 1.0, 8.6, .7], ["shovel", -1.8, 8.3, .4]], 90)
 		return
 	_put(root, "ice_shell", Transform3D.IDENTITY)
-	_put(root, "ice_bare" if state < 12 else "ice_turf", Transform3D.IDENTITY, 240)
-	if state >= 10: _put(root, "ice_bins_full" if state >= 20 else "ice_bins", Transform3D.IDENTITY, 40, false)
-	if state >= 10 and state < 20: _moulds(root)
-	if state == 11 or state == 10: _ghost(root, "ice_turf", Transform3D.IDENTITY)
-	if state < 12:
-		_strew(root, [["ashlar_pile", 9.6, 4.0, PI/2], ["wheelbarrow_earth", 6.8, 7.4, .7], ["shovel", 7.5, 6.3, .4], ["stone_pile", -8.2, 4.0, 1.2], ["sack_grain", -6.6, 6.8, .3], ["bucket", 5.9, 7.2, 0], ["hay_bale", 8.4, -2.6, .3], ["scaffold", -6.9, -1.5, PI/2]], 90)
+	if sealed < 4:
+		_put(root, "ice_pit", Transform3D.IDENTITY, 170)
+		_put(root, "ice_bare", Transform3D.IDENTITY, 240)
+		var coats := []
+		for i in clampi(sealed, 0, 3): coats.append(_at(0, 0, [-4.05, 0.0, 3.75][i] - .1, PI if i == 1 else 0.0))
+		_many(root, "ice_skin", coats, 200, true)
 	else:
+		_put(root, "ice_turf", Transform3D.IDENTITY, 240)
 		_sod(root)
-		_strew(root, [["handcart", 6.4, 8.4, .5], ["bucket", 2.5, 7.0, 0], ["hay_bale", -3.6, 7.3, .2], ["hay_bale", -4.8, 7.5, .1], ["street_lantern", 2.7, 7.3, PI]], 90)
-	if state >= 20:
-		if _frozen == null:
-			_frozen = ShaderMaterial.new()
-			_frozen.shader = preload("res://assets/shaders/ice.gdshader")
-			EstateSkin.dress(_frozen)
-			_frozen.set_shader_parameter("clouds_", Plants.clouds())
-		var rows := []
-		for side in [-1, 1]:
-			for i in 9: rows.append(_at(side * 3.42, 0, -3.75 + i * .93, PI if (i + side) % 3 == 0 else 0.0))
-		var ice := _many(root, "ice_stack", rows, 60, false)
-		if ice: ice.material_override = _frozen
+	# Inside: bays packed between the ribs, both sides of the house.
+	var bays := []
+	for i in (4 if sealed >= 3 else maxi(sealed, 0) + (1 if sealed > 0 else 0)):
+		for side in [-1, 1]: bays.append(_at(side * 4.24, .04, -3.5625 + 2.375 * i, 0.0 if side > 0 else PI))
+	_many(root, "ice_daub", bays, 40, false)
+	if sealed < 0:
+		_strew(root, [["ashlar_pile", 3.4, 9.6, PI/2], ["ladder", 1.9, 4.6, PI], ["bucket", 1.4, 4.4, 0, .05]], 60)
+		return
+	if sealed < 3:
+		_ghost(root, "ice_daub", _at(-4.2, .04, -3.5625 + 2.375 * (sealed + (1 if sealed > 0 else 0)), PI), 30)
+		var bales := []
+		for i in (3 - sealed) * 2: bales.append(_at(-1.55 + .04 * (i % 3), .06 + .42 * (i % 2), 1.9 + .98 * ((i - i % 2) / 2.0), .1 * (i % 3) + PI / 2))
+		_many(root, "ice_bale", bales, 40, false)
+		_put(root, "ice_tools", Transform3D.IDENTITY, 40, false)
+	if sealed == 3: _put(root, "sod_stack", _at(-.9, .06, -1.0, .5), 40, false)
+	if sealed < 4: _strew(root, [["ashlar_pile", 3.4, 9.6, PI/2], ["wheelbarrow_earth", -1.4, 8.4, .7], ["sack_grain", -2.6, 8.8, .3], ["bucket", 1.9, 8.2, 0], ["scaffold", -9.4, -1.5, PI/2]], 90)
+	else: _strew(root, [["handcart", 6.4, 8.4, .5], ["bucket", 2.5, 7.0, 0], ["hay_bale", -3.6, 7.3, .2], ["hay_bale", -4.8, 7.5, .1], ["street_lantern", 2.7, 7.3, PI]], 90)
+	var full := iced >= 1
+	_put(root, "ice_bins_full" if full else "ice_bins", Transform3D.IDENTITY, 40, false)
+	if not full: _trays(root, sealed >= DONE)
+	if not full: return
+	if _frozen == null:
+		_frozen = ShaderMaterial.new()
+		_frozen.shader = preload("res://assets/shaders/ice.gdshader")
+		EstateSkin.dress(_frozen)
+		_frozen.set_shader_parameter("clouds_", Plants.clouds())
+	var rows := []
+	for side in [-1, 1]:
+		for i in 9: rows.append(_at(side * 3.42, 0, -3.75 + i * .93, PI if (i + side) % 3 == 0 else 0.0))
+	var ice := _many(root, "ice_stack", rows, 60, false)
+	if ice: ice.material_override = _frozen
 
 
-## Pine moulds standing in the bins, two and three deep.
-static func _moulds(root: Node3D) -> void:
+## Granite trays standing in the bins, one and two deep; once Hamang and Ppodong have been, full.
+static func _trays(root: Node3D, wet: bool) -> void:
 	var places := []
+	var tops := []
 	for side in [-1, 1]:
 		for i in 7:
-			for j in (2 if i % 3 else 3): places.append(_at(side * 3.38 + .02 * ((i * 5 + j) % 5 - 2), .47 + j * .34, -3.5 + i * 1.14 + .02 * ((i + j * 3) % 5 - 2), .05 * ((i * 3 + j) % 3 - 1)))
-	_many(root, "ice_mould", places, 40, false)
+			var deep := 1 if i % 3 else 2
+			for j in deep: places.append(_at(side * 3.38 + .02 * ((i * 5 + j) % 5 - 2), .47 + j * .325, -3.5 + i * 1.14 + .02 * ((i + j * 3) % 5 - 2), PI / 2 + .04 * ((i * 3 + j) % 3 - 1)))
+			tops.append(places[-1])
+	_many(root, "ice_tray", places, 40, false)
+	if wet:
+		var water := _many(root, "ice_tray_top", tops, 40, false)
+		if water: water.material_override = _water("good")
 
 
 ## Living turf on the icehouse: tufts and low thorn over the mound.
@@ -828,73 +868,6 @@ static func _tarn(root: Node3D) -> void:
 		grass.append(_at(x, lerpf(.46, .10, (d - 1.01) / .11), z, rng.randf() * TAU, rng.randf_range(.7, 1.4)))
 	Plants.scatter(root, "grass_clump", grass, 70)
 	_strew(root, [["bucket", 1.2, .3, 0], ["bucket", 1.6, .1, 1], ["survey_arrow", 4.4, .2, 0]], 60)
-
-
-## Two walls of layered rock six metres either side of the way, up to seven high.
-static func _quarry(root: Node3D) -> void:
-	_put(root, "crag", _at(0, 0, -6.6), 260)
-	_put(root, "crag", _at(.4, 0, 6.4, PI), 260)
-	_put(root, "quarry_bench", _at(1.2, 0, -5.2), 200)
-	_put(root, "crane", _at(-3.4, 0, 2.5, PI / 2), 200)
-	_strew(root, [["ashlar_pile", 7.4, -2.4, .1], ["ashlar_pile", 6.4, 2.4, -.15], ["wheelbarrow", -2.6, -2.0, .5], ["ladder", 4.4, 3.4, PI], ["timber_pile", -4.8, -3.2, .1], ["tool_rack", 8.4, -3.4, 0], ["barrel_water", 8.6, 3.0, 0], ["wagon", 10.6, .4, 1.5]], 110)
-
-
-## The same rock left alone: a narrow gorge, wet, ferny, with cold mist in it.
-static func _gorge(root: Node3D) -> void:
-	_put(root, "crag", _at(0, 0, -6.2), 260)
-	_put(root, "crag", _at(.4, 0, 6.2, PI), 260)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var ferns := []
-	var weeds := []
-	for i in 54:
-		var side := -1.0 if i % 2 else 1.0
-		var at := _at(rng.randf_range(-7.4, 7.4), .0, side * rng.randf_range(2.9, 4.3), rng.randf() * TAU, rng.randf_range(.7, 1.3))
-		(ferns if i % 3 else weeds).append(at)
-	Plants.scatter(root, "Fern_1", ferns, 70)
-	Plants.scatter(root, "wall_weeds", weeds, 60)
-	for q in [[-4.6, -4.55, 0.0], [3.4, -4.5, 0.0], [-2.6, 4.55, PI], [4.8, 4.5, PI]]: Plants.put(root, "ivy_tall", _at(q[0], .2, q[1], q[2], 1.25), 80)
-	Plants.scatter(root, "Rock_Medium_2", [_at(-6.6, -.1, 3.3, .5, .5), _at(5.8, -.1, -3.4, -.2, .42), _at(1.4, -.1, 3.6, 1.4, .3)], 110, true)
-	var fog := _smoke(Vector3(0, .5, 0), 14, 3.0, 15.0, .15)
-	fog.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	fog.emission_box_extents = Vector3(7, .2, 3.4)
-	fog.gravity = Vector3(.006, .003, 0)
-	fog.initial_velocity_min = .02
-	fog.initial_velocity_max = .10
-	fog.visibility_range_end = 80
-	root.add_child(fog)
-
-
-## Ruperlan's laboratory, open to the west: warded lines across the floor until the trap is
-## broken (10), a barrier of steel at x 4 until its counterweight is let go (20).
-static func _laboratory(root: Node3D, state: int) -> void:
-	_put(root, "cave_walls", Transform3D.IDENTITY, 200)
-	_put(root, "lab", Transform3D.IDENTITY, 45, false)
-	_put(root, "lab_circle", _at(-.4, .085, 0), 45, false)
-	var glass := _put(root, "lab_glass", Transform3D.IDENTITY, 45, false)
-	if glass:
-		var lit := _glow(Color.WHITE, .85)
-		lit.set_shader_parameter("own_colour", 1.0)
-		glass.material_override = lit
-	var plates := []
-	for i in 5: plates.append(_at(-4 + i * 2.0, .05, 0))
-	_many(root, "trap_plate", plates, 45, false)
-	if state < 10:
-		var lines := _many(root, "trap_line", plates.map(func(t: Transform3D) -> Transform3D: return t.translated(Vector3(0, .012, 0))), 45, false)
-		if lines: lines.material_override = _glow(Color(1.0, .28, .55), 1.5)
-	_put(root, "cave_bars", _at(4, .04 if state < 20 else 3.35, 0), 60)
-	if state >= 10 and state < 12: _ghost(root, "cave_bars", _at(4.1, .04, 0), 50)
-	for z in [-2.97, 2.97]:
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(2.4, 1.3, z * .8)
-		lamp.light_color = Color("#7dffb0")
-		lamp.omni_range = 5.5
-		lamp.light_energy = .9
-		lamp.distance_fade_enabled = true
-		lamp.distance_fade_begin = 30
-		lamp.distance_fade_length = 10
-		root.add_child(lamp)
-	root.add_child(_smoke(Vector3(-3.1, 1.7, 3.75), 6, .22, 3.0, .16))
 
 
 ## A rich viscount's court in Lacona: marble, gilding and wine-red velvet, open on three sides.
