@@ -23,6 +23,9 @@ func _ready() -> void:
 	main.story.debug_jump("warrant")
 	await f(20); await drive()
 	Game.state.time = 10.0
+	# Jumping past the prologue leaves its room up until a line clears it: clear it here.
+	for c in main.get_children():
+		if c is PrologueSet: c._show(false)
 	var marta: Node3D
 	for n in get_tree().get_nodes_in_group("npcs"):
 		if n.npc_id == "marta": marta = n
