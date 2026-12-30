@@ -288,7 +288,7 @@ def pole_wash(seed=0):
 
 def sill_rug(seed=0):
     """Bedding aired over a window sill: wall at z=0, sill top at y=0, hanging outside."""
-    m = Mesh(seed + 2241); w = .86; c = ["#7a3a34", "#3f5a6a", "#7c6a3a", CREAM][seed % 4]; prof = [(-.10, .03), (.02, .055), (.13, .04), (.175, -.04), (.165, -.24), (.15, -.44), (.14, -.60)]
+    m = Mesh(seed + 2241); w = .86; c = ["#7a3a34", "#3f5a6a", "#7c6a3a", CREAM][seed % 4]; prof = [(-.10, .03), (.02, .055), (.16, .05), (.235, -.03), (.245, -.22), (.250, -.42), (.248, -.60)]          # clear of the braces under the window
     for k, (a, b) in enumerate([(-.5, -.36), (-.36, .36), (.36, .5)]): U = np.linspace(a, b, 5 if k != 1 else 13) * w; m.cloth(np.array([[[u, y + (.012 * math.sin(u * 14 + seed) if y < -.5 else 0), z + .012 * math.sin(u * 12 + j)] for j, (z, y) in enumerate(prof)] for u in U]), .02 if seed % 4 == 3 else .008, "linen", dye(c if k == 1 else (GOLD if seed % 4 != 3 else CREAM), "linen"), grime=.05)
     return m
 

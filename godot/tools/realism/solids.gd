@@ -15,6 +15,7 @@ var _cells := {}
 
 
 func _ready() -> void:
+	if "shapes" in OS.get_cmdline_user_args(): return _shapes()
 	Game.use_test_save_root("solids")
 	var write := "write" in OS.get_cmdline_user_args()
 	if write: _save([])                             # so that yesterday's boxes don't count
@@ -79,6 +80,32 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+## What Lloyd builds comes and goes with the story, so its boxes are kept by model, in the model's own space:
+## data/world/shapes.json, which EstateSkin.wall_in stands up with the site.
+const LOOSE := ["_in", "street_", "win_", "ondol_", "ice_tools", "sand_ring", "water", "_far", "_shade", "_out", "drape", "lac_floor", "lac_path", "lac_pav", "lac_roof", "circle", "trap_", "glass", "field_tile", "road_bed", "road_sett", "road_peg", "peat_", "sod", "pulp", "lilies", "dig_hole", "drain_hole", "dirt", "daub", "gutter", "ice_floor", "ice_skin", "ice_turf", "scum", "tarn", "swamp", "loaf", "mug", "tag", "gas_vent", "shore_peg", "survey", "aq_far", "aq_top", "aq_arch", "aq_shores", "ww_ditch", "ww_levee", "ww_race", "cat", "goat", "sheep", "onions", "cabbage", "pumpkin", "boots", "shovel", "pick", "rake", "hammer", "axe", "slot_", "curtain", "letters", "lantern", "headworks"]
+
+func _shapes() -> void:
+	var out := {}
+	var n := 0
+	for file in DirAccess.get_files_at("res://assets/models/estate"):
+		var id := file.get_basename()
+		if not file.ends_with(".res") or (SKIP + SOFT + LOOSE).any(func(s: String) -> bool: return s in id and not id in ["street_lantern", "lac_gate", "lac_goods"]): continue
+		var cells := _filled(id, load("res://assets/models/estate/" + file))
+		if cells.is_empty(): continue
+		var open := {}
+		for c: Vector3i in cells:
+			var span: Vector2 = cells[c]
+			open[Vector2i(c.x, c.z)] = [0.0, span.y if span.y < 1.3 else 2.4, id]
+		out[id] = _boxes(open)
+		n += out[id].size()
+	var f := FileAccess.open("res://data/world/shapes.json", FileAccess.WRITE)
+	f.store_string("{" + ",\n".join(out.keys().map(func(id: String) -> String: return '"%s":%s' % [id, JSON.stringify(out[id])])) + "}\n")
+	var many := out.keys()
+	many.sort_custom(func(a: String, b: String) -> bool: return out[a].size() > out[b].size())
+	print("S models ", out.size(), " boxes ", n, "  most: ", many.slice(0, 14).map(func(id: String) -> String: return "%s %d" % [id, out[id].size()]))
+	get_tree().quit()
+
+
 ## Can the people of data/world/market.json stand where it says?
 func _standing(space: PhysicsDirectSpaceState3D) -> void:
 	var body := CapsuleShape3D.new()
@@ -132,6 +159,12 @@ func _filled(id: String, mesh: Mesh) -> Dictionary:
 
 ## Cells to boxes: runs along x first, then equal runs one behind the other joined.
 func _write(open: Dictionary) -> void:
+	var out := _boxes(open)
+	print("S boxes: ", out.size())
+	_save(out)
+
+
+func _boxes(open: Dictionary) -> Array:
 	var rows := {}
 	for k: Vector2i in open:
 		if not rows.has(k.y): rows[k.y] = []
@@ -171,8 +204,7 @@ func _write(open: Dictionary) -> void:
 		var z0: float = b[2] * CELL
 		var z1: float = (b[3] + 1) * CELL
 		out.append([snappedf((x0 + x1) / 2, .01), snappedf(b[4] + b[5] / 2, .01), snappedf((z0 + z1) / 2, .01), snappedf(x1 - x0 - .06, .01), snappedf(b[5], .01), snappedf(z1 - z0 - .06, .01)])
-	print("S boxes: ", out.size())
-	_save(out)
+	return out
 
 
 func _save(boxes: Array) -> void:

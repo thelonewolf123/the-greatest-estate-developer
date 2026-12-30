@@ -128,6 +128,17 @@ func _process(_delta: float) -> void:
 			actor.position = at
 			actor.rotation.y = PI/2 if leg>6 else -PI/2
 
+## Where Lloyd stands while he works at a place, measured from its middle.
+func _marks(id: String) -> Array:
+	var list := []
+	for q: Dictionary in Data.quests:
+		if q.type != "project" or q.at != id: continue
+		var plan: Array = Game.Estate.plan(q.id)
+		for step: Array in plan:
+			for i in Game.Estate.step_count(step): list.append(Game.Estate.step_offset(q.id,step,i))
+	return list
+
+
 # Late campaign landmarks. Only rebuild a site when the work that changes it moves on.
 func _novel_sites(e: Dictionary, active: String) -> void:
 	var bare := []                                  # no grass grows through a floor
@@ -151,6 +162,7 @@ func _novel_sites(e: Dictionary, active: String) -> void:
 		ground.add_child(root)
 		root.position = at
 		EstateSteps.site(id,state,root,e,active)
+		EstateSkin.wall_in(root,_marks(id))
 	var traces := EstateTraces.now(e, active)
 	var lying := ground.get_node_or_null(^"novel_traces")
 	if lying == null or lying.get_meta("look") != str(traces):

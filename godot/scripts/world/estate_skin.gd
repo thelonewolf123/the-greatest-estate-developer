@@ -108,11 +108,51 @@ static func scatter(root: Node3D, id: String, places: Array, far := 60.0, shadow
 	for i in places.size(): mm.set_instance_transform(i, places[i])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
+	node.set_meta("places", places)               # without a display the server forgets them
 	node.material_override = material()
 	node.visibility_range_end = far
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(node)
 	return node
+
+
+static var _shapes := {}
+
+## Stand boxes up for everything under root that has a body (data/world/shapes.json, from tools/realism/solids.tscn).
+## Golden ghosts, water and small things have none; nor does what covers a mark somebody works at (in root's space).
+static func wall_in(root: Node3D, marks: Array = []) -> void:
+	if _shapes.is_empty(): _shapes = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/shapes.json"))
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_mask = 0
+	for n: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		var shape: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null)
+		if shape == null: continue
+		var id := shape.resource_path.get_file().get_basename()
+		if not _shapes.has(id): continue
+		if n.material_override is ShaderMaterial and n.material_override.shader and n.material_override.shader.resource_path.ends_with("ghost.gdshader"): continue
+		var here := Transform3D.IDENTITY
+		var up: Node = n
+		while up != root:
+			here = up.transform * here
+			up = up.get_parent()
+		for at: Transform3D in n.get_meta("places", [Transform3D.IDENTITY]):
+			var place := here * at
+			var k := place.basis.get_scale()
+			for b: Array in _shapes[id]:
+				var box := BoxShape3D.new()
+				box.size = Vector3(b[3], b[4], b[5]) * k
+				var col := CollisionShape3D.new()
+				col.shape = box
+				col.transform = place.orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(b[0], b[1], b[2]) * k)
+				if marks.any(func(m: Vector2) -> bool:
+					var p := col.transform.affine_inverse() * Vector3(m.x, col.position.y, m.y)
+					return absf(p.x) < box.size.x * .5 + .38 and absf(p.z) < box.size.z * .5 + .38):
+					col.free()
+					continue
+				body.add_child(col)
+	if body.get_child_count(): root.add_child(body)
+	else: body.free()
 
 
 # --- roofs ----------------------------------------------------------------------

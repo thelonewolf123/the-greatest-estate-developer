@@ -14,7 +14,9 @@ const FAR_ARCHES := 620.0         ## the aqueduct is seen from the whole valley
 
 ## Trees and bushes (numbers in data/world/props.json) that stand where a site is built.
 const FELLED := {
-	"arches": [59, 296, 1115, 1673, 2444, 5333, 7217, 10793, 11866],
+	"arches": [59, 169, 179, 237, 296, 307, 381, 725, 1115, 1158, 1576, 1587, 1657, 1673, 2138, 2444, 3129, 3648, 3853, 4012, 4119, 4149, 4845, 5065, 5126, 5133, 5333, 5591, 5857, 5911, 5963, 6034, 6062, 6681, 6713, 6873, 6999, 7093, 7217, 7966, 8171, 8554, 8916, 10793, 10933, 11866, 13043],
+	"cistern": [1920, 2745, 3202, 5520, 6670, 6765, 7498, 7954, 8297, 8398],
+	"lacona": [67, 431, 936, 1221, 2430, 6682, 7455, 8671, 8684, 9333, 9872],
 	"ditch": [4543], "farm": [2396, 3359, 321, 656, 812, 2426, 3515, 4239, 4643, 4904, 6800, 7160, 7684, 8092], "radona": [5457, 5516], "cave": [2924, 4154, 12014],
 }
 
@@ -23,7 +25,7 @@ const BARE := {
 	"ice": [[-8.6, -9.5, 8.6, 7.6]], "marez": [[-16.5, -15, 16.5, 15]], "ditch": [[-11.2, -8.8, 11.2, 8.8]],
 	"farm": [[-11.2, -8.8, 11.2, 8.8]], "cistern": [[-9, -1, 9, 9]], "filter": [[-14, -.4, 8, 8]],
 	"radona": [[-7.4, -.2, 7.4, 8.2]], "dye": [[-7.4, -3.6, 7.4, 8.2]], "capua": [[-13, .6, 13, 14]],
-	"arches": [[35, -7, 41, 2.2]], "cave": [[-7.2, -5, 8.6, 5]], "lacona": [[-7, -10, 7, 10]],
+	"arches": [[35, -7, 41, 2.2]], "cave": [[-7.2, -5, 8.6, 5]], "lacona": [[-7, -10, 7, 10], [6, -1.7, 17, 1.7], [-6.2, 9.4, 6.2, 17.8], [-10.2, 11.4, -7, 14.6], [7, 11.4, 10.2, 14.6], [-13.4, -1.6, -9.6, 2], [-12.4, -8.6, -8.6, -4.8]],
 }
 
 static var _waters := {}
@@ -455,7 +457,7 @@ static func _underground(node: GeometryInstance3D) -> void:
 # --- the sites ---------------------------------------------------------------------------
 
 static func site(id: String, state: int, root: Node3D, estate: Dictionary, job := "") -> void:
-	_fell(id, state > 0 or id in ["radona", "cave", "farm", "ditch"])
+	_fell(id, state > 0 or id in ["radona", "cave", "farm", "ditch", "lacona"])
 	match id:
 		"arches": _arches(root, strokes(estate, job, "span"), strokes(estate, job, "flow"))
 		"ice": _icehouse(root, estate, job)
@@ -874,4 +876,43 @@ static func _court(root: Node3D) -> void:
 		glow.distance_fade_begin = 40
 		glow.distance_fade_length = 10
 		root.add_child(glow)
-	_strew(root, [["street_lantern", -8.4, 10.2, 0], ["street_lantern", 8.4, 10.2, 0], ["flower_pot_3", -2.4, 10.4, 0], ["flower_pot_3", 2.4, 10.4, 1]], 90)
+	_grounds(root)
+
+
+## The viscount's garden: a balustrade all round with a gate on the road, a fountain between flower beds before the
+## front, hedges at the back, his tents and his coach. (asset-src/realism/court.py)
+static func _grounds(root: Node3D) -> void:
+	var here: Vector3 = Game.world.place_position("lacona")
+	var on := func(x: float, z: float, yaw := 0.0) -> Transform3D: return _at(x, Game.height_at(here.x + x, here.z + z) - here.y, z, yaw)
+	const MIDDLE := Vector2(0, 2.4)
+	const RING := 17.8
+	var rails := []
+	var n := 45
+	for i in n:                                      # the gate takes the place of three
+		var a := TAU * (i + .5) / n
+		var p := MIDDLE + Vector2(cos(a), sin(a)) * RING
+		if p.x > 0 and absf(p.y) < 3.9: continue
+		rails.append(on.call(p.x, p.y, -a - PI / 2).scaled_local(Vector3(TAU * RING / n / 2.4, 1, 1)))
+	_runs(root, "lac_rail", rails, 11, 150)
+	_put(root, "lac_gate", on.call(17.5, 0, PI / 2), 190)
+	_many(root, "lac_standard", [on.call(18.6, -5.4, PI / 2), on.call(18.6, 5.4, PI / 2), on.call(-6.9, 9.7, 0.0), on.call(6.9, 9.7, 0.0)], 190)
+	_put(root, "lac_path", _at(11.5, .01, 0), 120, false)
+	_put(root, "lac_paving", _at(0, .012, 13.6), 130, false)
+	_put(root, "lac_fountain", _at(0, .02, 13.8), 150)
+	_many(root, "lac_bed", [on.call(-8.6, 13.0), on.call(8.6, 16.0 - 3.0, PI)], 110)
+	_many(root, "lac_bed_2", [on.call(-12.6, 9.6, .5), on.call(12.6, 9.6, -.5)], 110)
+	_many(root, "lac_urn", [on.call(-3.3, 10.1), on.call(3.3, 10.1), on.call(15.6, -3.1), on.call(15.6, 3.1), on.call(6.9, -1.9), on.call(6.9, 1.9)], 110)
+	var cones := []
+	for x in [9.0, 11.6, 14.0]: for s in [-1, 1]: cones.append(on.call(x, s * 2.4, x))
+	for x in [-5.6, 5.6]: cones.append(on.call(x, 17.0, x))
+	_many(root, "lac_cone", cones, 100)
+	var hedges := []
+	for i in 13:
+		var a := deg_to_rad(lerpf(128, 296, i / 12.0))
+		var p := MIDDLE + Vector2(cos(a), sin(a)) * (RING - 1.5)
+		hedges.append(on.call(p.x, p.y, -a - PI / 2).scaled_local(Vector3(1.28, 1.15, 1)))
+	_many(root, "lac_hedge", hedges, 110)
+	_many(root, "lac_tent", [on.call(-11.4, .2, 1.45), on.call(-10.4, -6.6, .95)], 160)
+	_put(root, "lac_coach", on.call(11.0, -7.6, 2.5), 130)
+	_strew(root, [["street_lantern", -4.6, 10.0, 0], ["street_lantern", 4.6, 10.0, 0], ["stone_bench", -5.6, 13.6, PI / 2], ["stone_bench", 5.6, 13.6, -PI / 2], ["hitching_post", 13.4, -5.0, .4], ["trough", 14.6, -6.6, 1.2], ["bucket", 13.6, -7.2, 0],
+		["hay_bale", 12.8, -10.4, .5], ["trunk_stack", 7.4, -10.8, .3], ["crate", 8.9, -11.2, .1], ["barrel", -8.4, -9.2, 0], ["keg", -7.6, -9.9, .6], ["crate", -8.9, -3.4, .5], ["basket_bread", -9.3, 2.9, 0], ["rolled_rug", -8.0, -11.4, .2], ["flower_pot_3", -5.9, 3.0, 0], ["flower_pot_3", -5.9, -3.0, 1]], 90)
