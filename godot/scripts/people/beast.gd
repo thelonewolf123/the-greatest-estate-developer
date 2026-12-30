@@ -1,3 +1,4 @@
+class_name Beast
 extends Node3D
 ## An animal from assets/people, dressed in its materials. Fur is grown here:
 ## the coat surface is stacked into shells once per species and shared after that.
@@ -289,6 +290,18 @@ static func material(id: String, part: String) -> Material:
 			made = m
 	_mats[key] = made
 	return made
+
+
+## The same animal in another colour.
+func wear(tint: Color) -> void:
+	var key := species + "Hide" + tint.to_html()
+	if not _mats.has(key):
+		var m: ShaderMaterial = material(species, "Hide").duplicate()
+		m.set_shader_parameter("tint", tint)
+		_mats[key] = m
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_material(i) and mi.mesh.surface_get_material(i).resource_name == "Hide": mi.set_surface_override_material(i, _mats[key])
 
 
 func has_clip(n: String) -> bool: return player != null and player.has_animation(n)

@@ -414,7 +414,7 @@ func _process(_delta: float) -> void:
 	_keep_up()
 	spent[0] += Time.get_ticks_usec() - from
 	_push = Vector3.ZERO
-	var p := Game.player as Player
+	var p: Player = Game.player if is_instance_valid(Game.player) else null
 	if p and not p.input_locked and p.camera_rig:
 		var v := Inputs.move_vector()
 		if v.length() > .2: _push = (p.camera_rig.right_flat() * v.x - p.camera_rig.forward_flat() * v.y).normalized()
