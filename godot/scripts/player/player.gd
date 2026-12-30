@@ -65,7 +65,7 @@ const STEP_LENGTH := 1.9
 func _ready() -> void:
 	name = "Player"
 	collision_layer = 2
-	collision_mask = 1 | 4
+	collision_mask = 1 | 4 | Ways.PEOPLE       # people don't let him walk through them
 
 	var shape := CapsuleShape3D.new()
 	shape.height = 1.8

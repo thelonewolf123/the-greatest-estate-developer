@@ -1,6 +1,7 @@
 extends SceneTree
 ## Turns the .raw meshes written by asset-src/realism into compressed Godot meshes.
 ##   godot --headless --path godot -s res://tools/realism/pack_meshes.gd -- <raw dir> <res:// folder> [name,name]
+## Afterwards tools/realism/squeeze.gd makes the files about 40 percent smaller.
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var from: String = args[0]

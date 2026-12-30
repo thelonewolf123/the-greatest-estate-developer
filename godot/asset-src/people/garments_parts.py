@@ -319,6 +319,8 @@ def head_box(b):
 
 def lathe(b, prof, reg, centre, rx, rz, tilt=0., k=28, th=.0025, wob=None, W=None, rings_=None, flip=False, wear=.4, smooth_top=True, flat=False, edge=None, **kw):
     """Turned shape on the head: profile of (radius factor, height in metres), brim to crown."""
+    if not hasattr(b, "brim"):                                                  # where the hat closes on the head: hair above this line stays under it. (height over the eyes, rise per metre forward)
+        eye = b.p.J[INDEX["eye_L"]]; band = next((h for f, h in prof if f <= 1.035), prof[0][1]); sl = -np.sin(np.radians(tilt)); b.brim = [float(centre[1] + band - eye[1] + sl * (eye[2] - centre[2])), float(sl)]
     b.headgear = getattr(b, "headgear", "hat"); a = np.linspace(0, 2 * np.pi, k, endpoint=False); R = rot([1, 0, 0], tilt); w = np.zeros(len(b.J)); w[INDEX["head"]] = 1; w = w if W is None else W; G = []
     for i, (r, y) in enumerate(prof): e = np.stack([np.sin(a) * rx * r, np.full(k, y, float), np.cos(a) * rz * r], 1); e = e if wob is None else wob(a, i / (len(prof) - 1), e); G.append(e)
     G = np.array(G) @ R.T + centre; o = np.stack([np.sin(a), 0 * a + .35, np.cos(a)], 1) @ R.T; b.slab(G, reg, w, N_=np.tile(o, (len(prof), 1, 1)), th=th, closed=True, wear=wear, edge=edge if edge is not None else 0 if prof[-1][0] < .3 else None, **kw)

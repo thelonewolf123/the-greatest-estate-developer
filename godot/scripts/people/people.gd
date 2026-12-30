@@ -169,7 +169,7 @@ static func look(id: String) -> Dictionary:
 	var made := stand_in(e.parts)
 	var b: Dictionary = parts()[made[0]]
 	var h: Dictionary = parts()[made[1]]
-	var out := {"headgear": b.get("headgear", ""), "cloth": made[0], "regions": b.regions, "Cloth": b.Cloth, "crowd": e.get("crowd", false)}
+	var out := {"headgear": b.get("headgear", ""), "brim": b.get("brim", []), "cloth": made[0], "regions": b.regions, "Cloth": b.Cloth, "crowd": e.get("crowd", false)}
 	for k in ["Skin", "Eye", "Hair", "Beard", "Brow"]:
 		out[k] = (h[k] as Dictionary).merged(e.get(k, {}), true)
 	if e.has("dye"): out.dye = e.dye
@@ -224,6 +224,8 @@ static func material(id: String, surface: String) -> Material:
 			soft.shader = load(DIR + "hair_soft.gdshader")
 			_hair(soft, e.Hair if surface == "HairMain" else e.Beard)
 			for x: ShaderMaterial in [m, soft]: x.set_shader_parameter("on_face", 1.0 if surface == "HairBeard" else 0.0); x.set_shader_parameter("cut", .92 if surface == "HairBeard" else .8)
+			if surface == "HairMain" and not (e.get("brim", []) as Array).is_empty():
+				for x: ShaderMaterial in [m, soft]: x.set_shader_parameter("hat", Vector2(e.brim[0], e.brim[1]))
 			if not e.get("crowd", false): m.next_pass = soft
 		"HairBrow", "HairLash":
 			m.shader = load(DIR + "hair_soft.gdshader")

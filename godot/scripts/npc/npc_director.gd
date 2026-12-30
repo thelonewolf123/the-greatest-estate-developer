@@ -79,6 +79,8 @@ func _apply_placement(npc: NPC) -> void:
 		home.y = float(entry.y)
 	else:
 		home = _clear(home)
+	home = Ways.room(home, 3.5, npc)          # beside the table, not in it
+	if not entry.has("y"):
 		_taken.append(home)
 	var routine: Array = []
 	var routine_value = entry.get("routine", [])
@@ -92,13 +94,13 @@ func _apply_placement(npc: NPC) -> void:
 
 	var first := not _placed.has(npc.npc_id)
 	if first:
-		npc.global_position = home
+		npc.put(home)
 		_placed[npc.npc_id] = true
 		return
 
 	var far := npc.global_position.distance_to(home) > 30.0
 	if far and not npc.escort and not _player_near(npc.global_position, home):
-		npc.global_position = home
+		npc.put(home)
 
 
 ## The last appearance whose quest has begun and whose skip_unless flag is set.

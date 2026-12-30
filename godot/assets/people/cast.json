@@ -763,6 +763,9 @@
   }
  },
  "baron": {
+  "motions": {
+   "Idle": "Listen"
+  },
   "rest": "warm",
   "height": 1.78,
   "male": true,
@@ -1002,9 +1005,6 @@
    "colour": "#3f3933",
    "tips": "#4b443d",
    "thin": 0.78
-  },
-  "motions": {
-   "Idle": "Listen"
   }
  },
  "baroness": {
@@ -2214,6 +2214,10 @@
   "frame": "man",
   "height": 1.76,
   "headgear": "hat",
+  "brim": [
+   0.0342,
+   0.0523
+  ],
   "regions": [
    "gambeson",
    "metal",
@@ -2658,6 +2662,10 @@
   "frame": "man",
   "height": 1.76,
   "headgear": "hat",
+  "brim": [
+   0.0728,
+   0.0872
+  ],
   "regions": [
    "coat",
    "cravat",
@@ -3546,6 +3554,10 @@
   "frame": "stout",
   "height": 1.72,
   "headgear": "hat",
+  "brim": [
+   0.0582,
+   0.1045
+  ],
   "regions": [
    "coat",
    "facing",
@@ -4640,9 +4652,9 @@
     ]
    ],
    "lining": [
-    0.2902,
-    0.2275,
-    0.1882,
+    0.5412,
+    0.502,
+    0.4157,
     1.0
    ]
   }
@@ -5304,9 +5316,9 @@
     ]
    ],
    "lining": [
-    0.2902,
-    0.2275,
-    0.1882,
+    0.5412,
+    0.502,
+    0.4157,
     1.0
    ]
   }

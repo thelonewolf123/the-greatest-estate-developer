@@ -98,7 +98,8 @@ func build(look: Array, child := false, key := "") -> void:
 	if kind == "man": fix.body = "man_tradesman" if "apron" in extras else "man_labourer"
 	if kind == "stout": fix.body = "stout_tradesman" if "apron" in extras or "cap" in extras else "stout_merchant"
 	if kind == "man": fix.head = ["m2", "m4"][absi(hash(key)) % 2] if "beard" in extras else ["m1", "m3", "m5"][absi(hash(key)) % 3]
-	if key == "sister": model.setup("sister", float(look[0]))
+	if key in ["baron", "baroness"]: model.setup(key, 0.0)
+	elif key == "sister": model.setup("sister", float(look[0]))
 	elif key == "harl": model.setup("smith", float(look[0]))
 	else: model.setup(People.passerby(absi(hash(key + str(look[1]))) % 9973, kind, fix), 0.0)
 	skeleton = model.figure.skeleton

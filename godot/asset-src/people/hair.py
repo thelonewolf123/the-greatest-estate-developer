@@ -700,10 +700,12 @@ def beard(person, style="full", seed=1, budget=1.):
         d[lip] = np.stack([np.sign(p[lip, 0]) * np.clip(np.abs(p[lip, 0]) * 60, .25, 1.4), -np.ones(lip.sum()) * .8, .25 * np.ones(lip.sum())], 1); return d
     roots = []; small = {"full": 1, "goatee": .42, "moustache": .22}[area]; full = area != "moustache"
     def lay(cnt, inset, L, lift, wd, cells, seg, shade, up, gather, even=None, back=0., hold=.3, jitter=.0012):
-        p, nn, ref = H.scatter(max(8, int(cnt * budget * small)), lambda q: step(beard_d(q, area), inset, inset + .006) * (q[:, 1] > 1.50) * (.62 + .38 * ((q[:, 1] > 1.570) & (np.abs(q[:, 0]) < .040))), r); ck = step(beard_d(ref, area), 0, .02); lip = (ref[:, 1] > 1.572) & (ref[:, 2] > .13)
+        p, nn, ref = H.scatter(max(8, int(cnt * budget * small)), lambda q: step(beard_d(q, area), inset, inset + .006) * (q[:, 1] > 1.50) * np.where((q[:, 1] > 1.572) & (q[:, 2] > .13), .55 if even else 1.7, .62), r); ck = step(beard_d(ref, area), 0, .02); lip = (ref[:, 1] > 1.572) & (ref[:, 2] > .13)
         ln = L(ref, ck) * r.uniform(.78, 1.22, len(p)); ln = np.where(lip, np.minimum(ln, .012 if full else .016), ln); p0 = p - norm(tangent(H, p, f(p, 0))) * ln[:, None] * back
         P = grow(H, p0, nn, ln, f, lift(ref, ck) * np.where(lip, .35, 1.), steps=16, rise=.010, up=up * (1. if full and area == "full" else .5), gravity=lambda s: .1 + .4 * s, cling=hold, keep=.0010); P, _ = locks(P, 60, gather, r); P = fray(P, jitter, r)
-        roots.append((p, P)); G.ribbons(clear(H, P, .0010), np.where(lip, np.minimum(wd, .0085), wd), cells, seg=seg, layer=shade, twist=.12 if even else .3, even=even, puff=.1 if even else .4, taper=0. if even else .2)
+        P = clear(H, P, .0010)
+        for m, w_, cs, ev in ((~lip, wd, cells, even), (lip, min(wd, .0052), ("fine", "loose1", "wisp1", "short1"), None)):               # lip hairs are fine and lie flat: broad cards there look like beads
+            if m.any(): roots.append((p[m], P[m])); G.ribbons(P[m], w_, cs, seg=seg if ev is not None or not m is lip else 3, layer=shade, twist=.12 if even else .3, even=ev, puff=.1 if even else .4, taper=0. if ev else .2)
     for k, h in enumerate((.0010, .0026, .0044)): lay(120, -.001 + .0008 * k, lambda q, c: np.full(len(q), .022), lambda q, c: h * (.5 + .5 * c), .021, ("beard0", "beard1", "beard1"), 2, .85, .1, .0, even=.45, back=.30, hold=.9)
     bulk = b["bulk"]; mid = lambda q, c: .009 + (long - .008) * (.35 + .65 * chin(q)) * (.45 + .55 * c)
     if long > .015:

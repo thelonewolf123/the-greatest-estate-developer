@@ -15,11 +15,7 @@ const FAR := 430.0
 var frame := Transform3D.IDENTITY
 var solids := StaticBody3D.new()
 var lids := StaticBody3D.new()                ## ceilings that only the camera minds
-var walkers: Array = []
-var elapsed := 0.0
-## The open-world slice starts with mud streets, dark lanterns and its own
-## townspeople; OpenTown switches these.
-var crowd := true
+## The open-world slice starts with mud streets and dark lanterns; OpenTown switches these.
 var street_mats: Array[ShaderMaterial] = []   ## [Market Street and square, every other street]
 var street_lamps: Array[OmniLight3D] = []
 var lantern_views: Array = []                 ## per street lamp: [lit, dark]
@@ -47,6 +43,7 @@ func _ready() -> void:
 	add_child(TownDressing.new())
 	add_child(TribeDressing.new())
 	add_child(LandDressing.new())
+	_rest()
 
 
 # --- collision ----------------------------------------------------------------
@@ -58,6 +55,18 @@ func _solid(p: Vector3, size: Vector3, pitch := 0.0, body: StaticBody3D = solids
 	col.shape = box
 	col.transform = frame*Transform3D(Basis(Vector3.RIGHT,pitch),p)
 	body.add_child(col)
+
+
+## Whatever else one can see but would walk through (door posts, stools, stall legs, counters' ends):
+## boxes found by tools/realism/solids.tscn, [x, y, z, width, height, depth], in bodies of 48 m.
+func _rest() -> void:
+	var list: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/solids.json"))
+	var tiles := {}
+	for b: Array in list:
+		var k := Vector2i(floori(b[0] / 48.0), floori(b[2] / 48.0))
+		if not tiles.has(k): tiles[k] = StaticBody3D.new()
+		_solid(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), 0.0, tiles[k])
+	for body: StaticBody3D in tiles.values(): add_child(body)
 
 
 ## A lamp for people and loose things. The rooms themselves carry their light baked in.
@@ -367,41 +376,8 @@ func _streets() -> void:
 
 
 func _residents() -> void:
-	# Market extras never consume estate jobs, block entrances or affect saves.
-	for route in [[-51,73,-51,21],[-45,28,-45,79],[-50,19,-50,35],[-40,25,14,25],[-24,-61,-24,19],[20,17,20,-75],[25,-74,25,12],[-55,18,-55,18],[-41,46,-41,46],[-48,-3.9,-48,-3.9],[24,-102,24,-102],[-290,-129,-266,-129]]:
-		var actor := CreatureModel.new()
-		add_child(actor)
-		var n := walkers.size()
-		# Each resident gets their own face, hair and clothes (People).
-		actor.setup(People.passerby(n), 0.0)
-		var y := 9.0 if route[0]<-200 else 6.0
-		var a := Vector3(route[0],y,route[1])
-		var b := Vector3(route[2],y,route[3])
-		actor.position = a
-		actor.play("Idle" if a==b else "Walk")
-		walkers.append([actor,a,b])
-
-
-func _process(delta: float) -> void:
-	elapsed += delta
-	for i in walkers.size():
-		var row: Array = walkers[i]
-		var actor := row[0] as CreatureModel
-		var a: Vector3 = row[1]
-		var b: Vector3 = row[2]
-		if a!=b:
-			var leg := fposmod(elapsed*1.38/a.distance_to(b)+i*.37+.22,2.0)
-			actor.position = a.lerp(b,1.0-absf(leg-1.0))
-			var dir := b-a if leg<1 else a-b
-			actor.rotation.y = atan2(dir.x,dir.z)
-		var cam := get_viewport().get_camera_3d()
-		if cam:
-			var hour := Sim.world.clock.hour() if Sim.world else 12
-			var on_duty := (hour>=7 and hour<18) if i in [7,8] else (hour>=6 and hour<22)
-			if i==9: on_duty = hour>=6 or hour<2
-			if i==10: on_duty = true
-			actor.visible = crowd and on_duty and actor.position.distance_squared_to(cam.global_position)<3600
-			actor.set_paused(not actor.visible)
+	# The market's people never consume estate jobs or affect saves.
+	add_child(Crowd.new())
 
 
 # --- the mine -----------------------------------------------------------------------

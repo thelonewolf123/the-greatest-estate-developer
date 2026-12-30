@@ -201,7 +201,7 @@ def build_body(id, out=OUT):
     for q in o["prims"]: p.add("Clothes", q)
     for sd in "LR": p.J[INDEX[f"eye_{sd}"]] = p.v[np.unique(p.q[p.g == f"helper-{sd.lower()}-eye"])].mean(0)
     tris = p.save(f"{out}/{id}.glb", id); print(f"{id:22s} {tris:6d} tris {os.path.getsize(f'{out}/{id}.glb') / 1024:6.0f} KB  {time.time() - t0:4.0f} s", flush=True)
-    return id, dict(part="body", frame=s["frame"], height=FRAMES[s["frame"]]["height"], headgear=o["headgear"] or "", regions=o["regions"], Cloth=dict(o["params"]))
+    return id, dict(part="body", frame=s["frame"], height=FRAMES[s["frame"]]["height"], headgear=o["headgear"] or "", **({"brim": o["brim"]} if o.get("brim") and o["headgear"] == "hat" else {}), regions=o["regions"], Cloth=dict(o["params"]))
 
 
 def build_head(id, out=OUT):

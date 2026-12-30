@@ -31,8 +31,7 @@ class Actor:
 	var face := INF              ## yaw to hold at the goal
 	var anim := "Idle"
 	var spot := ""
-	var path := PackedVector3Array()
-	var step := 0
+	var feet: Ways.Walker
 	var bubble_left := 0.0
 	var shy := 0.0               ## seconds left turned away from Lloyd
 	var hop := 0.0
@@ -76,6 +75,7 @@ func _add(key: String) -> void:
 	a.use.position.y = .2
 	a.add_child(a.use)
 	a.use.interacted.connect(func(_p: Node3D) -> void: talked.emit(key))
+	a.feet = Ways.join(a, .3, true)
 	actors[key] = a
 
 
@@ -239,6 +239,9 @@ func _assign(a: Actor, spot: String) -> void:
 				a.goal = building(int(f.home)) * Vector3(0, 0, 8)
 	if a.key == "grummet" and spot == "work" and state().flags.has("bed_carry"):
 		a.goal = Vector3(12.1, 9.6, -99.2)
+	a.feet.claim = Vector3.INF
+	a.goal = Ways.room(a.goal, 4.0, a)           # beside the table or the stall, not in it
+	a.feet.claim = a.goal
 	a.body.hold(tool)
 
 
@@ -254,9 +257,8 @@ func send(key: String, spot: String) -> void:
 
 func place(key: String, at: Vector3, yaw := 0.0) -> void:
 	var a: Actor = actors[key]
-	a.global_position = at
+	a.feet.put(Ways.room(at, 1.6, a))
 	a.rotation.y = yaw
-	a.path = PackedVector3Array()
 
 
 func refresh() -> void:
@@ -279,8 +281,6 @@ func _process(delta: float) -> void:
 			var a: Actor = actors[key]
 			if spot != a.spot or fresh or spot.begins_with("site_"):
 				_assign(a, spot)
-				a.path = PackedVector3Array()
-				a.step = 0
 		if not _placed:             # the day is already under way when a save is loaded
 			_placed = true
 			for key in actors:
@@ -298,7 +298,8 @@ func _tick(a: Actor, me: Vector3, walk_delta: float, delta: float) -> void:
 	a.visible = d < NEAR and not asleep
 	a.use.enabled = a.visible
 	if d > NEAR and a.goal.distance_to(me) > NEAR:
-		a.global_position = a.goal if a.goal.y > 9.0 else _ground(a.goal)
+		var at := a.goal if a.goal.y > 9.0 else _ground(a.goal)
+		if a.global_position.distance_to(at) > .3 or not a.feet.stands: a.feet.put(at)
 		if a.face != INF: a.rotation.y = a.face
 		a.body.pause(true)
 		return
@@ -308,15 +309,16 @@ func _tick(a: Actor, me: Vector3, walk_delta: float, delta: float) -> void:
 		a.bubble_left -= delta
 		if a.bubble_left <= 0.0: a.bubble.visible = false
 	if d < 14.0 and (a.key == speaking or a.key == listening):
-		a.path = PackedVector3Array()
+		if not a.feet.stands: a.feet.halt()
 		a.rotation.y = lerp_angle(a.rotation.y, atan2(me.x - a.global_position.x, me.z - a.global_position.z), 1.0 - exp(-6.0 * delta))
 		a.body.play(["Talk", "Idle"] if a.key == speaking else ["Idle"])
 		return
 	var flat := Vector2(a.goal.x - a.global_position.x, a.goal.z - a.global_position.z)
-	if flat.length() > .25:
+	if flat.length() > (.25 if not a.feet.stands else .5):
 		_walk(a, walk_delta)
 	else:
-		if a.path.size(): a.path = PackedVector3Array()
+		if not a.feet.stands: a.feet.halt()
+		a.global_position = a.feet.make_way(delta)
 		if a.shy > 0.0: a.shy -= delta
 		var yaw := a.face
 		if d < 3.4 and absf(me.y - a.global_position.y) < 1.5 and not a.anim == "Work":
@@ -347,29 +349,21 @@ func _ground(p: Vector3) -> Vector3:
 
 
 func _walk(a: Actor, delta: float) -> void:
-	if a.path.is_empty():
-		a.path = OpenRoute.find(a.global_position, a.goal)
-		a.step = 0
-	while a.step < a.path.size() - 1 and Vector2(a.path[a.step].x - a.global_position.x, a.path[a.step].z - a.global_position.z).length() < .45:
-		a.step += 1
-	var to := a.path[a.step]
-	var dir := Vector3(to.x - a.global_position.x, 0, to.z - a.global_position.z)
 	var pace := PACE
-	var player: Vector3 = Game.player.global_position
-	var near := a.global_position.distance_to(player)
-	# People who dislike Lloyd hurry past; everyone steps round him.
-	if near < 7.0 and OpenRules.opinion(state(), a.key) < -25.0: pace *= 1.7
-	if near < 1.3:
-		var away := (a.global_position - player) * Vector3(1, 0, 1)
-		dir += away.normalized().rotated(Vector3.UP, .9) * 1.2
-	if dir.length() > .01:
-		var stepv := dir.normalized() * minf(pace * delta, maxf(dir.length(), .01))
-		var next := _ground(a.global_position + stepv)
-		if absf(to.y - next.y) > .8 or absf(a.global_position.y - next.y) > .8:     # stairs and upper floors
-			next.y = lerpf(a.global_position.y, to.y, minf(1.0, stepv.length() / maxf(Vector2(to.x - a.global_position.x, to.z - a.global_position.z).length(), .05)))
-		a.global_position = next
-		a.rotation.y = lerp_angle(a.rotation.y, atan2(dir.x, dir.z), minf(1.0, 8.0 * delta))
-	a.body.play("Run" if pace > 2.0 else "Walk")
+	# People who dislike Lloyd hurry past.
+	if a.global_position.distance_to(Game.player.global_position) < 7.0 and OpenRules.opinion(state(), a.key) < -25.0: pace *= 1.7
+	var was := a.global_position
+	var next := _ground(a.feet.step(a.goal, pace, delta))
+	var to := a.feet.aim()
+	if absf(to.y - next.y) > .8 or absf(was.y - next.y) > .8:     # stairs and upper floors
+		next.y = lerpf(was.y, to.y, minf(1.0, Vector2(next.x - was.x, next.z - was.z).length() / maxf(Vector2(to.x - was.x, to.z - was.z).length(), .05)))
+	a.global_position = next
+	var v := a.feet.vel
+	if v.length() < (.22 if a.body.model.current in ["Walk", "Run"] else .3):
+		a.body.play([a.anim if a.feet.there else "Idle", "Idle"])
+		return
+	a.rotation.y = lerp_angle(a.rotation.y, atan2(v.x, v.z), minf(1.0, 8.0 * delta))
+	a.body.play("Run" if v.length() > 2.0 else "Walk")
 
 
 # --- what people say as he goes by ---------------------------------------------------
