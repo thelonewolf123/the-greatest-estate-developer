@@ -815,9 +815,43 @@ func _refresh_journal() -> void:
 		completed += 1
 	if completed == 0:
 		_journal_quests.add_child(_label("No quests completed yet.", 18, SUBTLE))
+	_ledger_rows()
 
 	if _journal_people.visible: _refresh_people()
 	_update_map()
+
+
+## Lloyd's ledger in the novel: who wants him, what for, where, what it pays and what's next.
+func _ledger_rows() -> void:
+	var ledger := get_tree().get_first_node_in_group("novel_ledger")
+	if ledger == null:
+		return
+	var rows: Array = ledger.call("rows")
+	var done: int = ledger.call("done_count")
+	_journal_done.text = "Completed quests"
+	_journal_done.add_theme_color_override("font_color", ACCENT)
+	if rows.is_empty() and done == 0:
+		return
+	# Open jobs go first, where the page opens; the chapter's finished quests follow.
+	var added: Array[Control] = []
+	_journal_done.text = "Lloyd’s ledger"
+	_journal_done.add_theme_color_override("font_color", Color("#7fe0d0"))
+	if rows.is_empty():
+		added.append(_label("Nobody is waiting on you. %d job%s done." % [done, "" if done == 1 else "s"], 16, SUBTLE))
+	for r in rows:
+		var title := _label("%s  ·  %s, %s" % [r.title, r.who, r.where], 17, TEXT)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		added.append(title)
+		var body := _label("%s\nPays: %s\n%s" % [r.need, r.pays, r.next], 15, SUBTLE)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		added.append(body)
+	if done > 0 and not rows.is_empty():
+		added.append(_label("%d job%s done." % [done, "" if done == 1 else "s"], 15, SUBTLE))
+	var then := _label("Completed quests", 18, ACCENT)
+	added.append(then)
+	for k in added.size():
+		_journal_quests.add_child(added[k])
+		_journal_quests.move_child(added[k], k)
 
 
 func _show_city() -> void:

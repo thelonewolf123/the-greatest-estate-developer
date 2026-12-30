@@ -177,7 +177,12 @@ func _stage(lines: Array, quest: Dictionary, part: String, on_done: Callable) ->
 		_:
 			_staged = {"lines": lines, "quest": quest, "part": part, "on_done": on_done,
 				"anchor": anchor, "anchor_id": (anchor as NPC).npc_id if anchor is NPC else ""}
-			if anchor is NPC:
+			if anchor is NPC and _walks_along(anchor as NPC, part):
+				# He is at Lloyd's side already: the scene waits for the place, not for him.
+				var waiting := quest.duplicate()
+				waiting["objective"] = "Go to %s with %s" % [_place_label(str(quest.get("at", ""))), (anchor as NPC).display_name]
+				Events.objective_changed.emit(waiting)
+			elif anchor is NPC:
 				var npc := anchor as NPC
 				npc.set_story_cue(true)
 				var waiting := quest.duplicate()
@@ -245,7 +250,10 @@ func _tick_staged() -> void:
 		anchor = _scene_anchor(Data.resolve_lines(_staged.get("lines", [])))
 		_staged["anchor"] = anchor
 	var node := anchor as Node3D
-	if node is NPC:
+	if node is NPC and _walks_along(node as NPC, str(_staged.get("part", ""))):
+		if not _player_within((node as NPC).home, TALK_RANGE * 1.5):
+			return
+	elif node is NPC:
 		if not _player_within(node.global_position, TALK_RANGE):
 			return
 	elif node != null:
@@ -322,6 +330,24 @@ func _calm(anchor: Node3D) -> bool:
 func _subtitles_busy() -> bool:
 	var sub := get_tree().get_first_node_in_group("subtitles")
 	return sub != null and sub.has_method("is_busy") and bool(sub.call("is_busy"))
+
+
+## An opening scene with someone who walks with Lloyd (Javier) waits for the
+## chapter's place; the two of them arrive together.
+func _walks_along(npc: NPC, part: String) -> bool:
+	return npc.escort and part == "intro"
+
+
+func _place_label(key: String) -> String:
+	return str((Data.places.get(key, {}) as Dictionary).get("name", key))
+
+
+## Where the waiting scene wants Lloyd: beside its person, or at the chapter's place.
+func staged_point() -> Vector3:
+	var anchor := staged_anchor()
+	if anchor is NPC and _walks_along(anchor as NPC, str(_staged.get("part", ""))):
+		return (anchor as NPC).home
+	return anchor.global_position if anchor != null else Vector3.INF
 
 
 ## Whoever the waiting scene is waiting beside (null if nobody, or none waits).
@@ -948,7 +974,7 @@ func marker() -> Vector3:
 	# A scene waits for Lloyd beside someone: point at them.
 	var anchor := staged_anchor()
 	if anchor != null:
-		return anchor.global_position
+		return staged_point()
 
 	match str(quest.get("type", "")):
 		"talk":

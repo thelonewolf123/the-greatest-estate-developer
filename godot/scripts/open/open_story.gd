@@ -347,10 +347,12 @@ func open_site(w: String) -> void:
 
 
 func _family_table() -> void:
-	folk.send("pell", "@24.6,-97.4,-1.6")
+	# In the aisle between the two long tables (benches end at x 19.8 and 24.2), facing
+	# each other across it: nobody stands in a table or on a bench.
+	folk.send("pell", "@23.4,-97.4,-1.6")
 	folk.send("baron", "@20.6,-98.6,1.2")
-	folk.send("baroness", "@20.4,-96.6,1.7")
-	if str(st().step) != "wake": folk.send("grummet", "@26.4,-95.4,-1.8")
+	folk.send("baroness", "@20.5,-96.6,1.7")
+	if str(st().step) != "wake": folk.send("grummet", "@23.3,-95.0,-1.8")
 
 
 func _thing(at: Vector3, prompt: String, cb: Callable, hold := 0.0, radius := 2.1) -> Interactable:
