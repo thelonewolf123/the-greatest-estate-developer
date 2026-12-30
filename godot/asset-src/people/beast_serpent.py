@@ -132,7 +132,7 @@ def blink(P, a):
 def tongue(P, o): P.scale("tongue", 1, 1, .02 + .98 * o); P.t[RIG.ix["tongue"]] = (0, 0, -.16 * (1 - o)); return P
 def coil(top=1.02, fwd=.34, sway=0., breath=0., turns=1.45, tight=.95):
     """Heaped on the ground: one loop outside, the next lying on it, and the front rising out of the middle in an S."""
-    g = np.linspace(0, 1, 60); a = 2 * np.pi * turns * g + .75; r = (.60 - .23 * smooth(.25, 1, g)) * tight; ring = np.stack([r * np.sin(a), .18 + .27 * smooth(.40, .72, g) + breath * .006 * g, -.42 + r * np.cos(a)], 1)
+    g = np.linspace(0, 1, 60); a = 2 * np.pi * turns * g + .75; r = (.60 - .23 * smooth(.25, 1, g)) * tight; ring = np.stack([r * np.sin(a), .17 + .25 * smooth(.60, .98, g) + breath * .006 * g, -.42 + r * np.cos(a)], 1)
     tail = np.stack([np.linspace(1.02, .62, 6), np.full(6, .07) + np.linspace(0, .08, 6), np.linspace(.62, .16, 6)], 1); e = ring[-1]; neck = [(e[0] * .75, .60 + breath * .01, e[2] + .10), (e[0] * .3 + sway * .3, .78, -.44), (sway * .7, top - .07, -.10 + fwd * .2), (sway, top, fwd)]
     return spline(np.concatenate([tail[:-1], ring[3:], neck])[::-1], 900)
 def along(c): s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); ex = norm(c[-1] - c[-2]); return lambda d: np.stack([np.interp(d, s, c[:, k]) for k in range(3)], -1) + np.maximum(0, d - s[-1])[:, None] * ex
@@ -149,7 +149,7 @@ def chew(u, bites=4):
     for i in range(6): w = np.exp(-((u * 9 - 1.5 - i) / .8) ** 2); n = f"s{NB-1-i}"; P.scale(n, 1 + .16 * w, 1 + .16 * w, 1); m = f"s{NB-i}" if i else "head"; P.scale(m, 1 / (1 + .16 * w), 1 / (1 + .16 * w), 1)
     return P
 def sleep(u):
-    b = S(u); g = np.linspace(0, 1, 60); a = 2 * np.pi * 1.52 * g; r = .66 - .26 * smooth(.25, 1, g); ring = np.stack([r * np.sin(a + .4), .18 + .26 * smooth(.42, .72, g), r * np.cos(a + .4) - .10], 1); tail = np.array([(1.15, .07, -.35), (.85, .09, .25)]); c = spline(np.concatenate([tail, ring[3:], [(.10, .66 + .008 * b, .18), (.16, .60 + .010 * b, .46)]])[::-1]); P = lay(along(c), (.35, -.16, 1), (.10, 1, 0)); blink(P, 1); tongue(P, 0); P.rot("jaw", x=.8 + .8 * b)
+    b = S(u); g = np.linspace(0, 1, 60); a = 2 * np.pi * 1.52 * g; r = .66 - .26 * smooth(.25, 1, g); ring = np.stack([r * np.sin(a + .4), .17 + .25 * smooth(.58, .96, g), r * np.cos(a + .4) - .10], 1); tail = np.array([(1.15, .07, -.35), (.85, .09, .25)]); c = spline(np.concatenate([tail, ring[3:], [(.10, .66 + .008 * b, .18), (.16, .60 + .010 * b, .46)]])[::-1]); P = lay(along(c), (.35, -.16, 1), (.10, 1, 0)); blink(P, 1); tongue(P, 0); P.rot("jaw", x=.8 + .8 * b)
     for i in range(4, NB - 1, 3): P.scale(f"s{i}", 1 + .03 * b, 1 + .03 * b, 1); P.scale(f"s{i+1}", 1 / (1 + .03 * b), 1 / (1 + .03 * b), 1)
     return P
 def happy(u):
@@ -169,7 +169,7 @@ def build(size=1024):
     s = Serpent(size); col, rel = paint(s); save_webp("ore_serpent.webp", s.image(col), 84); save_webp("ore_serpent_n.webp", s.image(rel), 80); i = np.argmin(np.linalg.norm(s.co - EYE - V(.0, .01, -ER * 2.3), axis=1)); A = ao_field(s.body, s.co, s.n_co, .14); c = np.stack([A, 0 * A, 0 * A, fbm(s.co, 1.7, 3)], 1)
     p = {"mat": "Hide", "pos": s.co, "nrm": s.n_co, "uv": s.uvp, "tan": np.concatenate([s.flow, np.ones((len(s.co), 1), F)], 1), "tri": s.tri, "W": s.W, "col": c}; w = Writer("OreSerpent"); w.rig(RIG); eye, lid, tg, bell, rib = extras(s.uvp[i]); w.mesh("Body", [join(p, flip(p, RIG), lid), join(s.mouth()), eye, tg, bell, rib])
     w.clips([(n, sec, fn, 15) for n, sec, fn in (("Idle", 6., idle), ("Walk", 1.6, crawl), ("Dig", 3.6, chew), ("Sleep", 5., sleep), ("Happy", 1.8, happy))])
-    w.save(OUT + "ore_serpent.glb"); print("ore_serpent.glb", os.path.getsize(OUT + "ore_serpent.glb") // 1024, "KB")
+    w.save(out("ore_serpent.glb")); print("ore_serpent.glb", os.path.getsize(out("ore_serpent.glb")) // 1024, "KB")
 
 
 if __name__ == "__main__": build(512 if "quick" in sys.argv else 1024)

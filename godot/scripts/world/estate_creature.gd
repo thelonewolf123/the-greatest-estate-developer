@@ -30,6 +30,9 @@ var _dead := false
 func build(id: String) -> void:
 	species = id
 	var kind: String = MODELS.get(id, "ore_serpent")
+	if People.file(kind + ".glb") == "":            # still on its way (scripts/core/extra_packs.gd): it walks on as soon as it lands
+		if ExtraPacks.instance() != null: ExtraPacks.instance().pack_loaded.connect(func(_pack: String): if animal == null: build(id), CONNECT_ONE_SHOT)
+		return
 	animal = Animal.new()
 	add_child(animal)
 	animal.setup(kind)

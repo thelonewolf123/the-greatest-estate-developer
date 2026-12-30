@@ -200,8 +200,8 @@ static func material(id: String, surface: String) -> Material:
 		"Skin":
 			var skin: Dictionary = e.Skin
 			m.shader = load(DIR + "skin.gdshader")
-			m.set_shader_parameter("albedo_tex", load(DIR + "skin_%s.webp" % skin.skin))
-			m.set_shader_parameter("relief_tex", load(DIR + "skin_%s_n.webp" % skin.skin))
+			m.set_shader_parameter("albedo_tex", load(file("skin_%s.webp" % skin.skin)))
+			m.set_shader_parameter("relief_tex", load(file("skin_%s_n.webp" % skin.skin)))
 			if surface == "Skin" and e.get("headgear", "") != "": m.set_shader_parameter("tuck", .009)
 			_put(m, skin, ["skin"])
 		"Eye":

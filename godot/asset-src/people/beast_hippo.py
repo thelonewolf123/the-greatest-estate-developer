@@ -102,7 +102,7 @@ def build(size=1024, tris=3800, h=.0075):
     i = np.argmin(np.linalg.norm(s.co - V(.045, .768, .47), axis=1)); uv = s.uvt.reshape(-1, 2)[np.nonzero(s.tri.reshape(-1) == i)[0][0]]; c = np.stack([ao_field(b, s.co, s.n_co, .13, -.01), 0 * s.lean, 0 * s.lean, fbm(s.co + 3, 4, 3)], 1)
     w = Writer("PoolHippo"); w.rig(RIG); eye, lid, wh, br, na = extras(uv); w.mesh("Body", [join(s.prim("Hide", c), lid), eye, wh, br, na])
     w.clips([(n, sec, fn, 16 if sec > 2 else 30) for n, sec, fn in (("Idle", 6., idle), ("Walk", 1.05, lambda u: gait(u, .24, .055, .64, .008, {"hand": .75, "foot": 0.})), ("Run", .52, lambda u: gait(u, .34, .085, .48, .018, {"hand": .5, "foot": 0.})), ("Eat", 4., drink), ("Sleep", 4.5, sleep), ("Happy", 1.1, happy))])
-    w.save(OUT + "pool_hippo.glb"); print("pool_hippo.glb", os.path.getsize(OUT + "pool_hippo.glb") // 1024, "KB")
+    w.save(out("pool_hippo.glb")); print("pool_hippo.glb", os.path.getsize(out("pool_hippo.glb")) // 1024, "KB")
 
 
 if __name__ == "__main__": build(512 if "quick" in sys.argv else 1024)

@@ -63,12 +63,12 @@ func _process(delta: float) -> void:
 	_under.scale = Vector3(f.x, 1.0, f.y) / .875
 
 
-static func texture(file: String) -> Texture2D: return load(DIR + file)
+static func texture(file: String) -> Texture2D: return load(People.file(file))
 
 
 func setup(id: String) -> Node3D:
 	species = id
-	model = (load(DIR + id + ".glb") as PackedScene).instantiate()
+	model = (load(People.file(id + ".glb")) as PackedScene).instantiate()
 	dress(model)
 	return self
 

@@ -230,8 +230,8 @@ def looks(s, bald):
 
 
 # Who only turns up in later chapters: exported as a pack of their own (tools/export_web.sh), so the title comes up sooner.
-LATER = {"body_" + b for b in ("man_guard", "man_knight", "man_lender", "man_ruperlan", "man_lacona", "stout_merchant", "oldman_elder", "woman_sister", "orc_orc")} | \
-        {"head_" + h for h in ("bayern", "ulrich", "neumann", "curno", "shylo", "mitrosh", "lacona", "ruperlan", "tordes", "clerk", "smith", "arosh", "akush", "orc", "m2", "m4", "e1", "e2", "w4", "k2")}
+LATER = {"body_" + b for b in ("man_guard", "man_knight", "man_lender", "man_ruperlan", "man_lacona", "stout_merchant", "oldman_elder", "woman_sister", "orc_orc", "stout_tradesman", "oldman_tradesman", "oldwoman_goodwife", "woman_worker_f", "child_child")} | \
+        {"head_" + h for h in ("bayern", "ulrich", "neumann", "curno", "shylo", "mitrosh", "lacona", "ruperlan", "tordes", "clerk", "smith", "arosh", "akush", "orc", "m2", "m4", "e1", "e2", "w4", "k2", "m3", "m5", "w3", "g1", "s1", "k1", "publican", "mother")}
 
 
 def build(id, out=OUT):

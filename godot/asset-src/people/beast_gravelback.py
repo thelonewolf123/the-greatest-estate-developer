@@ -125,7 +125,7 @@ def build(size=1024, tris=3300, h=.0135):
     i = np.argmin(np.linalg.norm(s.co - EYE - V(-.02, -.10, -.02), axis=1)); uv = s.uvt.reshape(-1, 2)[np.nonzero(s.tri.reshape(-1) == i)[0][0]]; m = moss_mask(b, s.co, b.grad(s.co, .01)); n1 = b.grad(s.co, .012); A = ao_field(b, s.co, s.n_co, .20, -.02); L = .040 * smooth(.12, .6, m); c = np.stack([A, L / .12, .3 + 0 * A, fbm(s.co + 3, 3, 3)], 1); s.n_co = norm(s.n_co * .5 + n1 * .5); s.n_co[s.edge, 0] = 0; s.n_co = norm(s.n_co); s.flow = norm(s.flow - s.n_co * (s.flow * s.n_co).sum(1, keepdims=True)); green = (L[s.tri] > .010).any(1)
     w = Writer("Gravelback"); w.rig(RIG); eye, lid, claw = extras(uv); w.mesh("Coat", [s.prim("Fur", c, green)]); w.mesh("Body", [join(s.prim("Hide", c, ~green), lid), eye, claw]); print("  moss on", green.sum(), "of", len(green))
     P4 = {"hand": .75, "foot": 0.}; w.clips([(n, sec, fn, 15 if sec > 2 else 30) for n, sec, fn in (("Idle", 5., idle), ("Walk", 1., lambda u: gait(u, .34, .085, .62, .012, P4)), ("Run", .50, lambda u: gait(u, .46, .12, .50, .03, {"hand": .5, "foot": 0.}, 9.)), ("Windup", 1.2, windup), ("Attack", .5, attack), ("HitReact", .45, hit), ("Boulder", 4., boulder), ("Flipped", 1.3, flail), ("Death", .8, lambda u: flail(u, float(smooth(0, .8, u)))))])
-    w.save(OUT + "gravelback.glb"); print("gravelback.glb", os.path.getsize(OUT + "gravelback.glb") // 1024, "KB")
+    w.save(out("gravelback.glb")); print("gravelback.glb", os.path.getsize(out("gravelback.glb")) // 1024, "KB")
 
 
 if __name__ == "__main__": build(512 if "quick" in sys.argv else 1024)
