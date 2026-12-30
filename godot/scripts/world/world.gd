@@ -537,8 +537,8 @@ func _build_lighting() -> void:
 	env.ambient_light_sky_contribution = 0.65
 	env.ambient_light_color = Color("#c1cee6")
 	env.ambient_light_energy = 0.45
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR      # the film curve is in estate_light.gdshaderinc
+	env.tonemap_exposure = 1.0
 	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_light_color = Color("#cfe3f0")
