@@ -6,7 +6,7 @@ extends Node
 const MIX_RATE := 22050.0
 const BUSES := ["Music", "SFX", "Voice", "Ambient"]
 const DEFAULT_LINEAR := {"Music": 0.35, "SFX": 0.85, "Voice": 1.0, "Ambient": 0.4}
-const UI_SFX := ["ui_move", "ui_select"]
+const UI_SFX := ["ui_move", "ui_select", "system", "system_denied", "system_tick", "system_stamp"]
 const VOICE_DIR := "res://assets/voices/"
 const DUCK_DB := -8.0
 
@@ -227,6 +227,10 @@ func _synth_sfx() -> void:
 		"bird_b": _sfx_bird_trill(),
 		"bird_c": _sfx_bird_whistle(),
 		"owl": _sfx_owl(),
+		"system": _sfx_system(),
+		"system_denied": _sfx_system_denied(),
+		"system_tick": _sfx_system_tick(),
+		"system_stamp": _sfx_system_stamp(),
 	}
 
 
@@ -486,6 +490,74 @@ func _sfx_unlock() -> AudioStreamWAV:
 			var lfo := 0.5 + 0.5 * sin(TAU * (3.0 + 0.7 * float(k)) * t)
 			v += sin(TAU * f * t) * lfo * 0.25
 		b[i] = (v + n) * e * 0.5
+	return _to_wav(b)
+
+
+## The System's window chime: two soft rising sine tones with a glassy shimmer.
+func _sfx_system() -> AudioStreamWAV:
+	var dur := 1.1
+	var b := _buffer(dur)
+	var notes := [[0.0, 783.99], [0.12, 1174.66]]   # G5 then D6
+	var sparkle := 0.0
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var v := 0.0
+		for n in notes:
+			var lt: float = t - float(n[0])
+			if lt < 0.0:
+				continue
+			var f: float = n[1]
+			var e := minf(lt / 0.012, 1.0) * exp(-lt * 4.2)
+			# Inharmonic upper partials with a slow beat read as glass.
+			var shimmer := sin(TAU * f * 2.756 * lt) * 0.16 * exp(-lt * 7.0) * (0.6 + 0.4 * sin(TAU * 7.0 * lt))
+			v += (sin(TAU * f * lt) * 0.42 + sin(TAU * f * 2.0 * lt + 0.4) * 0.1 + shimmer) * e
+		# Airy high sparkle: filtered noise that rings briefly after the second tone.
+		sparkle = sparkle * 0.82 + _rng.randf_range(-1.0, 1.0) * 0.18
+		var st := t - 0.12
+		if st > 0.0:
+			v += (sparkle * sin(TAU * 4186.0 * t)) * 0.05 * exp(-st * 9.0)
+		b[i] = v * _env(t, dur, 0.004, 0.25) * 0.8
+	return _to_wav(b)
+
+
+## A short low "denied" tone for System penalties.
+func _sfx_system_denied() -> AudioStreamWAV:
+	var dur := 0.42
+	var b := _buffer(dur)
+	var lp := 0.0
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var f := 220.0 if t < 0.16 else 164.81
+		var lt := t if t < 0.16 else t - 0.16
+		var e := minf(lt / 0.008, 1.0) * exp(-lt * 7.0)
+		var raw := sin(TAU * f * t) * 0.6 + signf(sin(TAU * f * t)) * 0.25 + sin(TAU * f * 0.5 * t) * 0.25
+		lp += (raw - lp) * 0.22
+		b[i] = lp * e * _env(t, dur, 0.002, 0.06) * 0.55
+	return _to_wav(b)
+
+
+## A tiny glassy blip for rows that appear in a System window.
+func _sfx_system_tick() -> AudioStreamWAV:
+	var dur := 0.09
+	var b := _buffer(dur)
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var e := minf(t / 0.002, 1.0) * exp(-t * 48.0)
+		b[i] = (sin(TAU * 1760.0 * t) * 0.32 + sin(TAU * 4851.0 * t) * 0.08) * e
+	return _to_wav(b)
+
+
+## A stamp landing on a System window: a soft thump under a bright click.
+func _sfx_system_stamp() -> AudioStreamWAV:
+	var dur := 0.3
+	var b := _buffer(dur)
+	for i in b.size():
+		var t := float(i) / MIX_RATE
+		var f := lerpf(150.0, 70.0, minf(t / 0.12, 1.0))
+		var thump := sin(TAU * f * t) * exp(-t * 16.0) * 0.6
+		var click := _rng.randf_range(-1.0, 1.0) * exp(-t * 120.0) * 0.25
+		var ring := sin(TAU * 1318.5 * t) * exp(-t * 14.0) * 0.12
+		b[i] = (thump + click + ring) * _env(t, dur, 0.001, 0.08)
 	return _to_wav(b)
 
 
@@ -755,14 +827,18 @@ func _loop_player(node_name: String, bus: String, path: String, db: float) -> Au
 	p.name = node_name
 	p.bus = bus
 	p.volume_db = db
-	var wav := load(path) as AudioStreamWAV
+	var stream := load(path) as AudioStream
+	var wav := stream as AudioStreamWAV
 	if wav != null:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
 		wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
-		p.stream = wav
+	elif stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true  # music ships as Ogg to keep the web pack small
+	if stream != null:
+		p.stream = stream
 	add_child(p)
-	if wav != null:
+	if stream != null:
 		p.play()
 	return p
 
@@ -833,10 +909,10 @@ var _combat_active := false
 
 
 func _start_music() -> void:
-	_music_player = _loop_player("Music", "Music", "res://assets/audio/music_calm.wav", 0.0)
-	_boss_player = _loop_player("MusicBoss", "Music", "res://assets/audio/music_boss.wav", -60.0)
+	_music_player = _loop_player("Music", "Music", "res://assets/audio/music_calm.ogg", 0.0)
+	_boss_player = _loop_player("MusicBoss", "Music", "res://assets/audio/music_boss.ogg", -60.0)
 	_boss_player.stop()  # web sample playback ignores stream_paused on loops
-	_combat_player = _loop_player("MusicCombat", "Music", "res://assets/audio/music_combat.wav", -60.0)
+	_combat_player = _loop_player("MusicCombat", "Music", "res://assets/audio/music_combat.ogg", -60.0)
 	_combat_player.stop()
 
 

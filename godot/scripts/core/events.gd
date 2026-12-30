@@ -2,6 +2,9 @@ extends Node
 ## Global signal bus. Systems talk through these instead of holding references.
 
 signal toast(text: String)
+## A System window (quest, notice, reward, penalty, skill, shop, summon,
+## status). See SystemWindow for the spec keys.
+signal system_window(spec: Dictionary)
 signal interact_hint(text: String)          ## "" hides the prompt
 signal dialogue_requested(lines: Array, source: Node)
 signal dialogue_finished(source: Node)

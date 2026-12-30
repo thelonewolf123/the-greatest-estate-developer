@@ -24,7 +24,7 @@ const NEAR_HOSTILE := 10.0
 ## Seconds a scene waits on a hostile that only idles near by.
 const IDLE_PATIENCE := 4.0
 ## Speakers that are never "in the world" (they are heard, not met).
-const VOICES := ["Narrator", "Lloyd", "Lloyd (thought)"]
+const VOICES := ["Narrator", "Lloyd", "Lloyd (thought)", "System", "Suho", "Suho (thought)", "Maid"]
 
 var _queue: Array[Dictionary] = []
 var _active: Dictionary = {}
@@ -110,16 +110,31 @@ func _on_dialogue_finished(source: Node) -> void:
 
 	_playing = false
 	var done: Callable = _active.get("on_done", Callable())
+	var source_node: Node = _active.get("source", self)
 	_active = {}
+	# A choice in the scene just shown: its answer plays before the scene's
+	# own follow-up (the next quest, the camera release).
+	if not _react.is_empty():
+		var answer := _react
+		_react = []
+		play_lines(answer, source_node, done)
+		return
 	if done.is_valid():
 		done.call()
 	_pump()
 
 
-func _on_choice_made(_id: String) -> void:
+## Lines that answer the choice just made (quest "react"), played as soon as
+## the scene with the choice closes.
+var _react: Array = []
+
+
+func _on_choice_made(id: String) -> void:
 	# Choices are written into Game.state.flags by DialogueUI; following quests
-	# read them through skip_if. Nothing else to do here.
-	pass
+	# read them through skip_if. A quest can also answer each choice at once.
+	var answers: Dictionary = current().get("react", {})
+	if answers.has(id):
+		_react = answers[id]
 
 
 # --- scene staging ----------------------------------------------------------
@@ -365,6 +380,7 @@ func _begin(quest: Dictionary, resumed := false) -> void:
 		if chapter_index >= 0 and chapter_index < Data.chapters.size():
 			var chapter: Dictionary = Data.chapters[chapter_index]
 			Events.chapter_started.emit(chapter)
+		Events.objective_changed.emit(quest)  # the HUD names the new chapter under its card
 		await get_tree().create_timer(CARD_TIME).timeout
 		if not _is_current(quest):
 			return
@@ -762,7 +778,8 @@ func work_point() -> Vector3:
 	var off: Vector2 = Game.Estate.step_offset(str(q.id), step, int(Sim.world.flags.estate.get("count", 0)))
 	p.x += off.x
 	p.z += off.y
-	p.y = Game.height_at(p.x,p.z)
+	# Work indoors (Lloyd's room upstairs) gives its own floor height.
+	p.y = float(q.floor) if q.has("floor") else Game.height_at(p.x,p.z)
 	return p
 
 
@@ -790,7 +807,8 @@ func work(action: String) -> bool:
 		var knight := _find_npc("javier")
 		if knight: knight.assist_project(at)
 	var step := project_step()
-	var reaction := _work_reaction(str(q.id), int(e.stage), int(e.get("count", 0)))
+	# A chapter with its own step lines (quest "work") skips the old banter.
+	var reaction := [] if q.has("work") else _work_reaction(str(q.id), int(e.stage), int(e.get("count", 0)))
 	Events.project_worked.emit(str(q.id), int(e.stage), int(e.get("count", 0)), at)
 	e.count = int(e.get("count", 0)) + 1
 	if e.count < Game.Estate.step_count(step):
@@ -801,11 +819,16 @@ func work(action: String) -> bool:
 		Game.save()
 		return true
 	e.count = 0
+	# Scene files give a line or two for each finished step (quest "work").
+	var by_step: Array = q.get("work", [])
+	if int(e.stage) < by_step.size() and by_step[int(e.stage)] is Array and not (by_step[int(e.stage)] as Array).is_empty():
+		Events.subtitles_requested.emit(Data.resolve_lines(by_step[int(e.stage)]))
+		reaction = []
 	if e.stage+1 == Game.Estate.plan(q.id).size():
 		_complete(q)
 	else:
 		e.stage += 1
-		e.remaining = maxi(5,22-2*Powers.rank("design")-int(e.builders))
+		e.remaining = int(q.pause) if q.has("pause") else maxi(5,22-2*Powers.rank("design")-int(e.builders))
 		Events.objective_changed.emit(q)
 		if not reaction.is_empty(): Events.subtitles_requested.emit(Data.resolve_lines(reaction))
 		Game.save()

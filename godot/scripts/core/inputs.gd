@@ -57,6 +57,7 @@ const BINDINGS := {
 	"energy": [KEY_1],
 	"surge": [KEY_2],
 	"antagonize": [KEY_Z],
+	"system": [KEY_I],                         # Lloyd's status window
 	"advance": [KEY_SPACE, KEY_ENTER, "mb:1", "jb:0"],
 }
 
@@ -68,7 +69,7 @@ const LABELS := {
 		"attack": "LMB", "interact": "F", "skill": "E", "burst": "Q", "lock_on": "RMB",
 		"rotate_site": "R", "menu": "Esc", "journal": "Tab", "advance": "Space",
 		"build_mode": "G", "drop": "X", "stake": "B", "mark": "M", "lens": "L", "knowledge": "N",
-		"field_size": "[ / ]", "time_speed": "T", "greet": "V", "antagonize": "Z",
+		"field_size": "[ / ]", "time_speed": "T", "greet": "V", "antagonize": "Z", "system": "I",
 		"cut": "Hold C", "cut_progress": "C", "plant": "Hold P", "plant_progress": "P"},
 	"xbox": {"move_forward": "L-Stick", "look": "R-Stick", "jump": "A", "dash": "B",
 		"attack": "RT", "interact": "Y", "skill": "RB", "burst": "LB", "lock_on": "LT",

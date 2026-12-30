@@ -153,10 +153,7 @@ func _draw_well(root: Node3D, step: String) -> void:
 	if step == "root":
 		for i in 5: ball(root, MOUND + Vector3(-.5 + i * .25, .3 + sin(i * 1.2) * .1, .05 * i), Vector3(.2, .13, .13), "6f4a2c", Vector3(0, 0, sin(i * 1.2) * .5))
 	OpenTown.boxes(root, list)
-	var tree: Node3D = load("res://assets/models/nature/CommonTree_5.gltf").instantiate()
-	root.add_child(tree)
-	tree.position = MOUND + Vector3(1.7, -.05, 1.5)
-	tree.scale = Vector3.ONE * .55
+	var tree := Plants.tree(root, "CommonTree_5", Transform3D(Basis().scaled(Vector3.ONE * .55), MOUND + Vector3(1.7, -.05, 1.5)))
 	for i in 9: ball(root, tree.position + Vector3(cos(i * 2.4) * (.7 + i % 3 * .25), 1.9 + (i % 4) * .33, sin(i * 2.4) * (.7 + i % 3 * .25)), Vector3.ONE * .07, "5a2a5e")
 
 
