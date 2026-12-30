@@ -44,6 +44,36 @@ func _ready() -> void:
 			if not why.is_empty():
 				bad += 1
 				print("STAGE %-12s %-10s %s" % [Data.quests[qi].id, id, ", ".join(why)])
+	# Nothing in the story sends Lloyd into a house whose rooms come with the second
+	# download (assets/models/later): until it lands, those doors are barred.
+	var later := {}
+	for f in DirAccess.get_files_at("res://assets/models/later"):
+		if f.ends_with("_in.res"): later[f.get_slice("_", 0)] = true
+	var spots := []
+	for q in Data.quests:
+		spots.append([q.id + " place", main.world.place_position(str(q.get("at", "manor")))])
+		if q.get("type") == "project":
+			var plan: Array = Game.Estate.plan(str(q.id))
+			for step in plan:
+				var count := int(step[3]) if step.size() > 3 else 1
+				for i in count:
+					var off: Vector2 = Game.Estate.step_offset(str(q.id), step, i)
+					var at: Vector3 = main.world.place_position(str(q.at)) + Vector3(off.x, 0, off.y)
+					if not q.has("floor"): spots.append([q.id + " / " + str(step[1]), at])
+	for j in Data.raw.get("jobs", []):
+		spots.append([j.id + " client", main.world.place_position(str(j.home[0])) + Vector3(j.home[1][0], 0, j.home[1][1])])
+		for st in j.steps:
+			spots.append([j.id + " / " + str(st[1]), main.world.place_position(str(st[2][0])) + Vector3(st[2][1][0], 0, st[2][1][1])])
+	var indoors := 0
+	for sp in spots:
+		var b := OpenRoute.inside(sp[1])
+		if b < 0: continue
+		var kind := str(Game.world.meta.buildings[b][0])
+		indoors += 1
+		if later.has(kind.get_slice("_", 0)) or later.has(kind):
+			bad += 1
+			print("STAGE barred door: %s is inside a %s" % [sp[0], kind])
+	print("STAGING %d spots, %d indoors; kinds that wait for the second download: %s" % [spots.size(), indoors, ", ".join(later.keys())])
 	print("STAGING checked, problems: ", bad)
 	get_tree().quit()
 

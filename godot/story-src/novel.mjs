@@ -128,6 +128,8 @@ const quests = rows.map((row,i)=>{
    const action=({E:'skill',A:'attack',S:'stake'})[actions[id]?.[k]||'S']
    const x=(k-(plans[id].length-1)/2)*(id==='drill'?11:3)
    const repeat=action==='attack'||['Project the piers','Test the arches','Seat the first course'].includes(label)
+   // The circuit ends where it began: reporting to Javier is beside the return post, not past it.
+   if(id==='drill' && k===2) return [action,label,[0,3],1,objective]
    return [action,label,repeat?[[x,-1.6],[x,0],[x,1.6]]:[x,0],repeat?3:1,objective]
  })
  if(id==='scan') Object.assign(q,{type:'collect',target:'coal',count:3,pickups:[{kind:'coal',spots:[[296,-71],[300,-74],[305,-71]]}]})
@@ -234,6 +236,43 @@ people.javier.escort_from='contract'
 const order=Object.fromEntries(qids.map((id,i)=>[id,i<2?i:i+(id==='road'?0:1)]))
 order.hall=2
 for(const n of Object.values(people)) n.appears.sort((a,b)=>(order[a.from]??0)-(order[b.from]??0))
+// A chapter's own scene is played where the chapter is. Someone who speaks in it but would
+// otherwise be standing elsewhere (the baron at the manor while the scene is at the mine gate)
+// comes to the chapter's place for it, and goes back afterwards.
+{
+ const all=[prologue,road,meet,...quests.slice(1)]
+ const byOrder=all.slice().sort((a,b)=>order[a.id]-order[b.id])
+ const pos=k=>places[k]?.at
+ const chosen=(n,i)=>{let c=null;for(const e of n.appears) if(order[e.from]<=i) c=e;return c}
+ for(const [id,n] of Object.entries(people)){
+  if(id==='javier'||jobs.some(j=>j.client===id&&j.name)) continue
+  const add=[]
+  for(const q of byOrder){
+   const i=order[q.id]
+   const c=chosen(n,i)
+   if(!c||c.y!==undefined||!pos(q.at)||!pos(c.at)) continue
+   const [ax,az]=pos(q.at),[bx,bz]=pos(c.at)
+   if(Math.hypot(ax-bx,az-bz)<30) continue
+   let comes=false
+   for(const part of ['intro','outro']){
+    const L=q[part]||[]
+    const k=L.findIndex(l=>l.s===n.name)
+    if(k<0||q[part+'_with']) continue
+    // The book moves to the mansion for this part (dinner, breakfast, the study): it plays as a
+    // cut-away wherever Lloyd is, rather than sending him home for it.
+    const before=L.slice(0,k).filter(l=>l.s==='Narrator').map(l=>l.t).join(' ')+' '+L[k].t
+    if(/mansion|dinner|breakfast|study|flower beds/i.test(before)) q[part+'_with']='none'
+    else comes=true
+   }
+   if(!comes) continue
+   add.push({from:q.id,at:q.at,offset:[-3,2],for_scene:true})
+   const next=byOrder[byOrder.indexOf(q)+1]
+   if(next && !n.appears.some(e=>e.from===next.id)) add.push({...c,from:next.id})
+  }
+  n.appears.push(...add)
+  n.appears.sort((a,b)=>(order[a.from]??0)-(order[b.from]??0))
+ }
+}
 const data={title:TITLE,jobs,start:{place:'manor',offset:[-12.8,5.0],hour:8,y:9.6},setpieces:{},skills:SKILLS,
  enemies:{...ENEMIES,newman:{...ENEMIES.newman,name:'Sir Neumann'},wild_ant:{...ENEMIES.wild_ant,name:'Beast ant'}},
  collectibles:COLLECTIBLES,kill_resources:{},resource_nodes:{},roamers:[],resources:{},kingdom:{name:'Frontera Estate',place:'manor'},villages:{},buildings:{},

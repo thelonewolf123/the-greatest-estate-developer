@@ -60,7 +60,9 @@ func _process(delta: float) -> void:
 			_stop()
 			return
 		if here.distance_to(_last)>5 or goal.distance_to(_goal)>1:
-			path = nav.find_path(here,goal,900)
+			# Round the town's dressing where Ways has a fine map, the open grid elsewhere.
+			path = Ways.route(here, goal) if Ways.here else PackedVector3Array()
+			if path.size() < 2: path = nav.find_path(here,goal,900)
 			_last = here
 			_goal = goal
 			if path.is_empty():

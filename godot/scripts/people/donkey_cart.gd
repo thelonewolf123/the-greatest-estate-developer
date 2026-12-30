@@ -1,11 +1,11 @@
 class_name DonkeyCart
 extends Node3D
 ## The carter's round: a donkey, the cart it pulls and the man at its head. They come in by the south gate,
-## go up the market, round the square and back by the lane behind it, with two stops on the way. The donkey
+## go up Market Street, turn below the square and come down again, with two stops on the way. The donkey
 ## steers and the axle follows, as on a real cart. They wait for whoever is in the way.
 
-const ROUND := [[-47.4, 104.0], [-47.6, 92.0], [-48.0, 80.0], [-48.2, 62.0], [-48.2, 46.0], [-48.2, 34.0], [-47.6, 26.6], [-44.0, 21.6], [-38.0, 20.6], [-30.0, 21.0], [-24.6, 25.0], [-22.8, 32.0], [-22.8, 48.0], [-23.0, 64.0], [-24.4, 74.6], [-29.0, 78.8], [-36.0, 79.6], [-43.0, 82.0], [-47.0, 88.0], [-47.4, 104.0]]
-const STOPS := [[-48.2, 36.6, 26.0], [-31.5, 20.9, 14.0], [-22.8, 47.0, 18.0]]       ## x, z, seconds
+const ROUND := [[-47.2, 104.0], [-47.3, 92.0], [-47.4, 80.0], [-47.4, 62.0], [-47.2, 50.0], [-46.2, 42.0], [-44.78, 37.0], [-44.61, 35.04], [-45.44, 33.26], [-47.05, 32.13], [-49.01, 31.96], [-50.79, 32.79], [-51.92, 34.4], [-52.09, 36.36], [-50.5, 42.0], [-49.4, 50.0], [-49.0, 64.0], [-48.8, 80.0], [-47.9, 92.0], [-47.4, 104.0]]
+const STOPS := [[-47.35, 57.0, 22.0], [-48.95, 67.0, 26.0]]       ## x, z, seconds
 const SHAFTS := 2.34                      ## from the axle to the donkey's middle
 const PACE := 1.02
 const WHEEL := .615
@@ -45,6 +45,12 @@ func _ready() -> void:
 		var t := (b - a).normalized()
 		_way.add_point(p, -t * p.distance_to(a) * .32, t * p.distance_to(b) * .32)
 	add_child(cart)
+
+
+## Made when it is first wanted; in the browser the animals arrive in the second download.
+func _made() -> bool:
+	if donkey: return true
+	if People.file("donkey.glb") == "": return false
 	_build_cart()
 	donkey = Beast.new()
 	add_child(donkey)
@@ -66,6 +72,7 @@ func _ready() -> void:
 	_rope.top_level = true
 	_rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rope)
+	return true
 
 
 func _solid(boxes: Array) -> AnimatableBody3D:
@@ -202,7 +209,7 @@ func _on(s: float) -> Vector3:
 func tick(delta: float, me: Vector3) -> void:
 	var held: bool = Crowd.here.gathered(Vector3(-48, 6, 24), 34.0)
 	if not out:
-		if _hours() and not held and Ways.here:
+		if _hours() and not held and Ways.here and me.distance_to(Vector3(-36, 6, 48)) < 110.0 and _made():
 			var from := randf_range(.12, .8) * _way.get_baked_length() if Crowd.here.fresh else 0.0
 			if _on(from).distance_to(me) > 24.0 or Crowd.here.fresh: start(from)
 		return
