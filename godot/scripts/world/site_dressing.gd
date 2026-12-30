@@ -7,6 +7,12 @@ const CELL := 24.0
 const SOLID := {
 	"loading_stage": [2.7, 1.6, 1.2], "coal_heap": [2.2, 1.0, 1.7], "spoil_heap": [3.2, 1.4, 2.6], "ore_cart": [.8, 1.2, .5], "ore_cart_empty": [.8, 1.2, .5],
 	"blower": [.7, 2.0, .7], "helmet_rack": [1.2, 1.8, .25], "board_sign": [.9, 2.4, .1], "headframe": [1.5, 6.0, 1.4], "anvil": [.3, .8, .3], "well": [.75, .9, .75], "stone_bench": [.8, .5, .25],
+	"totem": [.35, 4.0, .35], "palisade": [2.0, 2.6, .2], "smelter": [.9, 2.2, .9], "war_drum": [.75, 1.6, .7], "cook_fire": [.95, 1.4, .95], "log_seat": [1.3, .5, .24], "iron_weights": [1.1, 1.5, 1.2], "pull_bar": [1.9, 2.4, .25], "tribe_loom": [.9, 1.9, .2],
+	"spear_stand": [1.0, 1.5, .2], "hide_rack": [1.9, 2.1, .3], "meat_rack": [1.6, 1.9, .5], "sluice": [2.2, 1.0, .4], "iron_sand": [1.1, .5, .9], "ingots": [.6, .4, .4], "skull_post": [.15, 2.3, .15], "clan_pole": [.12, 3.0, .12],
+	"pell": [.16, 1.8, .16], "straw_butt": [1.1, 1.9, .3], "quintain": [.12, 2.0, .12], "tiers": [2.2, .9, .8], "flag_pole": [.36, 3.0, .36], "lift_stones": [1.2, .5, .25],
+	"dry_wall": [1.5, 1.15, .26], "hurdle": [1.0, 1.1, .06], "rail_fence": [1.5, 1.1, .08], "field_gate": [1.7, 1.3, .1], "haystack": [1.6, 2.6, 1.6], "scarecrow": [.1, 1.9, .1], "stook": [.4, 1.0, .4], "skeps": [1.3, 1.6, .4], "shrine": [.5, 2.4, .45],
+	"cairn": [.7, 1.4, .7], "standing_stone": [.45, 2.2, .26], "brick_hack": [1.9, 1.2, .4], "brick_clamp": [1.5, 1.9, 1.1], "clay_heap": [1.4, .8, 1.1], "moulding_table": [1.0, .9, .4], "log_deck": [2.7, 1.7, 1.3], "saw_stand": [2.2, 2.0, .4], "lean_to": [1.7, 1.2, .5],
+	"stump": [.28, .44, .28], "rowboat": [.6, .7, 1.8], "net_rack": [2.1, 1.8, .15], "parapet": [2.0, .85, .25], "camp_fire": [.45, .4, .45],
 }
 
 var _lists := {}

@@ -45,6 +45,8 @@ func _ready() -> void:
 	_residents()
 	_tunnel()
 	add_child(TownDressing.new())
+	add_child(TribeDressing.new())
+	add_child(LandDressing.new())
 
 
 # --- collision ----------------------------------------------------------------
@@ -342,8 +344,6 @@ func _streets() -> void:
 		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		road.visibility_range_end = 330
 		add_child(road)
-	for i in 3:
-		EstateSkin.put(self,"training_dummy",Transform3D(Basis.IDENTITY,Vector3(-59+7*i,6,-87)),60.0)
 	var goods := ["stall_vegetables","stall_bread","stall_cloth","stall_pots","stall_fish"]
 	var n := 0
 	for side in [-1,1]:

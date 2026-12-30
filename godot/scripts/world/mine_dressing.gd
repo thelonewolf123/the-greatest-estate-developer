@@ -5,6 +5,7 @@ extends SiteDressing
 const FLOOR := 23.0
 const MID := -72.0
 const WEST := 260.0
+const SEEN := 186.0                     ## east of this the galleries are drawn
 const FACE := 260.35                    ## the hill stands right behind the portal's wall
 ## One piece every 8 m from the mouth in; the lanterns hang left and right by turns.
 const PIECES := ["mine_mouth", "mine_0", "mine_1", "mine_turn", "mine_seam_0", "mine_seam_1", "mine_seam_0", "mine_seam_1", "mine_seam_0"]
@@ -48,8 +49,9 @@ func _in(id: String, at: Transform3D, far: float, own_light := true) -> MeshInst
 
 
 func _tunnel() -> void:
-	for i in PIECES.size(): _in(PIECES[i], Transform3D(Basis.IDENTITY, Vector3(WEST + 4 + i * 8, FLOOR, MID)), 110.0)
-	for i in 2: _in("nest_%d" % i, Transform3D(Basis.IDENTITY, Vector3(340 + i * 16, FLOOR, MID)), 120.0)
+	# From the road all of it goes dark at once, or one would see daylight at the far end.
+	for i in PIECES.size(): _in(PIECES[i], Transform3D(Basis.IDENTITY, Vector3(WEST + 4 + i * 8, FLOOR, MID)), WEST + 4 + i * 8 - SEEN)
+	for i in 2: _in("nest_%d" % i, Transform3D(Basis.IDENTITY, Vector3(340 + i * 16, FLOOR, MID)), 340 + i * 16 - SEEN)
 	for q in [[342.0, 2.2], [354.0, 2.6]]:          # what the caps throw on people
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(q[0], FLOOR + q[1], MID)
@@ -61,7 +63,10 @@ func _tunnel() -> void:
 		lamp.distance_fade_begin = 30
 		lamp.distance_fade_length = 8
 		add_child(lamp)
-	EstateSkin.put(self, "mine_portal", Transform3D(Basis.IDENTITY, Vector3(WEST, FLOOR, MID)), 260.0)
+	# From the road the galleries aren't drawn yet: only the dark of them.
+	var dark := EstateSkin.put(self, "dark_door", Transform3D(Basis(Vector3.UP, -PI / 2).scaled(Vector3(1, 2.4, 4.6)), Vector3(WEST + 6, FLOOR, MID)), 420.0, null, false)
+	if dark: dark.visibility_range_begin = WEST + 5 - SEEN
+	EstateSkin.put(self, "mine_portal", Transform3D(Basis.IDENTITY, Vector3(WEST, FLOOR, MID)), 380.0)
 	for q in [[278.5, true], [280.4, true], [318.0, false]]:
 		_in("ore_cart" if q[1] else "ore_cart_empty", Transform3D(Basis.IDENTITY, Vector3(q[0], FLOOR + .04, MID - 2.6)), 60.0, false)
 
@@ -234,10 +239,10 @@ func _yard() -> void:
 	place("spoil_heap", 229.0, MID + 10.2, .3)
 	place("spoil_heap", 266.5, MID - 25.0, 2.0, 1.15)
 	all([["timber_pile", 251.5, -94.0, .2], ["timber_pile", 251.8, -96.2, .1], ["plank_pile", 255.6, -93.4, 1.4], ["tool_rack", 236.6, -58.1, -PI / 2], ["barrel_water", 252.6, -83.2], ["barrel", 253.2, -82.2], ["crate", 236.0, -84.4, .3], ["crate", 236.4, -83.4, .9],
-		["chopping_block", 236.0, -62.8, .4], ["firewood", 248.0, -58.0, PI / 2], ["bench", 240.0, -63.4, 0.0], ["wheelbarrow_earth", 232.6, -65.6, 2.2], ["wheelbarrow", 256.6, -84.4, 4.0], ["handcart", 249.6, -63.9, 1.9], ["stone_pile", 257.0, -59.6, .5],
+		["chopping_block", 236.0, -62.8, .4], ["firewood", 248.0, -58.0, PI / 2], ["bench", 240.0, -63.4, 0.0], ["wheelbarrow_earth", 232.6, -65.6, 2.2], ["wheelbarrow", 256.6, -84.4, 4.0], ["handcart", 249.6, -63.9, 1.9],
 		["bucket", 253.4, -83.6], ["sack", 236.9, -84.6], ["stool", 241.6, -64.0], ["street_lantern", 247.0, -76.0, 0.0], ["street_lantern", 251.6, -67.0, PI]])
 	flush()
-	weeds([[229.0, MID + 10.2, 4.4, 26], [247.2, MID + 5.3, .8, 6], [226.6, track - 2.6, 3.2, 10], [251.6, -95.0, 1.9, 12], [262.5, MID + 11.6, 1.6, 8], [261.0, MID - 12.6, 2.2, 14], [257.0, -59.6, 1.0, 8]])
+	weeds([[229.0, MID + 10.2, 4.4, 26], [247.2, MID + 5.3, .8, 6], [226.6, track - 2.6, 3.2, 10], [251.6, -95.0, 1.9, 12], [262.5, MID + 11.6, 1.6, 8], [261.0, MID - 12.6, 2.2, 14]])
 	# Boulders where wall, hill and yard meet.
 	for q in [[260.4, -84.6, 1.1, .3], [262.6, -87.4, 1.5, 1.9], [265.6, -91.0, 1.2, 4.0], [260.6, -60.4, .85, 2.4], [263.6, -58.2, 1.0, 5.0], [269.5, -52.2, 1.3, .9]]:
 		Plants.put(self, "Rock_Medium_%d" % (1 + int(q[3]) % 3), Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[2]), Vector3(q[0], Game.height_at(q[0], q[1]) - .25, q[1])), 160.0, true)
