@@ -137,7 +137,13 @@ func walk(goal_fn: Callable, arrive: float, cap := 120.0, route := []) -> bool:
 				still += 1
 				if still == 1:          # step round whatever it is, as anyone would
 					for a in ["move_left", "move_right"][rng.randi() % 2].split(","): Input.action_press(a); await pf(26); Input.action_release(a)
-				if still == 4: fail("stuck at %s heading for %s (%.1f m)" % [str(p.global_position), str(goal), flat(p.global_position, goal)])
+				if still == 4:
+					fail("stuck at %s heading for %s (%.1f m)" % [str(p.global_position), str(goal), flat(p.global_position, goal)])
+					var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 1.2; q.shape = sh
+					q.transform = Transform3D(Basis(), p.global_position + Vector3(0, .9, 0)); q.exclude = [p.get_rid()]
+					for hit in p.get_world_3d().direct_space_state.intersect_shape(q, 12):
+						var o: Object = hit.collider
+						note("   touching %s %s" % [o.get_path() if o is Node else str(o), str(o.global_position) if o is Node3D else ""])
 				if still >= 4: Input.action_press("jump"); await pf(8); Input.action_release("jump")
 				if still > 8: return false
 			else: still = 0
