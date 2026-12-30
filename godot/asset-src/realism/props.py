@@ -1421,7 +1421,7 @@ def banner(seed=0, w=1.3, h=2.36, colour=BLUE, sign="diamond", torn=False, pole=
     """Hangs from y=0, faces +Z and -Z. sign: 'diamond' (Frontera), 'stag', None."""
     m = Mesh(seed + 791); n, k = 11, 12; U, V = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, k), indexing="ij"); tail = .10 * h * (1 - np.abs(np.abs(U) * 2 - 1)); H = V * (h * .90 + tail)
     if torn: H = H * (1 - .10 * np.clip(noise3(np.stack([U.ravel() * 3, 0 * U.ravel(), 0 * U.ravel()], 1), 2.0, seed), 0, 1).reshape(U.shape) * V)
-    calm = lambda u, v: 1 - (.93 * np.exp(-(np.abs(u) / .72) ** 4 - (np.abs(np.asarray(v) - .42) / .30) ** 4) if sign else 0)      # the badge is stiff
+    calm = lambda u, v: 1 - (.99 * np.exp(-(np.abs(u) / .80) ** 4 - (np.abs(np.asarray(v) - .42) / .30) ** 4) if sign else 0)      # the badge is stiff
     wave = lambda u, v: (.035 * np.sin(u * 5.2 + v * 2.2 + seed) * (.25 + v) + .015 * np.sin(v * 7 + seed)) * calm(u, v)
     P = np.stack([U * w / 2 * (1 - .02 * V), -H - .02, wave(U, V)], 2); T = np.repeat(np.repeat(dye(colour, "linen")[None, None], n, 0), k, 1); m.cloth(P, .004, "linen", dye(colour, "linen"))
     b = dye(GOLD, "brass"); 
@@ -1433,7 +1433,7 @@ def banner(seed=0, w=1.3, h=2.36, colour=BLUE, sign="diamond", torn=False, pole=
         q = np.array(pts, float); 
         for s in (-1, 1): p = np.column_stack([q[:, 0], -cy + q[:, 1], wave(q[:, 0] / (w / 2), np.full(len(q), cy / h) - q[:, 1] / h) + s * off]); m.flat(p, (0, 0, s), "linen", dye(colour_, "linen"))
     if sign == "diamond":
-        for q, c_, o in ((r, GOLD, .007), (r * .72, colour, .009), (r * .46, GOLD, .011)):
+        for q, c_, o in ((r, GOLD, .009), (r * .72, colour, .014), (r * .46, GOLD, .019)):
             for sx in (-1, 1):
                 for sy in (-1, 1): patch([(0, 0), (sx * q, 0), (0, sy * q * 1.15)], c_, o)
     elif sign == "stag": 
