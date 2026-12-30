@@ -519,14 +519,15 @@ func _build_lighting() -> void:
 	sun.light_energy = 1.05
 	sun.light_color = Color("#fff1d8")
 	sun.shadow_enabled = true
+	sun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # DayNight turns it every frame
 	# Two maps: crisp to about 13 m, soft from there to 95 m. Each one redraws every caster.
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 95.0
 	sun.directional_shadow_split_1 = 0.14
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_fade_start = 0.8
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
+	sun.shadow_bias = 0.1
+	sun.shadow_normal_bias = 3.0
 	sun.shadow_blur = 1.0
 	add_child(sun)
 
@@ -565,7 +566,7 @@ func _build_lighting() -> void:
 static func dress_sky(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("clouds_sun", preload("res://assets/sky/clouds_sun.webp"))
 	m.set_shader_parameter("clouds_body", preload("res://assets/sky/clouds_body.webp"))
-	m.set_shader_parameter("veil", preload("res://assets/sky/veil.webp"))
+	m.set_shader_parameter("veil", preload("res://assets/sky/veil.png"))
 	m.set_shader_parameter("clear_air", DayNight.pictures()[0])
 
 

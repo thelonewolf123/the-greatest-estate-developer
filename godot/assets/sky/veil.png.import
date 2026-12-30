@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://citsw3wmcoh0f"
-path="res://.godot/imported/veil.webp-948e2dae1830bfdda22acde8a8c952a2.ctex"
+uid="uid://bvxrbqw51hoei"
+path="res://.godot/imported/veil.png-1953c78836bd99593f4704bf02670ad5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sky/veil.webp"
-dest_files=["res://.godot/imported/veil.webp-948e2dae1830bfdda22acde8a8c952a2.ctex"]
+source_file="res://assets/sky/veil.png"
+dest_files=["res://.godot/imported/veil.png-1953c78836bd99593f4704bf02670ad5.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.94
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

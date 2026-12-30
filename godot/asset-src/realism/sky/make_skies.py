@@ -98,7 +98,7 @@ def final(W=4096):
     S, A, K = day[..., :3], day[..., 3], day[..., 4]
     save(np.sqrt(np.clip(S, 0, 1)), "clouds_sun.webp"); save(np.dstack([np.sqrt(np.clip(A, 0, 1)), K, (K + np.sqrt(np.clip(A, 0, 1))) / 2]), "clouds_body.webp")
     veil = rain[..., 2] * .55 + rain[..., 3] * .42 + rain[..., 4] * .72                      # one grey is enough for a rain sheet
-    save(np.dstack([veil] * 3), "veil.webp", 94)
+    Image.fromarray((np.clip(small(veil[..., None], 1536, 384)[..., 0], 0, 1) * 255 + .5).astype(np.uint8)[::-1]).save(ROOT + "/assets/sky/veil.png", optimize=True)   # soft all over: lossy packing shows blocks
     from scipy.ndimage import gaussian_filter
     mw = gaussian_filter(milky(1024, 256), 1.2, mode=("nearest", "wrap")); save(np.dstack([mw] * 3), "milky_way.webp", 85)
     # tables

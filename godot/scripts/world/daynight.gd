@@ -244,9 +244,9 @@ func _apply() -> void:
 	var far_glow := _v(_read(SkyTable.AIR_GLOW, at)) * boost
 	var mean := _v(_read(SkyTable.MEAN, at)) * boost
 	var tone := Vector3(.80, .92, 1.0) * moon_sky
-	up += _v(_read(SkyTable.UP, moon_at)) * tone * 1.8
-	side += _v(_read(SkyTable.SIDE, moon_at)) * tone * 1.3
-	down += _v(_read(SkyTable.DOWN, moon_at)) * tone * .8
+	up += _v(_read(SkyTable.UP, moon_at)) * tone * 2.1
+	side += _v(_read(SkyTable.SIDE, moon_at)) * tone * 2.1
+	down += _v(_read(SkyTable.DOWN, moon_at)) * tone * 1.1
 	# Nobody should lose the road between sunset and moonrise.
 	var gloom := Vector3(.034, .040, .058) * smoothstep(3.0, -3.0, height) * smoothstep(26.0, 6.0, moon_h)
 	up += gloom
@@ -254,7 +254,7 @@ func _apply() -> void:
 	down += gloom * .4
 	far += _v(_read(SkyTable.AIR, moon_at)) * tone
 	mean += _v(_read(SkyTable.MEAN, moon_at)) * tone
-	var rain_level := lerpf(.085, 1.0, smoothstep(-6.0, 22.0, height))
+	var rain_level := lerpf(.11, 1.0, smoothstep(-6.0, 22.0, height))
 	up = up.lerp(_v(SkyTable.RAIN_UP) * rain_level * 1.25, rain) * FILL
 	side = side.lerp(_v(SkyTable.RAIN_SIDE) * rain_level * 1.25, rain) * FILL
 	down = down.lerp(_v(SkyTable.RAIN_DOWN) * rain_level * 1.4, rain) * FILL
