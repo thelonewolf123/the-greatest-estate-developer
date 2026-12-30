@@ -338,6 +338,171 @@
    "label": null,
    "y": 12
   },
+  "drillField": {
+   "name": "Corps assembly",
+   "at": [
+    -68,
+    -78
+   ],
+   "label": null,
+   "y": 6
+  },
+  "quarryRoad": {
+   "name": "Quarry track",
+   "at": [
+    428,
+    138
+   ],
+   "label": null,
+   "y": 12
+  },
+  "quarry": {
+   "name": "Stone quarry",
+   "at": [
+    423,
+    91
+   ],
+   "label": null,
+   "y": 15
+  },
+  "ice": {
+   "name": "Icehouse site",
+   "at": [
+    390,
+    166
+   ],
+   "label": [
+    4,
+    6
+   ],
+   "y": 12
+  },
+  "flog": {
+   "name": "Flogia Gorge",
+   "at": [
+    469,
+    27
+   ],
+   "label": [
+    -53,
+    -22
+   ],
+   "y": 24
+  },
+  "cave": {
+   "name": "The sealed chamber",
+   "at": [
+    494,
+    13
+   ],
+   "label": null,
+   "y": 25
+  },
+  "marez": {
+   "name": "Marez Swamp",
+   "at": [
+    -20,
+    285
+   ],
+   "label": [
+    4,
+    8
+   ],
+   "y": 3
+  },
+  "ditch": {
+   "name": "South drains",
+   "at": [
+    -41,
+    264
+   ],
+   "label": null,
+   "y": 3
+  },
+  "farm": {
+   "name": "Tenant plots",
+   "at": [
+    8,
+    270
+   ],
+   "label": null,
+   "y": 3
+  },
+  "radona": {
+   "name": "Radona River",
+   "at": [
+    -134,
+    166
+   ],
+   "label": [
+    -48,
+    8
+   ],
+   "y": 2
+  },
+  "lacona": {
+   "name": "Lacona",
+   "at": [
+    -303,
+    72
+   ],
+   "label": [
+    -30,
+    6
+   ],
+   "y": 12
+  },
+  "dye": {
+   "name": "Dyers’ wharf",
+   "at": [
+    -209,
+    71
+   ],
+   "label": null,
+   "y": 5
+  },
+  "capua": {
+   "name": "Lake Capua",
+   "at": [
+    -247,
+    410
+   ],
+   "label": [
+    -58,
+    6
+   ],
+   "y": 14
+  },
+  "cistern": {
+   "name": "Temporary reservoir",
+   "at": [
+    -85,
+    206
+   ],
+   "label": null,
+   "y": 5
+  },
+  "arches": {
+   "name": "Aqueduct crossing",
+   "at": [
+    -87,
+    311
+   ],
+   "label": [
+    5,
+    -15
+   ],
+   "y": 8
+  },
+  "filter": {
+   "name": "Settling tanks",
+   "at": [
+    -75,
+    157
+   ],
+   "label": null,
+   "y": 6
+  },
   "peaks": {
    "name": "Eastern Range",
    "at": [

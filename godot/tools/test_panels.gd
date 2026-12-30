@@ -4,11 +4,14 @@ func f(n: int) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var novel := OS.get_cmdline_user_args().has("novel")
 	Game.use_test_save_root("panel_check")
+	if novel: Game.mode = "novel"
 	var main = load("res://scenes/main.tscn").instantiate()
 	get_parent().add_child.call_deferred(main)
 	await f(20)
 	main.menus._start(true)
+	if novel: main.story.set_physics_process(false)
 	await f(20)
 	var sub: Subtitles = main.subtitles
 	while sub.is_busy(): sub._next()
@@ -21,8 +24,10 @@ func _ready() -> void:
 	for q in Data.quests:
 		for line in Data.resolve_lines(q.outro):
 			if line.has("cut"): shots.append(line)
+	assert(shots.size() >= 3)
 	var rendered := DisplayServer.get_name() != "headless"
 	for line in shots:
+		sub.drop() # Clear ambient chatter between isolated panel checks.
 		Events.subtitles_requested.emit([line])
 		await f(2)
 		assert(get_tree().paused and sub.panel.visible)
@@ -36,12 +41,13 @@ func _ready() -> void:
 		sub.skip_scene()
 		assert(not get_tree().paused and get_viewport().get_camera_3d()==original)
 		await f(1)
+	sub.drop()
 	Events.subtitles_requested.emit(shots)
 	var before := Sim.world.clock.tick
 	Input.action_press("next_banter")
 	await f(2)
 	Input.action_release("next_banter")
-	assert(sub.current().cut.pose=="javier" and before==Sim.world.clock.tick)
+	assert(sub.current().cut.pose==(shots[1].cut.pose if novel else "javier") and before==Sim.world.clock.tick)
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
@@ -49,7 +55,7 @@ func _ready() -> void:
 	await f(3)
 	esc.pressed = false
 	Input.parse_input_event(esc)
-	assert(sub.current().cut.id=="flattery" and not main.menus.is_open())
+	assert(sub.current().cut.id==(shots[2].cut.id if novel else "flattery") and not main.menus.is_open())
 	while sub.is_busy(): sub.skip_scene()
 	await f(12)
 	assert(not get_tree().paused and Sim.world.clock.tick>before)

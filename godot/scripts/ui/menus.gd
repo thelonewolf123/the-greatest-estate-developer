@@ -323,12 +323,15 @@ func _rebuild_title_buttons() -> void:
 	_title_first = null
 	_title_new_button = null
 
+	var book := _menu_button("Continue Novel" if Saves.has_slot("novel56") else "New Game • Novel 1–56", _on_novel)
+	_title_buttons.add_child(book)
+	_title_first = book
 	if Game.has_open_save():
-		var cont := _menu_button("Continue", _on_continue)
+		var cont := _menu_button("Continue First Instalment", _on_continue)
 		_title_buttons.add_child(cont)
-		_title_first = cont
 
-	var new_game := _menu_button("New Game", _on_new_game)
+
+	var new_game := _menu_button("The First Instalment", _on_new_game)
 	_title_buttons.add_child(new_game)
 	_title_new_button = new_game
 	if _title_first == null:
@@ -351,6 +354,11 @@ func show_title() -> void:
 	_rebuild_title_buttons()
 	_show_screen(_title)
 	_focus(_title_first)
+
+
+func _on_novel() -> void:
+	Game.mode = "novel"
+	_start(not Saves.has_slot(Game.slot()))
 
 
 func _on_continue() -> void:
@@ -573,6 +581,7 @@ func _build_journal() -> void:
 	content.add_child(_story_panel)
 	_story_text = RichTextLabel.new()
 	_story_text.bbcode_enabled = true
+	_story_text.meta_clicked.connect(_read_chapter)
 	_story_text.fit_content = true
 	_story_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_story_text.add_theme_font_size_override("normal_font_size", 16)
@@ -845,17 +854,71 @@ func _on_story_toggle() -> void:
 	_story_button.text = "Map" if show else "Story"
 	if show:
 		_refresh_story()
+		_story_panel.scroll_vertical = 0
+
+
+func _chapter_file(n: int) -> String:
+	var file := "%03d.txt" % n
+	if OS.has_feature("editor"):
+		return ProjectSettings.globalize_path("res://").path_join("../source-library/the-greatest-estate-developer/").path_join(file).simplify_path()
+	return "user://novel/" + file
+
+
+func _read_chapter(meta: Variant) -> void:
+	if Game.mode != "novel": return
+	if str(meta).begins_with("replay-"):
+		var i := int(str(meta).trim_prefix("replay-"))
+		if i < 0 or i >= mini(Data.quests.size(),int(Game.state.quest_index)): return
+		var quest: Dictionary = Data.quests[i]
+		close_pause()
+		Events.subtitles_requested.emit(Data.resolve_lines(quest.intro + quest.outro))
+		return
+	var speech := str(meta).begins_with("speech-")
+	var n := int(str(meta).trim_prefix("speech-"))
+	if n < 1 or n > Data.quests.size():
+		_refresh_story()
+		_story_panel.scroll_vertical = 0
+		return
+	var page := _chapter_file(n)
+	if not FileAccess.file_exists(page): return
+	_story_text.clear()
+	_story_text.append_text("[url=0]‹ Story index[/url]     ")
+	var prefix := "speech-" if speech else ""
+	if n > 1: _story_text.append_text("[url=%s%d]Previous[/url]     " % [prefix,n-1])
+	if n < Data.quests.size(): _story_text.append_text("[url=%s%d]Next[/url]" % [prefix,n+1])
+	_story_text.append_text("     [url=%s%d]%s[/url]\n\n" % ["" if speech else "speech-",n,"Full text" if speech else "Highlight dialogue"])
+	var body := FileAccess.get_file_as_string(page)
+	if speech:
+		for paragraph in body.split("\n",false):
+			var spoken := paragraph.strip_edges().begins_with("“")
+			_story_text.push_color(ACCENT if spoken else Color("#b7bfcc"))
+			_story_text.add_text(paragraph+"\n\n")
+			_story_text.pop()
+	else:
+		_story_text.add_text(body)
+	_story_text.append_text("\n[url=0]Story index[/url]")
+	_story_panel.scroll_vertical = 0
 
 
 func story_text() -> String:
 	var gold := ACCENT.to_html(false)
 	var t := "[b][color=#%s]The story so far[/color][/b]\n" % gold
 	var index := int(Game.state.get("quest_index", 0))
+	if Game.mode == "novel" and FileAccess.file_exists(_chapter_file(1)):
+		var current_number := clampi(index+1,1,Data.quests.size())
+		t += "[url=speech-%d]Read chapter %d with dialogue highlighted[/url]\n\n" % [current_number,current_number]
+		t += "Full chapters • Web Novel Translations\n"
+		for n in range(1,57):
+			t += "[url=%d]%02d[/url]  " % [n,n]
+			if n%8 == 0: t += "\n"
+		t += "\n"
 	var any := false
 	for q in Data.quests:
 		if int(q.get("index", 0)) >= index: break
 		if q.has("recap"):
 			t += "[b]%s.[/b] %s\n\n" % [str(q.title), str(q.recap)]
+			if Game.mode == "novel":
+				t += "[url=replay-%d]Replay chapter %d scene[/url]\n\n" % [q.index,q.cue]
 			any = true
 	if not any:
 		t += "Suho Kim, a civil engineer buried in debt, has just woken up as Lloyd Frontera, the most hated young noble in a fantasy novel. The book ends with his family ruined. He intends to change the ending, and get rich doing it.\n\n"
@@ -870,6 +933,7 @@ func story_text() -> String:
 	t += "• The top-left panel always shows the current step; the key to press appears in the middle of the screen when you are close enough.\n"
 	t += "• [%s] shovel  •  [%s] job step  •  [%s] survey  •  [%s] summon  •  [%s] talk  •  [%s] skip chatter  •  [%s] first/third person\n" % [Inputs.label("attack"), Inputs.label("stake"), Inputs.label("skill"), Inputs.label("burst"), Inputs.label("interact"), Inputs.label("next_banter"), "H"]
 	t += "• Estate Builder (after the first heated floor): [%s] to switch to blocks, [%s] break, [%s] place, mouse wheel or 3–0 to choose. Swing the shovel at bare ground to dig clay and stone. Timber, stone, clay, straw and glass arrive every morning at 7.\n" % [Inputs.label("build_mode"), Inputs.label("attack"), Inputs.label("lock_on")]
+	if Game.mode == "novel": return t
 	t += "\n[b][color=#%s]Where the story goes next[/color][/b]\n" % gold
 	for n in Data.raw.get("next", []):
 		t += "• %s\n" % n

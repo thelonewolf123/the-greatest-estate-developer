@@ -648,7 +648,8 @@ func _refresh_quest() -> void:
 		subtitle = str(chapter.get("subtitle", ""))
 	if subtitle == "":
 		subtitle = "Quest"
-	_quest_chapter.visible = false
+	_quest_chapter.visible = Game.mode == "novel"
+	_quest_chapter.text = subtitle
 
 	_quest_title.text = str(_quest_current.get("title", ""))
 	var objective := str(_quest_current.get("objective", ""))
@@ -691,7 +692,7 @@ func _on_quest_progress(quest: Dictionary, progress: int) -> void:
 func _on_quest_completed(_quest: Dictionary) -> void:
 	_quest_progress_value = maxi(_quest_progress_value, int(_quest_current.get("count", _quest_progress_value)))
 	_refresh_quest()
-	if _quest.get("id","") == "protein": _show_quest_banner()
+	if _quest.get("id","") == ("devil" if Game.mode == "novel" else "protein"): _show_quest_banner()
 
 
 func _tick_quest() -> void:
@@ -701,7 +702,7 @@ func _tick_quest() -> void:
 		if not step.is_empty():
 			var e: Dictionary = Sim.world.flags.estate
 			var distance := Game.player.global_position.distance_to(Game.story.work_point())
-			var plan: Array = Game.Estate.PLANS[_quest_current.id]
+			var plan: Array = Game.Estate.plan(_quest_current.id)
 			var reps: Vector2i = Game.story.step_progress()
 			var label := str(step[1])
 			if reps.y > 1: label += "  %d/%d" % [reps.x, reps.y]

@@ -84,6 +84,7 @@ func _start_position() -> Vector3:
 
 
 func _start(new_game: bool) -> void:
+	Data.select_campaign(Game.mode)
 	if new_game or not Game.load_save():
 		Game.reset()
 		Game.state.time = float(Data.raw.get("start", {}).get("hour", 9.0))

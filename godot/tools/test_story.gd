@@ -9,20 +9,39 @@ func f(n: int) -> void:
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: choice_pick = args[0]
+	var novel := args.has("novel")
 	G = get_tree().root.get_node("Game"); E = get_tree().root.get_node("Events")
-	get_tree().root.get_node("Game").use_test_save_root("test_story")
+	get_tree().root.get_node("Game").use_test_save_root(("test_novel_" + DisplayServer.get_name()) if novel else "test_story")
 	main = load("res://scenes/main.tscn").instantiate()
 	get_parent().add_child.call_deferred(main)
 	await f(30)
 	var first := [true]
 	E.dialogue_requested.connect(func(lines, _src): if first[0] and lines.size() > 0: first[0] = false; print("Q first line: ", lines[0].speaker, ": ", lines[0].text.left(50), " (", lines.size(), " lines)"))
-	main.menus._start(true)
+	if novel:
+		Game.mode = "novel"
+		main.menus._start(true)
+	else: main.menus._start(true)
 	E.quest_started.connect(func(q): if q: log_q.append(q.id))
 	await f(30)
+	if novel and FileAccess.file_exists(main.menus._chapter_file(1)):
+		for number in range(1,57):
+			main.menus._read_chapter(("speech-" if number%2 else "") + str(number))
+			if not ("Chapter %d:" % number) in main.menus._story_text.get_parsed_text().replace(" :",":"):
+				push_error("Missing chapter %d" % number)
+				get_tree().quit(1)
+				return
+		main.menus._read_chapter("0")
+		print("Verified all 56 reader entries")
 	var previous: Vector3 = main.world.place_position("road")
 	var cue := 0
 	for quest in Data.quests:
 		var destination: Vector3 = main.world.place_position(quest.at)
+		if quest.id == "reservoir":
+			var lake: Vector3 = main.world.place_position("capua")
+			if main.nav.find_path(destination,lake).is_empty() or main.nav.find_path(lake,destination).is_empty():
+				push_error("Lake Capua is unreachable")
+				get_tree().quit(1)
+				return
 		if int(quest.cue) <= cue or not main.nav.is_walkable(destination) or main.nav.find_path(previous, destination).is_empty():
 			push_error("Unreachable or out-of-sequence quest " + str(quest.id))
 			get_tree().quit(1)
@@ -48,13 +67,18 @@ func _ready() -> void:
 	print("Q skills=", G.state.skills, " hp_max=", G.state.hp_max)
 	var e: Dictionary = Sim.world.flags.estate
 	await f(2)
-	var ok: bool = e.workers==12 and e.soldiers==30 and e.cash>=0 and not Sim.world.flags.has("settlement")
+	var ok: bool = e.workers==(120 if novel else 12) and e.soldiers==30 and e.cash>=0 and not Sim.world.flags.has("settlement")
+	if novel:
+		ok = ok and last == 55 and e.done.size() == 56 and e.get("farmland",false) and e.get("polluted",true) == false
+		main.menus._read_chapter("replay-1")
+		ok = ok and main.subtitles.is_busy() and int(G.state.quest_index) == 56
+		print("Novel ledger ", e.cash, " silver, ", e.workers, " workers, ", e.done.size(), " quests")
 	for key in G.Estate.COST:
 		var site = main.get_node("EstateProjects").ground.get_node_or_null(NodePath(key))
 		print("Site ",key," stage ",site.get_meta("stage") if site else 0)
 		ok = ok and e.done.has(key) and site != null and site.get_meta("stage")==G.Estate.PLANS[key].size()
 	print("Completed estate sites and payroll: ",ok)
-	get_tree().quit(0 if ok and G.flag("game_complete") and G.flag("season_one") else 1)
+	get_tree().quit(0 if ok and G.flag("game_complete") and G.flag("novel_56" if novel else "season_one") else 1)
 func _dlg_open() -> bool:
 	return main.dialogue and main.dialogue.is_open()
 func _drive_dialogue() -> void:

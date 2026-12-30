@@ -20,6 +20,12 @@ const PLANS := {
 	"crew":[["stake","Sign twelve workers onto the payroll",0]],
 	"shield":[["skill","Scan the rock ahead",-4],["burst","Send Bangul through the seam",0],["stake","Direct Javier to cut steel segments",3],["stake","Brace the tunnel and inspect the lining",6]]
 }
+static func plan(key: String) -> Array:
+	if PLANS.has(key): return PLANS[key]
+	var i := Data.quest_index(key)
+	return Data.quests[i].get("plan",[]) if i >= 0 else []
+
+
 const MATERIALS := {"ondol":"Clay, flagstones and timber","avenue":"Gravel and dressed stone","shield":"Steel lining and braces"}
 const COST := {"ondol":18,"avenue":45,"shield":60}
 
@@ -107,12 +113,20 @@ static func finish(e: Dictionary, key: String) -> void:
 			e.builders = 6
 			transact(e,0,0,24)
 		"shield": transact(e,0,0,12)
+		"friends":
+			e.workers += 120
+		"terms":
+			e.partial_payments = true
+			e.debt = maxi(0, int(e.debt) - 240)
+		"ceremony": e.farmland = true
+		"river": e.polluted = true
+		"flow": e.polluted = false
 
 static func spendable(e: Dictionary) -> int:
 	var reserve := 0
 	for k in COST:
 		if not e.done.has(k) and e.active != k: reserve += int(COST[k])
-	if not e.done.has("crew"): reserve += 24
+	if Game.mode != "novel" and not e.done.has("crew"): reserve += 24
 	if not e.done.has("avenue"): reserve += 15
 	if not e.done.has("shield"): reserve += 12
 	return maxi(0,int(e.cash)-reserve)
@@ -134,7 +148,7 @@ func tick(w: SimWorld) -> void:
 	e.last_day = day
 	if e.workers == 0: return
 	# The mine stays closed through the rescue. Idle miners lay floors.
-	var miners := int(e.workers-e.builders) if e.done.has("return") else 0
+	var miners := int(e.workers-e.builders) if e.done.has("friends" if Game.mode == "novel" else "return") else 0
 	var jobs := mini(int(e.orders),int((e.workers-miners)/3))
 	e.floors += jobs
 	e.coal += miners

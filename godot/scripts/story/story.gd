@@ -753,7 +753,7 @@ func _on_npc_talked(npc_id: String) -> void:
 func project_step() -> Array:
 	var q := current()
 	if q.get("type") != "project": return []
-	return Game.Estate.PLANS[q.id][int(Sim.world.flags.estate.stage)]
+	return Game.Estate.plan(q.id)[int(Sim.world.flags.estate.stage)]
 
 func work_point() -> Vector3:
 	var q := current()
@@ -801,7 +801,7 @@ func work(action: String) -> bool:
 		Game.save()
 		return true
 	e.count = 0
-	if e.stage+1 == Game.Estate.PLANS[q.id].size():
+	if e.stage+1 == Game.Estate.plan(q.id).size():
 		_complete(q)
 	else:
 		e.stage += 1

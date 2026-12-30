@@ -7,7 +7,7 @@ const SAVE_VERSION := 1
 const Estate = preload("res://scripts/sim/estate.gd")
 const SLOT := "main"
 const OPEN_SLOT := "open"        ## the open-world slice keeps its own save
-var mode := "season"             ## which of the two is being played: "season" | "open"
+var mode := "season"  # season, open or novel
 
 
 func open_mode() -> bool:
@@ -15,6 +15,7 @@ func open_mode() -> bool:
 
 
 func slot() -> String:
+	if mode == "novel": return "novel56"
 	return OPEN_SLOT if mode == "open" else SLOT
 
 
@@ -169,7 +170,7 @@ func save() -> void:
 
 
 func load_save() -> bool:
-	var result: Dictionary = Saves.load_slot(slot()) if open_mode() or Saves.has_slot(SLOT) else Saves.load_legacy()
+	var result: Dictionary = Saves.load_slot(slot()) if mode != "season" or Saves.has_slot(SLOT) else Saves.load_legacy()
 	if not bool(result.get("ok", false)):
 		push_warning("Save not loaded: " + str(result.get("error", "")))
 		return false

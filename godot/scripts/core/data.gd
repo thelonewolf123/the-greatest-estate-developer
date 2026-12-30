@@ -21,6 +21,18 @@ func _ready() -> void:
 	# The original simulation regression scenarios use the old valley quest IDs.
 	if OS.has_feature("editor") and OS.get_environment("GODOT_VALLEY_FIXTURE") == "1":
 		raw.merge(JSON.parse_string(FileAccess.get_file_as_string("res://tools/fixtures/valley.json")), true)
+	_index_chapters()
+
+
+func select_campaign(mode: String) -> void:
+	if OS.has_feature("editor") and OS.get_environment("GODOT_VALLEY_FIXTURE") == "1": return
+	var file := "novel" if mode == "novel" else "story"
+	raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/story/%s.json" % file))
+	_index_chapters()
+
+
+func _index_chapters() -> void:
+	quests.clear()
 	chapters = raw.chapters
 	for ci in chapters.size():
 		for q in chapters[ci].quests:

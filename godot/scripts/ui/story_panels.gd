@@ -29,6 +29,9 @@ var reverse := false
 var duration := 0.0
 
 func _ready() -> void:
+	# Shots move on render frames while the physics clock is paused.
+	lens.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	location_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	hide()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

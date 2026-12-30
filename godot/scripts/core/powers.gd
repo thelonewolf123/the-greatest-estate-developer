@@ -58,6 +58,12 @@ func earn(amount: int, reason: String) -> void:
 	Events.toast.emit("+%d RP  •  %s" % [amount, reason])
 
 func complete(id: String, silent := false) -> void:
+	if Game.mode == "novel":
+		if id == "circle": stats().ranks.core = maxi(1,rank("core"))
+		if id == "grade": stats().ranks.survey = maxi(2,rank("survey"))
+		if id == "plans": stats().ranks.design = 3
+		if id == "queen": return
+		if id == "double": id = "queen"
 	var p := stats()
 	if not MILESTONES.has(id) or p.earned.has(id):
 		return
@@ -87,6 +93,7 @@ func complete(id: String, silent := false) -> void:
 	if not silent:
 		var notice := {"warrant":"Survey unlocked • E", "summon":"Ppodong • Q to dig", "duel":"Asrahan Core • Single circle",
 			"fuel":"Ground radar and Bangul unlocked", "queen":"Double circle • Energizer and Power Surge", "escape":"Power Saving Mode • +500 RP"}
+		if id == "duel" and Game.mode == "novel": notice[id] = "Shoveling • Bayonet drill"
 		if notice.has(id):
 			Events.toast.emit(notice[id])
 		elif change > 0:
