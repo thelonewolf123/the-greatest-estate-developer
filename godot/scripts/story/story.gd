@@ -11,6 +11,7 @@ const CARD_TIME := 3.2
 ## A conversation with someone standing in the world starts once Lloyd is this
 ## close to them (flat metres), or when he talks to them (F) from further off.
 const TALK_RANGE := 6.0
+const PLACE_RANGE := 12.0
 ## A scene with a creature in it (the boss) starts once it is this close.
 const SIGHT_RANGE := 20.0
 ## Scenes of at most this many lines with nobody in the world in them
@@ -155,7 +156,7 @@ func _on_choice_made(id: String) -> void:
 #    short scene plays as subtitles while play goes on; a long one, or one
 #    with a choice, waits for a calm moment.
 # Quests can override: intro_scene / outro_scene = "cutscene" | "ambient" |
-# "talk", and intro_with / outro_with = an NPC id, or "none".
+# "talk" | "place" (waits until Lloyd is at the quest's place), and intro_with / outro_with = an NPC id, or "none".
 
 func _stage(lines: Array, quest: Dictionary, part: String, on_done: Callable) -> void:
 	_unstage()
@@ -166,7 +167,8 @@ func _stage(lines: Array, quest: Dictionary, part: String, on_done: Callable) ->
 
 	var anchor: Node3D = null
 	var with_id := str(quest.get(part + "_with", ""))
-	if with_id != "none":
+	var scene := str(quest.get(part + "_scene", ""))
+	if with_id != "none" and scene != "place":
 		anchor = _find_npc(with_id) if with_id != "" else _scene_anchor(resolved)
 	var mode := str(quest.get(part + "_scene", ""))
 	if mode == "":
@@ -194,6 +196,13 @@ func _stage(lines: Array, quest: Dictionary, part: String, on_done: Callable) ->
 				waiting["type"] = "talk"
 				waiting["target"] = npc.npc_id
 				waiting["objective"] = "Talk to %s at %s" % [npc.display_name, _place_near(npc.home)]
+				Events.objective_changed.emit(waiting)
+			elif mode == "place":
+				# It happens there, whoever takes part: the story's camera brings them.
+				_staged.place = true
+				var waiting := quest.duplicate()
+				waiting["type"] = "reach"
+				waiting["objective"] = "Go to %s" % _place_label(str(quest.get("at", "")))
 				Events.objective_changed.emit(waiting)
 			_tick_staged()  # already beside them and calm: play now
 
@@ -264,6 +273,7 @@ func _tick_staged() -> void:
 	elif node != null:
 		if not _player_within(node.global_position, SIGHT_RANGE):
 			return
+	elif _staged.get("place", false) and not _player_within(_quest_place(_staged.quest), PLACE_RANGE): return
 	if not _calm(node):
 		return
 	# Narration waits its turn behind subtitles still running; a conversation
@@ -366,7 +376,12 @@ func staged_point() -> Vector3:
 	var anchor := staged_anchor()
 	if anchor is NPC and _walks_along(anchor as NPC, str(_staged.get("part", ""))):
 		return (anchor as NPC).home
+	if _staged.get("place", false): return _quest_place(_staged.quest)
 	return anchor.global_position if anchor != null else Vector3.INF
+
+
+func _quest_place(quest: Dictionary) -> Vector3:
+	return Game.world.place_position(str(quest.get("at", ""))) if Game.world != null else Game.player.global_position
 
 
 ## Whoever the waiting scene is waiting beside (null if nobody, or none waits).
@@ -848,16 +863,29 @@ func work_reach() -> float:
 	if Game.mode == "novel" and current().get("id","") == "ondol" and Sim.world.flags.estate.stage == 1: return 1.1
 	return 2.25
 
+var _played := ""                     ## the step whose activity was just finished: it may be done from anywhere
+
 func can_work(action: String) -> bool:
 	var step := project_step()
 	if step.is_empty() or step[0] != action or _ready_id != current().id or _completing_id != "": return false
 	if Game.player.input_locked or _dialogue_open() or Sim.world.flags.estate.remaining > 0: return false
+	if _played == "%s/%d/%d" % [current().id, int(Sim.world.flags.estate.stage), int(Sim.world.flags.estate.get("count", 0))]: return true
 	return Game.player.global_position.distance_to(work_point()) < work_reach()
 
 func work(action: String) -> bool:
 	if not can_work(action): return false
 	var q := current()
 	var e: Dictionary = Sim.world.flags.estate
+	# Some steps are played, not pressed (quest "play": {"<step>": {...}}).
+	var play: Dictionary = q.get("play", {}).get("%d/%d" % [int(e.stage), int(e.get("count", 0))], q.get("play", {}).get(str(int(e.stage)), {}))
+	var here := "%s/%d/%d" % [q.id, int(e.stage), int(e.get("count", 0))]
+	if not play.is_empty() and _played != here:
+		if StoryPlay.me != null and StoryPlay.me.active: return true
+		StoryPlay.run(play, work_point(), func() -> void:
+			if not _is_current(q): return
+			_played = here
+			work(action))
+		return true
 	if Game.mode == "novel" and action == "stake":
 		var board := get_tree().get_first_node_in_group("site_board") as SiteBoard
 		var clearing: bool = q.id == "ondol" and e.stage == 4 and e.count == 0

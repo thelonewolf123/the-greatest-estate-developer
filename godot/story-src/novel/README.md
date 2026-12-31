@@ -1,6 +1,6 @@
 # Novel scenes
 
-Each file here (`scenes-02-14.mjs`, `scenes-15-28.mjs`, `scenes-29-42.mjs`, `scenes-43-56.mjs`, and `scenes-01.mjs` for the opening) exports one object keyed by the chapter id used in `../novel.mjs` (the first word of each row, for example `contract`, `ondol`). `../novel.mjs` merges these into `data/story/novel.json`. Whatever a scene file leaves out falls back to the short row in `novel.mjs`.
+Each file here (`scenes-13-14.mjs`, `scenes-15-28.mjs`, `scenes-29-42.mjs`, `scenes-43-56.mjs`, and `scenes-01-12.mjs` for the opening, which is played more than read: see the rules at its top and docs/manhwa-direction.md) exports one object keyed by the chapter id used in `../novel.mjs` (the first word of each row, for example `contract`, `ondol`). `../novel.mjs` merges these into `data/story/novel.json`. Whatever a scene file leaves out falls back to the short row in `novel.mjs`.
 
 ```js
 export default {

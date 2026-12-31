@@ -12,39 +12,38 @@ varying vec3 obj_n;
 
 void vertex() { obj_n = NORMAL; }
 
+instance uniform float shock = 0.0;               // 0..1: the iris shrinks to a dot, then goes
+instance uniform float hollow = 0.0;              // 1: white eyes, no iris at all
+instance uniform float dim = 0.0;                 // lost in the shadow of the brow
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0; float r = length(p);
-	vec3 v = normalize(VIEW), n = normalize(NORMAL), t = normalize(TANGENT), b = normalize(cross(n, t));
-	vec2 off = vec2(dot(v, t), -dot(v, b)) * 0.10 * smoothstep(0.52, 0.3, r);
-	vec2 q = p - off; float rq = length(q);
-	float pr = 0.17 * pupil;
-	vec3 tx = lin(texture(eye_tex, q * 0.5 + 0.5).rgb);
-	vec3 ic = lin(iris.rgb);
-	float ir = smoothstep(0.515, 0.475, rq);
-	vec3 col = mix(tx * vec3(1.02, 0.98, 0.95), tx * ic * 2.2 + ic * 0.05, ir);
-	col += ic * ir * 0.16 * smoothstep(0.42, 0.2, rq) * smoothstep(pr, pr + 0.08, rq);
-	col *= mix(1.0, 0.22, smoothstep(0.39, 0.495, rq) * smoothstep(0.57, 0.50, rq));
-	col *= 1.0 - smoothstep(pr + 0.025, pr - 0.015, rq);
-	col *= mix(vec3(0.72, 0.42, 0.37), vec3(1.0), smoothstep(1.0, 0.64 + 0.1 * tired, r));
-	float lid = smoothstep(0.64, -0.10, obj_n.y);                    // the upper lid's shade
-	float occ = mix(0.30, 1.0, lid) * mix(0.55, 1.0, smoothstep(0.95, 0.6, r));
+	vec3 v = normalize(VIEW), n = normalize(NORMAL);
 	p_soft = n;
-	float rough = mix(0.34, 0.06, smoothstep(0.62, 0.5, r));
-	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	vec3 m = reflect(-v, n);
-	float cat = smoothstep(0.955, 0.975, dot(m, normalize(vec3(-0.42, 0.62, 0.70)))) * smoothstep(0.62, 0.46, r) * smoothstep(-0.3, 0.2, dot(m, up));
-	vec3 bright = (sky_horizon + sky_zenith) * 0.5;
-	Lit o = estate(col, n, rough, 0.0, occ, bright * cat * 0.55 + ic * ir * glow, VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);
-	shelter(o, n, INV_VIEW_MATRIX, 0.5);
+	float big = mix(0.80, 0.20, shock);                                      // a drawn iris fills the eye
+	vec2 q = p / big; q.x *= 1.10; float rq = length(q);
+	vec3 white = vec3(0.93, 0.92, 0.93) * mix(1.0, 0.62, smoothstep(0.02, 0.50, -p.y + 0.02));      // shade from the upper lid
+	vec3 ic = lin(iris.rgb);
+	float down = smoothstep(-0.55, 0.75, q.y);                                 // UV runs downwards: light pools at the bottom
+	vec3 col = mix(ic * 0.42, pow(ic, vec3(0.62)) * 1.35, down);
+	float a = atan(q.y, q.x);
+	col *= 1.0 + 0.16 * step(0.5, fract(a * 4.45)) * smoothstep(0.45, 0.8, rq) * down;
+	col = mix(col, vec3(0.012, 0.008, 0.010), smoothstep(0.46 * pupil, 0.42 * pupil, rq));
+	col = mix(col, ic * 0.10, smoothstep(0.80, 0.90, rq));                     // its dark rim
+	col = mix(col, vec3(0.02, 0.012, 0.014), shock);
+	vec3 c = mix(col, white, max(smoothstep(0.985, 1.015, rq), hollow));
+	float cat = smoothstep(0.215, 0.185, length((q - vec2(-0.32, -0.36)) * vec2(1.0, 0.85))) + smoothstep(0.105, 0.085, length(q - vec2(0.34, 0.34)));
+	cat *= (1.0 - shock) * (1.0 - hollow) * (1.0 - dim);
+	c = mix(c, vec3(1.0), clamp(cat, 0.0, 1.0));
+	c = mix(c, vec3(0.10, 0.05, 0.08), dim * 0.85);
+	NORMAL = n;
+	Lit o = estate(c, v, 1.0, 0.0, 1.0, ic * smoothstep(1.02, 0.9, rq) * glow * 3.0, VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);
+	o.f0 = vec3(0.0);
+	o.amb *= SKY_SHARE * 1.12;
+	shelter(o, v, INV_VIEW_MATRIX, 0.2);
 	PEOPLE_DONE(o);
 }
 
 void light() {
-	float g = dot(NORMAL, LIGHT); vec3 power = LIGHT_COLOR * ATTENUATION / PI;
-	vec3 w = vec3(0.35, 0.25, 0.22);
-	vec3 got = e_alb * power * clamp((vec3(g) + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0) * mix(0.55, 1.0, smoothstep(0.7, -0.2, obj_n.y));
-	vec3 h = normalize(LIGHT + VIEW); float ndl = clamp(g, 0.0, 1.0), ndh = clamp(dot(NORMAL, h), 0.0, 1.0);
-	float a = max(e_rough * e_rough, 0.012);
-	got += min(p_ggx(ndh, a), 60.0) * p_vis(ndl, max(dot(NORMAL, VIEW), 0.1), e_rough) * 0.04 * ndl * power;
-	PEOPLE_ADD(got);
+	PEOPLE_ADD(e_alb * LIGHT_COLOR / PI * SUN_SHARE * 0.62 * cast(ATTENUATION, LIGHT_IS_DIRECTIONAL));
 }

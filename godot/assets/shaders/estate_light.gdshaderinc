@@ -55,7 +55,7 @@ vec3 lin(vec3 c) { return c; }
 vec3 film(vec3 x) {
 	x *= air_more.x;
 	float l = dot(x, vec3(0.2126, 0.7152, 0.0722));
-	x = mix(x, vec3(l), 0.06 + 0.20 * smoothstep(0.6, 6.0, l));
+	x = max(mix(x, vec3(l), -0.14 + 0.26 * smoothstep(0.6, 6.0, l)), vec3(0.0));     // clear colour, as in print
 	return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 

@@ -21,6 +21,7 @@ var pitch := -0.12
 var first_person := true
 
 func in_eyes() -> bool:
+	if is_instance_valid(Director.me) and Director.me.active: return false
 	return first_person and is_instance_valid(target) and not is_instance_valid(focus) and not target.get("_dead")
 
 

@@ -11,10 +11,7 @@ const ACCENT := Color("#ffd58a")
 const TEXT := Color("#eef4ff")
 const SUBTLE := Color("#9fb0c8")
 const PANEL_BG := Color("#0f1420")
-const DOT_COLOR := Color("#5fa8ff")
 const MAP_SIZE := 520.0
-const MAP_SAMPLES := 601
-const MAP_HALF := 600.0
 
 const DEFAULT_SETTINGS := {
 	"vol_Master": 1.0,
@@ -74,12 +71,10 @@ var _story_button: Button
 
 var _city_plan: Control
 var _city_button: Button
-var _map_overlay: Control
-var _map_texture_rect: TextureRect
-var _map_player: Label
-var _map_marker: Label
-var _map_texture: ImageTexture = null
-var _map_labels_built := false
+var _valley_map: ValleyMap
+var _realm_map: RealmMap
+var _realm_button: Button
+var _valley_world: World = null
 
 var _sliders: Dictionary = {}
 var _slider_labels: Dictionary = {}
@@ -539,6 +534,8 @@ func _build_journal() -> void:
 	_city_button = _menu_button("City", _show_city)
 	header.add_child(_city_button)
 	_city_button.visible = Data.places.has("manor")
+	_realm_button = _menu_button("Kingdom", _toggle_realm)
+	header.add_child(_realm_button)
 	header.add_child(_system_button)
 	_story_button = _menu_button("Story", _on_story_toggle)
 	_story_button.custom_minimum_size = Vector2(110, 0)
@@ -648,16 +645,16 @@ func _build_map() -> Control:
 	overlay.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	overlay.clip_contents = true
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_map_overlay = overlay
 
-	_map_texture_rect = TextureRect.new()
-	_map_texture_rect.name = "Terrain"
-	_map_texture_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_map_texture_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_map_texture_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_map_texture_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_full(_map_texture_rect)
-	overlay.add_child(_map_texture_rect)
+	_valley_map = ValleyMap.new()
+	_full(_valley_map)
+	overlay.add_child(_valley_map)
+
+	_realm_map = RealmMap.new()
+	_full(_realm_map)
+	_realm_map.hide()
+	_realm_map.here("frontera")
+	overlay.add_child(_realm_map)
 
 	var frame := Panel.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -674,13 +671,6 @@ func _build_map() -> Control:
 	_full(frame)
 	overlay.add_child(frame)
 
-	_build_map_labels()
-
-	_map_player = _map_icon("●", 20, DOT_COLOR)
-	overlay.add_child(_map_player)
-	_map_marker = _map_icon("◆", 20, ACCENT)
-	overlay.add_child(_map_marker)
-
 	if Data.places.has("manor"):
 		_city_plan = preload("res://scripts/ui/city_plan.gd").new()
 		_city_plan.z_index = 6
@@ -688,42 +678,6 @@ func _build_map() -> Control:
 		_city_plan.hide()
 		overlay.add_child(_city_plan)
 	return overlay
-
-
-func _build_map_labels() -> void:
-	if _map_labels_built:
-		return
-	_map_labels_built = true
-	for key in Data.places:
-		var place = Data.places[key]
-		if typeof(place) != TYPE_DICTIONARY:
-			continue
-		var at = place.get("at", [])
-		if typeof(at) != TYPE_ARRAY or at.size() < 2:
-			continue
-		var p := _map_point(float(at[0]), float(at[1]))
-		var offset = place.get("label", [4,-8])
-		if offset == null:
-			continue
-		var dot := _map_icon("•", 15, ACCENT)
-		dot.position = p - Vector2(4,10)
-		_map_overlay.add_child(dot)
-		var label := _label(str(place.get("name", key)), 12, Color("#f7f1e3"))
-		label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
-		label.add_theme_constant_override("outline_size", 3)
-		label.position = p + Vector2(offset[0], offset[1])
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.z_index = 2
-		_map_overlay.add_child(label)
-
-
-func _map_icon(glyph: String, size: int, color: Color) -> Label:
-	var icon := _label(glyph, size, color)
-	icon.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
-	icon.add_theme_constant_override("outline_size", 4)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.z_index = 3
-	return icon
 
 
 func open_journal(from_pause := false, map_only := false) -> void:
@@ -825,7 +779,7 @@ func _refresh_journal() -> void:
 	_ledger_rows()
 
 	if _journal_people.visible: _refresh_people()
-	_update_map()
+	_update_map(chapter_index)
 
 
 ## Lloyd's ledger in the novel: who wants him, what for, where, what it pays and what's next.
@@ -882,9 +836,30 @@ func _show_city() -> void:
 	_journal_map.show()
 	_journal_people_button.text = "Estate"
 	_system_button.text = "System"
-	_city_plan.visible = not _city_plan.visible
-	_city_button.text = "World" if _city_plan.visible else "City"
+	_show_map_layer("valley" if _city_plan.visible else "city")
 	_city_plan.queue_redraw()
+
+
+func _toggle_realm() -> void:
+	if _city_plan and _city_plan.visible: _show_city()
+	_story_panel.hide()
+	_story_button.text = "Story"
+	_powers_panel.hide()
+	_system_button.text = "System"
+	_journal_people.hide()
+	_journal_people_button.text = "Estate"
+	_journal_map.show()
+	_show_map_layer("realm" if _valley_map.visible else "valley")
+
+
+func _show_map_layer(layer: String) -> void:
+	var on_city := layer == "city"
+	if _city_plan:
+		_city_plan.visible = on_city
+	_valley_map.visible = layer == "valley"
+	_realm_map.visible = layer == "realm"
+	_city_button.text = "World" if on_city else "City"
+	_realm_button.text = "Valley" if layer == "realm" else "Kingdom"
 
 func _toggle_system() -> void:
 	if _city_plan and _city_plan.visible: _show_city()
@@ -1115,16 +1090,16 @@ func _repay() -> void:
 	Game.save()
 	_refresh_people()
 
-func _update_map() -> void:
+func _update_map(chapter_index: int) -> void:
 	if _city_plan: _city_plan.queue_redraw()
-	_ensure_map_texture()
+	if Game.world != _valley_world:
+		_valley_world = Game.world
+		_valley_map.refresh()
+	_realm_map.show_until(chapter_index)
 
-	var player_ok := false
 	if Game.player != null and is_instance_valid(Game.player):
 		var pos: Vector3 = Game.player.global_position
-		_map_player.position = _map_point(pos.x, pos.z) - Vector2(9.0, 12.0)
-		player_ok = true
-	_map_player.visible = player_ok
+		_valley_map.set_player(Vector2(pos.x, pos.z), _player_yaw())
 
 	var marker_ok := false
 	if Game.story != null and is_instance_valid(Game.story) and Game.story.has_method("marker"):
@@ -1132,61 +1107,21 @@ func _update_map() -> void:
 		if typeof(marker) == TYPE_VECTOR3:
 			var m: Vector3 = marker
 			if absf(m.x) < 1.0e20 and absf(m.z) < 1.0e20:
-				_map_marker.position = _map_point(m.x, m.z) - Vector2(8.0, 12.0)
+				_valley_map.set_goal(Vector2(m.x, m.z), true)
 				marker_ok = true
-	_map_marker.visible = marker_ok
+	if not marker_ok:
+		_valley_map.set_goal(Vector2.ZERO, false)
 
 
-func _ensure_map_texture() -> void:
-	if _map_texture != null:
-		return
-
-	var biome := FileAccess.get_file_as_bytes(Data.world_dir() + "biome.bin")
-	var heights := FileAccess.get_file_as_bytes(Data.world_dir() + "height.bin").to_float32_array()
-	var colors := PackedColorArray([
-		Color("#3d8fb8"),  # 0 water
-		Color("#d8c58f"),  # 1 sand
-		Color("#6f8f45"),  # 2 grass
-		Color("#4f6e35"),  # 3 forest
-		Color("#8a8580"),  # 4 rock
-		Color("#eef2f5"),  # 5 snow
-		Color("#aa8255"),  # work yards
-		Color("#f0c77e"),  # roads
-	])
-
-	var img := Image.create(MAP_SAMPLES, MAP_SAMPLES, false, Image.FORMAT_RGBA8)
-	for j in MAP_SAMPLES:
-		for i in MAP_SAMPLES:
-			var idx := j * MAP_SAMPLES + i
-			var b := 2
-			if idx < biome.size():
-				b = biome[idx]
-
-			var col: Color = colors[clampi(b, 0, colors.size() - 1)]
-			var shade := 1.0
-			if idx < heights.size():
-				var left := heights[j * MAP_SAMPLES + maxi(i - 1, 0)]
-				var right := heights[j * MAP_SAMPLES + mini(i + 1, MAP_SAMPLES - 1)]
-				var up := heights[maxi(j - 1, 0) * MAP_SAMPLES + i]
-				var down := heights[mini(j + 1, MAP_SAMPLES - 1) * MAP_SAMPLES + i]
-				# Light from the north-west, in world units per sample.
-				shade = clampf(1.0 - ((right - left) + (down - up)) * 0.045, 0.68, 1.24)
-			col = Color(col.r * shade, col.g * shade, col.b * shade, 1.0)
-			img.set_pixel(i, j, col)
-
-	if is_instance_valid(Game.world):
-		for b in Game.world.meta.get("buildings",[]):
-			var span := Vector2(b[3],b[4])*.5
-			if b.size()>5 and int(b[5])%2: span = Vector2(span.y,span.x)
-			img.fill_rect(Rect2i((Vector2(b[1],b[2])+Vector2.ONE*600-span)*.5,span),Color("#613f34"))
-	_map_texture = ImageTexture.create_from_image(img)
-	_map_texture_rect.texture = _map_texture
-
-
-func _map_point(x: float, z: float) -> Vector2:
-	var u := clampf((x + MAP_HALF) / (MAP_HALF * 2.0), 0.0, 1.0)
-	var v := clampf((z + MAP_HALF) / (MAP_HALF * 2.0), 0.0, 1.0)
-	return Vector2(u * MAP_SIZE, v * MAP_SIZE)
+func _player_yaw() -> float:
+	var p := Game.player
+	if p != null and is_instance_valid(p):
+		var rig = p.get("camera_rig")
+		if rig != null and is_instance_valid(rig):
+			var value = rig.get("yaw")
+			if typeof(value) == TYPE_FLOAT or typeof(value) == TYPE_INT:
+				return float(value)
+	return 0.0
 
 
 # --- settings ---------------------------------------------------------------

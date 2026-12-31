@@ -1,19 +1,18 @@
 class_name DialogueUI
 extends CanvasLayer
-## Bottom-centre dialogue box with typewriter reveal, choices and a slide/fade
-## transition. Everything is built in code and driven by Events.dialogue_requested.
+## A scene as a comic page: bubbles by the speaker's head, sounds as lettering, name plates,
+## a small picture of the listener. Driven by Events.dialogue_requested; the Director points
+## the lens, StoryPlay runs what a line asks the player to do (`do`).
+## A line's fields: docs/manhwa-direction.md
 
 signal choice_made(id: String, source: Node)
 
 const REVEAL_SPEED := 45.0
 const OPEN_GUARD := 0.15
-const FADE_TIME := 0.18
 const MAX_DISTANCE := 8.0
-const SPEAKER_COLOR := Color("#ffd58a")
-## Lines spoken by the System: cyan name, pale cyan text.
-const SYSTEM_NAME_COLOR := Color("#7fe9ff")
-const SYSTEM_TEXT_COLOR := Color("#c9f3ff")
-const PANEL_BG := Color("#0f1420")
+const SPLIT := 105                       ## letters in one bubble; longer lines become several
+const EDGE := 34.0                       ## page margin, inside the white gutter
+const LEADS := ["Lloyd", "Javier", "Narrator", "System", "Kim Suho", ""]
 
 var _lines: Array = []
 var _source: Node = null
@@ -24,21 +23,28 @@ var _typing := false
 var _chars := 0.0
 var _length := 0
 var _guard := 0.0
+var _playing := false                    ## the player is doing what the line asks
 
 var _choices_open := false
 var _choice_buttons: Array[Button] = []
 
 var _root: Control
-var _slide: Control
-var _panel: PanelContainer
-var _panel_sb: StyleBoxFlat
-var _speaker: Label
-var _portrait: TextureRect
-var _body: RichTextLabel
+var _page: Control                       ## everything drawn for the line that is up
+var _body: RichTextLabel                 ## the whole line as plain text, never drawn: for tests and tools
 var _hint: Label
 var _choice_box: VBoxContainer
-var _tween: Tween
-## Full-screen scene behind the box for lines with a `bg` ("flood", "black").
+var _bubbles: Array[Bubble] = []         ## this line's, in reading order
+var _old: Array[Bubble] = []             ## the line before, when it stays on the page
+var _marks: Array[Node] = []
+var _who := ""                           ## whose head the tails point at
+var _portrait: Control
+var _picture: TextureRect
+var _inset: Control
+var _inset_rect: TextureRect
+var _frame: PageFrame
+var _focus_lines: FocusLines
+var _met := {}
+## Full-screen scene behind the page for lines with a `bg` ("flood", "black").
 var _backdrop: ColorRect
 var _backdrop_mat: ShaderMaterial
 var _backdrop_tween: Tween
@@ -81,10 +87,10 @@ func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("dialogue_ui")
+	add_child(Director.new())
+	add_child(Chatter.new())
+	add_child(StoryPlay.new())
 	_build()
-	_slide.visible = false
-	get_viewport().size_changed.connect(_layout)
-	_layout()
 	Events.dialogue_requested.connect(_on_dialogue_requested)
 	Events.input_mode_changed.connect(_on_input_mode_changed)
 	_refresh_hint()
@@ -94,19 +100,19 @@ func is_open() -> bool:
 	return _open
 
 
-func _build() -> void:
-	_root = Control.new()
-	_root.name = "Root"
-	_root.anchor_right = 1.0
-	_root.anchor_bottom = 1.0
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_root)
+func _full(c: Control) -> Control:
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
 
+
+func _build() -> void:
+	_root = _full(Control.new())
+	_root.name = "Root"
+	add_child(_root)
 	_backdrop = ColorRect.new()
+	_full(_backdrop)
 	_backdrop.name = "Backdrop"
-	_backdrop.anchor_right = 1.0
-	_backdrop.anchor_bottom = 1.0
-	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_backdrop_mat = ShaderMaterial.new()
 	var shader := Shader.new()
 	shader.code = BACKDROP_SHADER
@@ -115,160 +121,155 @@ func _build() -> void:
 	_backdrop.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	_backdrop.visible = false
 	_root.add_child(_backdrop)
-
-	_slide = Control.new()
-	_slide.name = "Slide"
-	_slide.anchor_right = 1.0
-	_slide.anchor_bottom = 1.0
-	_slide.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_slide)
-
-	_panel = PanelContainer.new()
-	_panel.name = "Panel"
-	_panel.anchor_left = 0.5
-	_panel.anchor_right = 0.5
-	_panel.anchor_top = 1.0
-	_panel.anchor_bottom = 1.0
-	_panel.offset_left = -450.0
-	_panel.offset_right = 450.0
-	_panel.offset_top = -40.0
-	_panel.offset_bottom = -40.0
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_panel_sb = _panel_style()
-	_panel.add_theme_stylebox_override("panel", _panel_sb)
-	_slide.add_child(_panel)
-
-	var content := VBoxContainer.new()
-	content.name = "Content"
-	content.add_theme_constant_override("separation", 8)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	_panel.add_child(row)
-	_portrait = TextureRect.new()
-	_portrait.custom_minimum_size = Vector2(112, 132)
-	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(_portrait)
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(content)
-
-	_speaker = Label.new()
-	_speaker.name = "Speaker"
-	_speaker.add_theme_font_size_override("font_size", 20)
-	_speaker.add_theme_color_override("font_color", SPEAKER_COLOR)
-	_speaker.text = ""
-	content.add_child(_speaker)
+	_focus_lines = FocusLines.new()
+	_root.add_child(_focus_lines)
+	_full(_focus_lines)
+	_frame = PageFrame.new()
+	_root.add_child(_frame)
+	_full(_frame)
+	_portrait = _panel_picture(Vector2(190, 224), -3.0)
+	_picture = _portrait.get_child(0)
+	_inset = _panel_picture(Vector2(300, 220), 2.5)
+	_inset_rect = _inset.get_child(0)
+	_page = _full(Control.new())
+	_page.name = "Page"
+	_root.add_child(_page)
 
 	_body = RichTextLabel.new()
 	_body.name = "Body"
 	_body.bbcode_enabled = true
-	_body.fit_content = true
-	_body.scroll_active = false
-	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.custom_minimum_size = Vector2(0.0, 44.0)
-	_body.add_theme_font_size_override("normal_font_size", 22)
-	content.add_child(_body)
+	_body.visible = false
+	_root.add_child(_body)
 
 	_choice_box = VBoxContainer.new()
 	_choice_box.name = "Choices"
-	_choice_box.add_theme_constant_override("separation", 6)
+	_choice_box.add_theme_constant_override("separation", 10)
+	_choice_box.anchor_left = .5
+	_choice_box.anchor_right = .5
+	_choice_box.anchor_top = 1.0
+	_choice_box.anchor_bottom = 1.0
+	_choice_box.offset_bottom = -EDGE - 26.0
+	_choice_box.offset_top = -EDGE - 26.0
+	_choice_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_choice_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_choice_box.visible = false
-	content.add_child(_choice_box)
+	_root.add_child(_choice_box)
 
 	_hint = Label.new()
 	_hint.name = "Hint"
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint.add_theme_font_size_override("font_size", 14)
-	_hint.add_theme_color_override("font_color", Color("#9fb0c8"))
+	_hint.anchor_left = 1.0
+	_hint.anchor_right = 1.0
+	_hint.anchor_top = 1.0
+	_hint.anchor_bottom = 1.0
+	_hint.offset_right = -EDGE
+	_hint.offset_bottom = -26.0
+	_hint.offset_left = -EDGE
+	_hint.offset_top = -26.0
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.add_theme_font_override("font", load("res://assets/fonts/ComicRelief-Bold.ttf"))
+	_hint.add_theme_font_size_override("font_size", 16)
+	_hint.add_theme_color_override("font_color", Color.WHITE)
+	_hint.add_theme_color_override("font_outline_color", Color("#17171b"))
+	_hint.add_theme_constant_override("outline_size", 6)
 	_hint.visible = false
-	content.add_child(_hint)
+	_root.add_child(_hint)
 
 
-func _panel_style() -> StyleBoxFlat:
+## A leaning panel with a white edge and a black line, for a face from somewhere else.
+func _panel_picture(big: Vector2, lean: float) -> Control:
+	var p := Panel.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(PANEL_BG.r, PANEL_BG.g, PANEL_BG.b, 0.88)
-	sb.set_corner_radius_all(14)
-	sb.border_width_left = 1
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.border_color = Color("#ffffff22")
-	sb.content_margin_left = 22.0
-	sb.content_margin_top = 22.0
-	sb.content_margin_right = 22.0
-	sb.content_margin_bottom = 22.0
-	return sb
-
-
-func _layout() -> void:
-	if _panel == null:
-		return
-	var vw := get_viewport().get_visible_rect().size.x
-	var half := clampf((vw - 80.0) * 0.5, 80.0, 450.0)
-	_panel.offset_left = -half
-	_panel.offset_right = half
+	sb.bg_color = Color("#dfe6ee")
+	sb.border_color = Color("#17171b")
+	sb.set_border_width_all(3)
+	sb.shadow_color = Color.WHITE
+	sb.shadow_size = 7
+	p.add_theme_stylebox_override("panel", sb)
+	p.size = big
+	p.rotation_degrees = lean
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := TextureRect.new()
+	t.position = Vector2(3, 3)
+	t.size = big - Vector2(6, 6)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.size = big - Vector2(6, 6)
+	p.add_child(t)
+	p.visible = false
+	_root.add_child(p)
+	return p
 
 
 func _on_dialogue_requested(lines: Array, source: Node) -> void:
 	var was_open := _open
+	if was_open: Director.me.finish()
+	_wipe(true)
 	_lines = lines.duplicate()
 	_source = source
 	_index = 0
 	_open = true
+	_playing = false
 	_guard = OPEN_GUARD
 	_typing = false
 	_chars = 0.0
 	_length = 0
 	_clear_choices()
-
+	if Chatter.me != null: Chatter.me.clear()
 	if Game.player is Player:
 		(Game.player as Player).input_locked = true
-
-	_slide.visible = true
-	_animate_in()
-
 	if _lines.is_empty():
 		_close()
 		return
-
+	Director.me.begin(_lines)
+	_root.visible = true
+	_frame.open()
 	_show_line(0)
 
-	if was_open:
-		_refresh_hint()
+
+## Which bubble a line is said in, when it does not say.
+static func kind_of(line: Dictionary) -> String:
+	if line.has("kind"): return str(line.kind)
+	var who := str(line.get("speaker", ""))
+	var text := str(line.get("text", "")).strip_edges()
+	if who == "System": return "system"
+	if who == "Narrator" or who == "": return "caption"
+	if text.length() <= 4 and text.lstrip(".…!?").is_empty(): return "beat"
+	if who.ends_with("(thought)"): return "loud" if text.ends_with("!") and text.length() < 60 else "think"
+	if text.ends_with("!!") or str(line.get("mood", "")) in ["scream", "panic"] or (text.length() > 3 and text == text.to_upper() and text != text.to_lower()): return "shout"
+	return "say"
+
+
+## Long lines become several bubbles, cut between sentences where that can be done.
+static func split(text: String, most := SPLIT) -> PackedStringArray:
+	var out := PackedStringArray()
+	var now := ""
+	var re := RegEx.new()
+	re.compile("[^.!?…]+[.!?…]*[”’\"')]*\\s*|[.!?…]+\\s*")
+	for m in re.search_all(text):
+		var bit := m.get_string()
+		if now != "" and (now + bit).strip_edges().length() > most:
+			out.append(now.strip_edges())
+			now = ""
+		now += bit
+	if now.strip_edges() != "": out.append(now.strip_edges())
+	return out if not out.is_empty() else PackedStringArray([text])
 
 
 func _show_line(index: int) -> void:
 	if index < 0 or index >= _lines.size():
 		_close()
 		return
-
 	var line := _line_at(index)
-	var speaker_text := str(line.get("speaker", ""))
-	var color_text := str(line.get("color", "#ffd58a"))
-	var thought := speaker_text.ends_with("(thought)")
-	_speaker.text = speaker_text
-	var picture := People.portrait(speaker_text)
-	_portrait.visible = picture != null
-	if picture != null:
-		_portrait.texture = picture
-		if speaker_text == "Javier": _speaker.text = "Javier Asrahan"
-		elif speaker_text.begins_with("Lloyd"): _speaker.text = "Lloyd Frontera" + (" (thought)" if thought else "")
-	_speaker.add_theme_color_override("font_color", Color.from_string(color_text, SPEAKER_COLOR))
-	var system := speaker_text == "System"
-	if system:
-		_speaker.add_theme_color_override("font_color", SYSTEM_NAME_COLOR)
-		_speaker.text = "[ System ]"
-		_body.add_theme_color_override("default_color", SYSTEM_TEXT_COLOR)
-	else:
-		_body.remove_theme_color_override("default_color")
-	if _panel_sb != null:
-		_panel_sb.border_color = Color(SYSTEM_NAME_COLOR, 0.45) if system else Color("#ffffff22")
+	var speaker := str(line.get("speaker", ""))
+	var text := str(line.get("text", ""))
+	var kind := kind_of(line)
 	var bg := str(line.get("bg", ""))
 	_set_backdrop("" if bg == "seoul" else bg)  # the Seoul room draws itself
-
-	var body_text := _format(str(line.get("text", "")), system)
-	_body.text = "[i]" + body_text + "[/i]" if thought else body_text
+	_wipe(not line.get("join", false))
+	_who = speaker.replace(" (thought)", "")
+	var shot := Director.me.shoot(line)
 	Events.dialogue_line_shown.emit(line)
 	# A System window or a sound cue that goes with this line.
 	var sys = line.get("sys")
@@ -276,28 +277,186 @@ func _show_line(index: int) -> void:
 		Events.system_window.emit(sys)
 	if line.has("fx") and str(line.fx) != "":
 		Events.sfx.emit(str(line.fx), Vector3.INF)
-	_body.visible_characters = 0
+
+	_body.text = _format(text, false)
+	var head := Director.me.head(speaker)
+	var picture := People.portrait(speaker) if kind != "caption" and kind != "system" and (not shot or Director.me.find(speaker) == null) else null
+	_portrait.visible = picture != null
+	if picture != null: _picture.texture = picture
+	_inset.visible = shot and Director.me.inset_picture() != null
+	if _inset.visible: _inset_rect.texture = Director.me.inset_picture()
+
+	var bits := split(text, 170 if kind == "caption" else SPLIT) if text != "" else PackedStringArray()
+	for i in bits.size():
+		var b := Bubble.new()
+		_page.add_child(b)
+		var shown := _format(bits[i], kind == "system")
+		b.setup(kind, shown if kind in ["system", "caption"] else _caps(shown), minf(440.0, _size().x * .42))
+		b.visible = false
+		_bubbles.append(b)
+	if not bits.is_empty() and _who not in LEADS and not _who.begins_with("Lloyd") and (not head.has_area() or not _met.has(_who)): _tag(_bubbles[0], _who)
+	_met[_who] = true
+	_arrange(head)
+
+	var on := str(line.get("on", speaker))
+	if line.has("mark"):
+		var where := on
+		for m: String in (line.mark if line.mark is Array else [line.mark]):
+			_marks.append(Emote.put(_page, m, func() -> Rect2: return Director.me.head(where)))
+	if line.has("sfx"): _letter(str(line.sfx), Color(str(line.get("sfxc", "#0c0c0e"))), head)
+	if line.has("card"):
+		var plate := Plate.new()
+		_page.add_child(plate)
+		plate.setup(str(line.card[0]), str(line.card[1]) if (line.card as Array).size() > 1 else "")
+		plate.position = Vector2(EDGE + 24.0, _size().y - plate.size.y - 96.0)
+		plate.pop()
+		_marks.append(plate)
+	_frame.tilt = [0.0, 14.0, -12.0][index % 3] if shot and kind in ["shout", "loud"] else 0.0
+	if kind == "shout" and not line.has("bgfx") and head.has_area(): _focus_lines.show_lines(head.get_center() / _size(), Color.BLACK, .8)
+	else: _focus_lines.stop()
+
 	_length = _body.get_parsed_text().length()
 	_chars = 0.0
 	_typing = true
-	_hint.visible = true
+	_hint.visible = false
 	_clear_choices()
+	_reveal()
+
+
+func _size() -> Vector2:
+	return get_viewport().get_visible_rect().size
+
+
+## Capitals, as comics are lettered, leaving the markup alone.
+func _caps(text: String) -> String:
+	var out := ""
+	var tag := false
+	for c in text:
+		if c == "[": tag = true
+		out += c if tag else c.to_upper()
+		if c == "]": tag = false
+	return out
+
+
+func _tag(b: Bubble, who: String) -> void:
+	var l := Label.new()
+	l.text = " " + who + " "
+	l.add_theme_font_override("font", load("res://assets/fonts/ComicRelief-Bold.ttf"))
+	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_color_override("font_color", Color.WHITE)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#23304f")
+	l.add_theme_stylebox_override("normal", sb)
+	l.position = Vector2(b.size.x * .12, -8)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(l)
+
+
+## Find the bubbles a place: near the head, off every face, inside the page.
+func _arrange(head: Rect2) -> void:
+	if _bubbles.is_empty(): return
+	var page := _size()
+	if _portrait.visible:
+		_portrait.position = Vector2(EDGE + 26.0, page.y - _portrait.size.y - 90.0)
+		head = Rect2(_portrait.position + Vector2(40, 30), _portrait.size - Vector2(80, 90))
+	if _inset.visible: _inset.position = Vector2(page.x - _inset.size.x - EDGE - 22.0, page.y - _inset.size.y - EDGE - 40.0)
+	# The chain itself: each a little lower, swinging from side to side, touching.
+	var spots: Array[Vector2] = []
+	var whole := Rect2(Vector2.ZERO, _bubbles[0].size)
+	var at := Vector2.ZERO
+	for i in _bubbles.size():
+		var b := _bubbles[i]
+		if i > 0:
+			var before := _bubbles[i - 1]
+			at.y += before.size.y - (0.0 if b.kind == "caption" else 16.0) + (6.0 if b.kind == "caption" else 0.0)
+			at.x = spots[i - 1].x + (before.size.x - b.size.x) * .5 + (0.0 if b.kind == "caption" else (34.0 if i % 2 else -34.0))
+		spots.append(at)
+		whole = whole.merge(Rect2(at, b.size))
+	for i in spots.size(): spots[i] -= whole.position
+	var big := whole.size
+	var room := Rect2(Vector2(EDGE, EDGE), page - Vector2(EDGE * 2.0, EDGE * 2.0 + 24.0))
+	var free := (room.size - big).max(Vector2.ZERO)
+	var avoid: Array[Rect2] = []
+	if _portrait.visible: avoid.append(Rect2(_portrait.position, _portrait.size))
+	elif Director.me.active: avoid = Director.me.heads()
+	if _inset.visible: avoid.append(Rect2(_inset.position, _inset.size))
+	for o in _old: avoid.append(Rect2(o.position, o.size))
+	var kind := _bubbles[0].kind
+	var want := head.get_center() if head.has_area() else page * (Vector2(.2, .3) if str(_line_at(_index).get("bg", "")) == "seoul" else Vector2(.5, .42))
+	var best := INF
+	var place := room.position
+	for gx in 13:
+		for gy in 9:
+			var p := room.position + free * Vector2(gx / 12.0, gy / 8.0)
+			var r := Rect2(p, big)
+			var cost := r.get_center().distance_to(want) * .55 + absf(p.y - room.position.y) * .12
+			if kind == "caption": cost = p.x + p.y * 1.4                 # captions keep to the top left corner
+			elif kind == "system": cost = r.get_center().distance_to(page * Vector2(.5, .22))
+			for a: Rect2 in avoid:
+				var hit := r.intersection(a.grow(14.0))
+				if hit.has_area(): cost += 500.0 + hit.get_area() * .05
+			if cost < best:
+				best = cost
+				place = p
+	for i in _bubbles.size():
+		_bubbles[i].position = place + spots[i]
+		_bubbles[i].z_index = _bubbles.size() - i
+		if head.has_area() and i == (_bubbles.size() - 1 if place.y + big.y < head.get_center().y else 0) and kind not in ["caption", "system"]: _bubbles[i].point_at(head.get_center() + Vector2(0, head.size.y * .2))
+
+
+func _letter(word: String, ink: Color, head: Rect2) -> void:
+	var page := _size()
+	var at := page * Vector2(.74, .66)
+	var taken := Rect2(_bubbles[0].position, _bubbles[0].size) if not _bubbles.is_empty() else Rect2()
+	var best := INF
+	for c: Vector2 in [Vector2(.76, .68), Vector2(.24, .68), Vector2(.76, .30), Vector2(.24, .30), Vector2(.5, .8)]:
+		var r := Rect2(page * c - Vector2(190, 80), Vector2(380, 160))
+		var cost := r.intersection(taken).get_area() * 3.0 + r.intersection(head).get_area() + (c * page).distance_to(head.get_center()) * 8.0
+		if cost < best:
+			best = cost
+			at = page * c
+	_marks.append(Brush.burst(_page, word, at, ink, 1.25))
+
+
+## Take the last line off the page.
+func _wipe(all: bool) -> void:
+	for m in _marks:
+		if is_instance_valid(m): m.leave()
+	_marks.clear()
+	for b in _old:
+		if is_instance_valid(b): b.queue_free()
+	_old.clear()
+	if all:
+		for b in _bubbles:
+			if is_instance_valid(b): b.queue_free()
+	else: _old = _bubbles.duplicate()
+	_bubbles = []
+
+
+func _reveal() -> void:
+	var from := 0
+	for b in _bubbles:
+		if not b.visible and _chars >= from:
+			b.visible = true
+			b.pop()
+		from += int(b.body.get_total_character_count() * .8)
 
 
 func _tick_typewriter(delta: float) -> void:
-	_chars += float(Game.state.get("settings", {}).get("text_speed", REVEAL_SPEED)) * delta
-	if _chars >= float(_length):
-		_finish_reveal()
-	else:
-		_body.visible_characters = int(_chars)
+	_chars += maxf(float(Game.state.get("settings", {}).get("text_speed", REVEAL_SPEED)) * 1.6, 1.0) * delta
+	if _chars >= float(_length): _finish_reveal()
+	else: _reveal()
 
 
 func _finish_reveal() -> void:
 	_typing = false
-	_chars = float(_length)
-	_body.visible_characters = -1
-
+	_chars = INF
+	_reveal()
 	var line := _line_at(_index)
+	if line.has("do") and not _playing:
+		_playing = true
+		StoryPlay.run(line.do, Vector3.ZERO, _next_line)
+		return
 	var choices = line.get("choices", [])
 	if typeof(choices) == TYPE_ARRAY:
 		var list: Array = choices
@@ -324,11 +483,11 @@ func _show_choices(choices: Array) -> void:
 		var data: Dictionary = entry
 		var button := Button.new()
 		button.text = str(data.get("text", ""))
-		button.custom_minimum_size = Vector2(0.0, 38.0)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.custom_minimum_size = Vector2(340.0, 50.0)
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_dress(button)
 		button.focus_mode = Control.FOCUS_ALL
 		button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-		button.add_theme_font_size_override("font_size", 20)
 		button.pressed.connect(_on_choice_pressed.bind(str(data.get("id", ""))))
 		_choice_box.add_child(button)
 		_choice_buttons.append(button)
@@ -369,7 +528,25 @@ func _on_choice_pressed(id: String) -> void:
 	_next_line()
 
 
+func _dress(button: Button) -> void:
+	button.add_theme_font_override("font", load("res://assets/fonts/ComicRelief-Bold.ttf"))
+	button.add_theme_font_size_override("font_size", 21)
+	for state in ["normal", "hover", "focus", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color.WHITE if state == "normal" else Color("#ffd84a")
+		sb.border_color = Color("#17171b")
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(24)
+		sb.content_margin_left = 26
+		sb.content_margin_right = 26
+		button.add_theme_stylebox_override(state, sb)
+	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]: button.add_theme_color_override(c, Color("#17171b"))
+
+
 func _next_line() -> void:
+	if not _open: return
+	_playing = false
+	_guard = OPEN_GUARD
 	if _index + 1 >= _lines.size():
 		_close()
 		return
@@ -393,10 +570,14 @@ func _process(delta: float) -> void:
 		_backdrop_mat.set_shader_parameter("flash", 0.35 if lit else 0.0)
 	if not _open:
 		return
+	var head := Director.me.head(_who)
+	if head.has_area():
+		for b in _bubbles:
+			if b.target != Vector2.INF: b.point_at(head.get_center() + Vector2(0, head.size.y * .2))
 
 	if _guard > 0.0:
 		_guard = maxf(0.0, _guard - delta)
-	if _check_distance():
+	if _check_distance() or _playing:
 		return
 
 	var pressed := Input.is_action_just_pressed("advance") and _guard <= 0.0 and not _system_blocking()
@@ -452,7 +633,15 @@ func _close() -> void:
 		return
 	_open = false
 	_typing = false
+	_playing = false
 	_clear_choices()
+	_wipe(true)
+	_portrait.visible = false
+	_inset.visible = false
+	_hint.visible = false
+	_focus_lines.stop()
+	_frame.close()
+	Director.me.finish()
 
 	var source := _source
 	_source = null
@@ -463,31 +652,7 @@ func _close() -> void:
 		(Game.player as Player).input_locked = false
 
 	_set_backdrop("")
-	_animate_out()
 	Events.dialogue_finished.emit(source)
-
-
-func _animate_in() -> void:
-	_kill_tween()
-	_slide.visible = true
-	_slide.modulate = Color(1.0, 1.0, 1.0, 0.0)
-	_slide.position = Vector2(0.0, 20.0)
-	_tween = create_tween()
-	_tween.set_parallel(true)
-	_tween.tween_property(_slide, "modulate:a", 1.0, FADE_TIME)
-	_tween.tween_property(_slide, "position:y", 0.0, FADE_TIME) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-
-func _animate_out() -> void:
-	_kill_tween()
-	_slide.visible = true
-	_tween = create_tween()
-	_tween.set_parallel(true)
-	_tween.tween_property(_slide, "modulate:a", 0.0, FADE_TIME)
-	_tween.tween_property(_slide, "position:y", 20.0, FADE_TIME) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.chain().tween_callback(_hide_slide)
 
 
 ## Fade the full-screen backdrop in (a kind) or out ("").
@@ -512,17 +677,6 @@ func backdrop() -> String:
 	return _backdrop_kind if _backdrop != null and _backdrop.visible else ""
 
 
-func _hide_slide() -> void:
-	_slide.visible = false
-	_slide.position = Vector2.ZERO
-	_slide.modulate = Color.WHITE
-
-
-func _kill_tween() -> void:
-	if _tween != null and _tween.is_valid():
-		_tween.kill()
-	_tween = null
-
 
 const ACTION_WORDS := {"attack": "attack", "skill": "skill", "burst": "burst", "rotate site": "rotate_site",
 	"jump": "jump", "interact": "interact", "dash": "dash"}
@@ -532,9 +686,9 @@ const ACTION_WORDS := {"attack": "attack", "skill": "skill", "burst": "burst", "
 func _format(text: String, system := false) -> String:
 	var re := RegEx.new()
 	re.compile("\\[([^\\]]+)\\]")
-	var out := re.sub(text, "[color=#9ff2ff][lb]$1[rb][/color]" if system else "[color=#ffd58a]$1[/color]", true)
+	var out := re.sub(text, "[color=#ffffff][lb]$1[rb][/color]" if system else "[color=#b3261e]$1[/color]", true)
 	for word in ACTION_WORDS:
-		var lbl := "[b]" + Inputs.label(ACTION_WORDS[word]) + "[/b]"
+		var lbl := "[color=#b3261e]" + Inputs.label(ACTION_WORDS[word]) + "[/color]"
 		for verb in ["Press ", "press ", "hold ", "Hold "]:
 			out = out.replace(verb + word, verb + lbl)
 	return out

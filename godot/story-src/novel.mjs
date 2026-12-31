@@ -147,12 +147,12 @@ if(quests.length!==56||new Set(quests.map(q=>q.id)).size!==56)throw Error('Expec
 
 // --- Full scenes (story-src/novel/scenes-*.mjs) ------------------------------
 const scenes = {}
-for (const f of ['scenes-01','scenes-02-14','scenes-15-28','scenes-29-42','scenes-43-56'])
+for (const f of ['scenes-01-12','scenes-13-14','scenes-15-28','scenes-29-42','scenes-43-56'])
   Object.assign(scenes, (await import(new URL('./novel/'+f+'.mjs', import.meta.url))).default)
 for (const q of quests) {
   const sc = scenes[q.id]
   if (!sc) continue
-  for (const k of ['intro','outro','quips','work','react','intro_scene','intro_with','outro_with']) if (sc[k]) q[k] = sc[k]
+  for (const k of ['intro','outro','quips','work','react','intro_scene','intro_with','outro_with','play']) if (sc[k]) q[k] = sc[k]
   // Extra steps after a shared job's own (scripts/sim/estate.gd plan()): [action,label,[x,z],count,hint].
   if (sc.plan_extra) q.plan_extra = sc.plan_extra.map(([a,l,at,n,h]) => [a,l,at,n??1,h??q.objective])
   if (sc.after) q.after = sc.after
@@ -171,12 +171,26 @@ for (const q of quests) {
   }
   if (sc.floor) q.floor = sc.floor
 }
+// The opening chapters are played, not read (scenes-01-12.mjs). Keep it so.
+const terse = (await import(new URL('./novel/scenes-01-12.mjs', import.meta.url))).default
+for (const [id, sc] of Object.entries(terse)) {
+  const own = quests.find(q => q.id === id)
+  if (own && !sc.intro_with && !own.intro_scene) own.intro_scene = 'place'
+  if (own && (!sc.outro_with || sc.outro_with === 'none')) Object.assign(own, {outro_scene:'wait', outro_with:'none'})   // played on the spot; the camera brings whoever is missing
+  if (own?.plan) own.pause = 2                                             // no standing about between two steps
+  for (const part of ['intro','outro','after']) if ((sc[part]??[]).length > 9) throw Error(`${id} ${part}: ${sc[part].length} lines in one go`)
+  const lines = [...(sc.intro??[]), ...(sc.outro??[]), ...(sc.quips??[]), ...(sc.after??[]), ...(sc.work??[]).flat(), ...Object.values(sc.react??{}).flat()]
+  for (const l of lines) {
+    if (l.t.length > 90) throw Error(`${id}: ${l.t.length} letters: ${l.t}`)
+    if (l.s === 'Narrator' && l.t !== '{sales}' && l.t.split(' ').length > 4) throw Error(`${id}: nobody narrates: ${l.t}`)
+  }
+}
 for (const q of quests) if (q.work && q.plan && q.work.length > q.plan.length && !existing.has(q.id)) q.work = q.work.slice(0, q.plan.length)
 
 // The four jobs shared with the other campaign keep their steps (scripts/sim/estate.gd
 // PLANS: same actions, counts and places) but are worded as the book does them.
 const planLabels = {
- contract:[['Sign the contract with the tavern owner','Client: the tavern owner. Contractor: Lloyd. Price: last night’s damage, written off.']],
+ contract:[['Catch the tavern owner and get his signature','He runs faster than he looks. Stay on him.']],
  ondol:[
   ['Design the heated floor','The test pit was wet. Choose a dry base to keep heat in.'],
   ['Dig the gudeul channels','Swing the shovel along the marks. Follow the chalk from one channel to the next.'],

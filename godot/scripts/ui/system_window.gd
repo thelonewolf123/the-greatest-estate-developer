@@ -21,13 +21,13 @@ extends CanvasLayer
 signal window_shown(kind: String)
 signal window_closed(kind: String)
 
-const CYAN := Color("#7fe9ff")
-const CYAN_SOFT := Color("#68c4e6")
-const TEXT := Color("#e2f6ff")
-const LABEL := Color("#93cde6")
+const CYAN := Color("#ffffff")
+const CYAN_SOFT := Color("#bcdcff")
+const TEXT := Color("#ffffff")
+const LABEL := Color("#d6e8ff")
 const RED := Color("#ff6474")
-const GOLD := Color("#ffd27a")
-const GOOD := Color("#8dffc8")
+const GOLD := Color("#ffe38a")
+const GOOD := Color("#b6ffd8")
 const WIDTH := 580.0
 const WIDE := 760.0
 const CPS := 120.0             ## body characters per second
@@ -46,47 +46,102 @@ uniform vec2 size = vec2(600.0, 300.0);
 uniform float glow = 36.0;
 uniform float flash = 0.0;
 uniform float danger = 0.0;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+float panel_sdf(vec2 p, vec2 half_size, float cut) {
+	vec2 a = abs(p);
+	float box = max(a.x - half_size.x, a.y - half_size.y);
+	float diag = (a.x + a.y - (half_size.x + half_size.y - cut)) * 0.70710678;
+	return max(box, diag);
+}
+
 void fragment() {
 	vec2 px = UV * size;
 	vec2 lo = vec2(glow);
 	vec2 hi = size - vec2(glow);
 	vec2 inner = max(hi - lo, vec2(1.0));
-	vec2 c = (lo + hi) * 0.5;
-	vec2 q = abs(px - c) - inner * 0.5;
-	float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-	vec3 edge = mix(vec3(0.45, 0.9, 1.0), vec3(1.0, 0.36, 0.42), danger);
-	vec3 deep = mix(vec3(0.016, 0.06, 0.15), vec3(0.15, 0.025, 0.05), danger);
+	vec2 center = (lo + hi) * 0.5;
+	vec2 half_size = inner * 0.5;
+	float cut = min(22.0, min(half_size.x, half_size.y) * 0.5);
+	vec2 rel = px - center;
+	float sd = panel_sdf(rel, half_size, cut);
+
+	// Clear saturated blue, swapped to red for the penalty window.
+	vec3 top = mix(vec3(0.165, 0.471, 0.918), vec3(0.847, 0.188, 0.235), danger);
+	vec3 bot = mix(vec3(0.102, 0.333, 0.784), vec3(0.612, 0.082, 0.133), danger);
+	vec3 line_col = mix(vec3(0.663, 0.824, 1.0), vec3(1.0, 0.76, 0.78), danger);
+	vec3 pix_a = mix(vec3(0.165, 0.471, 0.918), vec3(0.847, 0.188, 0.235), danger);
+	vec3 pix_b = mix(vec3(0.427, 0.694, 1.0), vec3(1.0, 0.42, 0.42), danger);
+
 	vec4 col;
 	if (sd > 0.0) {
-		// Soft outer halo.
-		float g = exp(-sd / 10.0) * 0.32 + exp(-sd / 2.5) * 0.35;
-		col = vec4(edge, g * (1.0 + flash * 1.6));
+		// Only a very soft outer glow.
+		float g = exp(-sd / 12.0) * 0.2;
+		g *= 1.0 - smoothstep(glow * 0.55, glow, sd);
+		vec3 rgb = line_col;
+		float alpha = g * (1.0 + flash * 1.4);
+
+		// Square pixels breaking off the edges and drifting outward,
+		// denser near two opposite corners (top-left and bottom-right).
+		if (sd < glow) {
+			float ex = panel_sdf(rel + vec2(1.0, 0.0), half_size, cut) - panel_sdf(rel - vec2(1.0, 0.0), half_size, cut);
+			float ey = panel_sdf(rel + vec2(0.0, 1.0), half_size, cut) - panel_sdf(rel - vec2(0.0, 1.0), half_size, cut);
+			vec2 n = normalize(vec2(ex, ey) + vec2(0.0001));
+			vec2 edge_pt = px - n * sd;
+			float d_tl = length(edge_pt - lo);
+			float d_br = length(edge_pt - hi);
+			float near = 1.0 - smoothstep(30.0, 230.0, min(d_tl, d_br));
+			float density = 0.1 + 0.62 * near;
+			float p_a = 0.0;
+			vec3 p_rgb = pix_a;
+			for (int i = 0; i < 2; i++) {
+				float fi = float(i);
+				vec2 gridp = edge_pt + vec2(fi * 19.0, fi * 11.0);
+				vec2 cell = floor(gridp / 24.0);
+				float h0 = hash21(cell + fi * 37.1);
+				if (h0 < density) {
+					float h1 = hash21(cell * 1.7 + 5.3 + fi * 13.0);
+					float h2 = hash21(cell * 2.3 + 9.1 + fi * 29.0);
+					float sz = mix(5.0, 14.0, h1);
+					float speed = 0.05 + 0.07 * h2;
+					float phase = fract(h1 * 3.7 + TIME * speed);
+					vec2 ppos = edge_pt + n * (4.0 + phase * (glow - 8.0));
+					vec2 dd = abs(px - ppos);
+					float half_px = sz * 0.5;
+					float inside = (1.0 - smoothstep(half_px - 0.8, half_px + 0.8, dd.x))
+						* (1.0 - smoothstep(half_px - 0.8, half_px + 0.8, dd.y));
+					float fade = smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.55, 1.0, phase));
+					float pa = inside * fade * (0.65 + 0.35 * h2);
+					if (pa > p_a) {
+						p_rgb = mix(pix_a, pix_b, step(0.5, h2));
+						p_a = pa;
+					}
+				}
+			}
+			if (p_a > 0.0) {
+				float oa = p_a + alpha * (1.0 - p_a);
+				rgb = (p_rgb * p_a + rgb * alpha * (1.0 - p_a)) / max(oa, 0.0001);
+				alpha = oa;
+			}
+		}
+		col = vec4(rgb, alpha);
 	} else {
 		float d = -sd;
-		vec2 uv = (px - lo) / inner;
-		vec3 base = deep + vec3(0.015, 0.06, 0.11) * (1.0 - uv.y);
-		// Fine scanlines and a slow scan band.
-		base *= 0.9 + 0.1 * (0.5 + 0.5 * sin(px.y * 2.0944));
-		float band = fract(uv.y * 0.6 - TIME * 0.11) - 0.5;
-		base += edge * 0.04 * exp(-band * band / 0.004);
-		// Faint holographic grid.
-		vec2 gp = mod(px - lo, 26.0);
-		base += edge * 0.022 * (1.0 - smoothstep(0.0, 1.2, min(gp.x, gp.y)));
-		// Diagonal sheen sweeping across the glass.
-		float s = fract(((px.x - lo.x) + (px.y - lo.y) * 0.8) / (inner.x * 2.4) - TIME * 0.085);
-		base += vec3(0.55, 0.88, 1.0) * 0.08 * smoothstep(0.0, 0.03, s) * (1.0 - smoothstep(0.03, 0.1, s));
-		// Light bleeding in from the border.
-		float inner_glow = exp(-d / 16.0);
-		base += edge * inner_glow * 0.16;
-		float a = 0.8 + inner_glow * 0.1;
-		float line = 1.0 - smoothstep(1.0, 2.2, d);
-		vec2 cd = min(px - lo, hi - px);
-		float corner = step(cd.x, 26.0) * step(cd.y, 26.0) * (1.0 - smoothstep(3.0, 4.5, d));
-		float inset = (1.0 - smoothstep(0.0, 0.9, abs(d - 7.0))) * 0.22;
-		float lit = clamp(line + corner + inset, 0.0, 1.0);
-		vec3 rgb = mix(base, edge * 1.25, lit);
-		rgb += edge * flash * 0.45;
-		col = vec4(rgb, max(a, clamp(line + corner, 0.0, 1.0)));
+		float y = clamp((px.y - lo.y) / inner.y, 0.0, 1.0);
+		vec3 base = mix(top, bot, y);
+		// Slightly lighter bevel band (7 px) inside the edge.
+		float bevel = (1.0 - smoothstep(9.2, 10.0, d)) * smoothstep(1.8, 2.6, d);
+		base = mix(base, mix(base, vec3(1.0), 0.18), bevel);
+		// Thin light line along the outer edge.
+		float line = 1.0 - smoothstep(1.8, 2.6, d);
+		base = mix(base, line_col, line);
+		base += line_col * flash * 0.18;
+		col = vec4(base, mix(0.94, 1.0, line));
 	}
 	COLOR = col;
 }
@@ -167,6 +222,8 @@ var _font_tag: FontVariation
 var _font_title: FontVariation
 var _font_bold: FontVariation
 var _font_stamp: FontVariation
+var _font_ding: Font
+var _ding: Label
 
 
 func _ready() -> void:
@@ -293,22 +350,32 @@ func _dialogue_open() -> bool:
 # --- construction -------------------------------------------------------------
 
 func _fonts() -> void:
-	var base := ThemeDB.fallback_font
+	var base: Font = load("res://assets/fonts/ComicRelief-Bold.ttf")
+	if base == null:
+		base = ThemeDB.fallback_font
+	var fallbacks: Array[Font] = [ThemeDB.fallback_font]
 	_font_tag = FontVariation.new()
 	_font_tag.base_font = base
+	_font_tag.fallbacks = fallbacks
 	_font_tag.spacing_glyph = 3
-	_font_tag.variation_embolden = 0.35
+	_font_tag.variation_embolden = 0.15
 	_font_title = FontVariation.new()
 	_font_title.base_font = base
+	_font_title.fallbacks = fallbacks
 	_font_title.spacing_glyph = 1
-	_font_title.variation_embolden = 0.55
+	_font_title.variation_embolden = 0.3
 	_font_bold = FontVariation.new()
 	_font_bold.base_font = base
-	_font_bold.variation_embolden = 0.5
+	_font_bold.fallbacks = fallbacks
+	_font_bold.variation_embolden = 0.1
 	_font_stamp = FontVariation.new()
 	_font_stamp.base_font = base
+	_font_stamp.fallbacks = fallbacks
 	_font_stamp.spacing_glyph = 4
-	_font_stamp.variation_embolden = 0.9
+	_font_stamp.variation_embolden = 0.5
+	_font_ding = load("res://assets/fonts/PermanentMarker-Regular.ttf")
+	if _font_ding == null:
+		_font_ding = base
 
 
 func _build() -> void:
@@ -401,8 +468,7 @@ func _label(text: String, size: int, color: Color, font: Font = null) -> Label:
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	if font:
-		l.add_theme_font_override("font", font)
+	l.add_theme_font_override("font", font if font else _font_bold)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
@@ -426,15 +492,14 @@ func _rule(width: float, color := CYAN) -> TextureRect:
 
 func _row_style(lit: bool) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.3, 0.75, 0.95, 0.16) if lit else Color(0.55, 0.9, 1.0, 0.045)
-	sb.border_color = Color(CYAN, 0.95) if lit else Color(CYAN, 0.16)
+	sb.bg_color = Color("#1546ac")
+	sb.bg_color.a = 0.8 if lit else 0.55
+	sb.border_color = Color("#ffffff", 0.95) if lit else Color("#a9d2ff", 0.35)
 	sb.border_width_bottom = 1
 	if lit:
 		sb.border_width_left = 1
 		sb.border_width_top = 1
 		sb.border_width_right = 1
-		sb.shadow_color = Color(CYAN, 0.35)
-		sb.shadow_size = 10
 	sb.set_corner_radius_all(3)
 	sb.content_margin_left = 14.0
 	sb.content_margin_right = 14.0
@@ -485,10 +550,13 @@ func _build_window() -> void:
 	_stamp.visible = false
 	_rays.visible = false
 	_sparks.emitting = false
+	if _ding != null and is_instance_valid(_ding):
+		_ding.queue_free()
+	_ding = null
 
 	var width := minf(WIDE if _kind == "status" else WIDTH, get_viewport().get_visible_rect().size.x - 110.0)
 	var danger := _kind == "penalty"
-	var title_color := RED if danger else CYAN
+	var title_color := CYAN
 
 	_panel = MarginContainer.new()
 	_panel.name = "Panel"
@@ -536,10 +604,10 @@ func _build_window() -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.custom_minimum_size = Vector2(width, 0)
-	_title.add_theme_color_override("font_shadow_color", Color(title_color, 0.35))
-	_title.add_theme_constant_override("shadow_offset_x", 0)
-	_title.add_theme_constant_override("shadow_offset_y", 0)
-	_title.add_theme_constant_override("shadow_outline_size", 9)
+	_title.add_theme_color_override("font_shadow_color", Color("#0d3273", 0.55))
+	_title.add_theme_constant_override("shadow_offset_x", 2)
+	_title.add_theme_constant_override("shadow_offset_y", 2)
+	_title.add_theme_constant_override("shadow_outline_size", 0)
 	_title.visible_characters = 0
 	box.add_child(_title)
 	box.add_child(_rule(width, title_color))
@@ -575,6 +643,23 @@ func _build_window() -> void:
 
 	_bg_mat.set_shader_parameter("danger", 1.0 if danger else 0.0)
 	_settle = _settle_time()
+	if _kind != "status":
+		_build_ding()
+
+
+func _build_ding() -> void:
+	_ding = Label.new()
+	_ding.name = "Ding"
+	_ding.text = "BUZZ" if _kind == "penalty" else "DING"
+	_ding.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ding.add_theme_font_override("font", _font_ding)
+	_ding.add_theme_font_size_override("font_size", 54)
+	_ding.add_theme_color_override("font_color", Color("#d8303c") if _kind == "penalty" else Color("#2f86f0"))
+	_ding.add_theme_color_override("font_outline_color", Color("#ffffff"))
+	_ding.add_theme_constant_override("outline_size", 10)
+	_ding.rotation = deg_to_rad(-12.0)
+	_ding.modulate.a = 0.0
+	_frame.add_child(_ding)
 
 
 func _default_title() -> String:
@@ -599,6 +684,7 @@ func _add_body(box: VBoxContainer, width: float, text: String) -> void:
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size = Vector2(width, 0)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_body.add_theme_font_override("normal_font", _font_bold)
 	_body.add_theme_font_size_override("normal_font_size", 20)
 	_body.add_theme_color_override("default_color", TEXT)
 	_body.add_theme_constant_override("line_separation", 5)
@@ -858,6 +944,9 @@ func _end_window() -> void:
 	if _panel != null and is_instance_valid(_panel):
 		_panel.queue_free()
 	_panel = null
+	if _ding != null and is_instance_valid(_ding):
+		_ding.queue_free()
+	_ding = null
 	if _stamp.get_parent():
 		_stamp.get_parent().remove_child(_stamp)
 	window_closed.emit(kind)
@@ -955,6 +1044,10 @@ func _place(delta: float) -> void:
 	_frame.position = Vector2(vs.x * 0.5, cy) + offset
 	if _stamp.get_parent() == _frame:
 		_place_stamp()
+	if _ding != null and is_instance_valid(_ding):
+		_ding.reset_size()
+		_ding.pivot_offset = _ding.size * 0.5
+		_ding.position = _panel.position - _ding.size * 0.5 + Vector2(-6.0, 2.0)
 
 
 func _update_open(_delta: float) -> void:
@@ -969,6 +1062,8 @@ func _update_open(_delta: float) -> void:
 	_bg_mat.set_shader_parameter("flash", flash)
 	_bg.modulate.a = clampf(t / 0.05, 0.0, 1.0)
 	_panel.modulate.a = clampf((t - 0.2) / 0.14, 0.0, 1.0)
+	if _ding != null and is_instance_valid(_ding):
+		_ding.modulate.a = clampf((t - 0.12) / 0.18, 0.0, 1.0)
 	# Text types in.
 	var title_chars := int((t - 0.2) * CPS * 1.6)
 	_title.visible_characters = -1 if title_chars >= _title.text.length() else maxi(title_chars, 0)
@@ -1011,6 +1106,8 @@ func _update_close() -> void:
 	var sx := 1.0 if c < 0.65 else lerpf(1.0, 0.0, (c - 0.65) / 0.35)
 	_frame.scale = Vector2(sx, sy)
 	_panel.modulate.a = clampf(1.0 - c * 2.2, 0.0, 1.0)
+	if _ding != null and is_instance_valid(_ding):
+		_ding.modulate.a = clampf((1.0 - c) / 0.3, 0.0, 1.0)
 	_bg_mat.set_shader_parameter("flash", clampf(1.0 - absf(c - 0.7) / 0.25, 0.0, 1.0) * 0.7)
 	_bg.modulate.a = clampf((1.0 - c) / 0.25, 0.0, 1.0)
 	_rays_mat.set_shader_parameter("intensity", maxf(0.0, 0.35 * (1.0 - c * 2.0)))

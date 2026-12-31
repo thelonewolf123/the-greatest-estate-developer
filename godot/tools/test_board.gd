@@ -25,6 +25,14 @@ func drive() -> void:
 		Input.action_press("advance"); await f(2); Input.action_release("advance"); await f(4)
 func board() -> SiteBoard:
 	return get_tree().get_first_node_in_group("site_board")
+## A chapter's opening scene waits at its place: go there and play it.
+func arrive() -> void:
+	await f(20)
+	var at: Vector3 = main.story.staged_point()
+	if at != Vector3.INF:
+		main.player.teleport(at + Vector3.UP * .5)
+		await f(30)
+	await drive()
 func to_step() -> void:
 	for i in 60:
 		if Sim.world.flags.estate.remaining <= 0: break
@@ -44,7 +52,7 @@ func _ready() -> void:
 	for c in main.get_children():
 		if c is PrologueSet: c._show(false)
 	main.story.debug_jump("ondol")
-	await f(20); await drive()
+	await arrive()
 	var e: Dictionary = Sim.world.flags.estate
 	await to_step()
 	await key("stake")

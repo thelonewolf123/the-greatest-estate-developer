@@ -27,43 +27,34 @@ void vertex() {
 	VERTEX -= NORMAL * tuck * smoothstep(0.0, 0.4, COLOR.g);
 }
 
+instance uniform float shaded = 0.0;          // 0..1: the face falls into shadow from the brow down (villainy, dread)
+instance uniform float glad = 0.0;            // blush
+
 void fragment() {
-	vec3 c = lin(texture(albedo_tex, UV).rgb);
-	vec3 r = texture(relief_tex, UV).rgb;
+	vec3 fine = lin(texture(albedo_tex, UV).rgb);
+	vec3 c = lin(textureLod(albedo_tex, UV, 6.5).rgb);                               // the photograph, melted to one wash
 	float grey = dot(c, vec3(0.3, 0.5, 0.2));
-	c = max(mix(vec3(grey), c, redness), vec3(0.0)) * lin(tone.rgb);
-	grey *= dot(lin(tone.rgb), vec3(0.3, 0.5, 0.2));
-	c = mix(c, c * lin(lips.rgb), COLOR.a);
-	float grain = 0.55 + 0.9 * r.b;
-	c = mix(c, mix(c * 0.45, lin(stubble.rgb), 0.5), clamp(COLOR.b * stubble_mix * grain, 0.0, 0.85));
-	c = mix(c, lin(scalp.rgb) * (0.40 + 0.60 * grey), COLOR.g * scalp_mix);
-	c *= mix(vec3(1.0), vec3(1.12, 0.78, 0.76), flush * (1.0 - COLOR.g));
+	c = mix(vec3(grey), c, 0.86) * lin(tone.rgb);
+	c = pow(max(c, vec3(0.0)), vec3(0.62, 0.74, 0.80)) * vec3(1.04, 1.0, 0.98);           // paper-bright, warm
+	c = mix(c, c * lin(lips.rgb) * vec3(0.86, 0.60, 0.56), COLOR.a * 0.42);
+	c = mix(c, mix(c * 0.62, lin(stubble.rgb), 0.35), clamp(COLOR.b * stubble_mix * 0.55, 0.0, 0.6));
+	c = mix(c, lin(scalp.rgb), smoothstep(0.25, 0.7, COLOR.g) * scalp_mix);
+	c *= mix(vec3(1.0), vec3(1.10, 0.72, 0.68), max(flush, glad * 0.6) * (1.0 - COLOR.g));
 	float occ = COLOR.r;
-	c *= mix(vec3(1.0, 0.94, 0.91), vec3(1.0), smoothstep(0.15, 0.85, occ));        // creases glow warm, not grey
 	p_soft = normalize(NORMAL);
-	vec3 n = bend(NORMAL, TANGENT, BINORMAL, (r.rg * 2.0 - 1.0) * relief * (UV.x > 0.6885 && UV.y < 0.686 ? 0.18 : 1.0));      // the body's map is small and streaks along the arms
-	NORMAL = n;
-	float rough = clamp(r.b * 1.05 - wet * 0.3 - COLOR.a * 0.14, 0.25, 1.0);
-	Lit o = estate(c, normalize(mix(n, p_soft, 0.5)), rough, 0.0, mix(0.10, 1.0, occ * occ), vec3(0.0), VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);
-	o.f0 = vec3(0.028);
-	shelter(o, normalize(mix(n, p_soft, 0.5)), INV_VIEW_MATRIX, 1.0);
+	float line = smoothstep(0.30, 0.10, occ);                                          // lids, nostrils and the line of the mouth
+	c = mix(c, vec3(0.10, 0.030, 0.022), line * 0.82);
+	c = mix(c, c * vec3(0.52, 0.40, 0.50), shaded * (1.0 - COLOR.g));
+	NORMAL = p_soft;
+	vec3 even = normalize(mix(p_soft, VIEW, 0.72));
+	Lit o = estate(c, even, 1.0, 0.0, mix(0.72, 1.0, smoothstep(0.1, 0.5, occ)), vec3(0.0), VERTEX, VIEW, INV_VIEW_MATRIX, 0.0);
+	o.f0 = vec3(0.0);
+	o.amb *= SKY_SHARE * vec3(1.03, 0.96, 1.0);
+	shelter(o, even, INV_VIEW_MATRIX, 0.35);
 	PEOPLE_DONE(o);
 }
 
 void light() {
-	vec3 l = LIGHT, n = NORMAL, v = VIEW;
-	float g = dot(p_soft, l), f = dot(n, l);
-	// Red travels furthest through skin, blue hardly at all.
-	vec3 w = mix(vec3(0.14, 0.11, 0.09), vec3(0.32, 0.12, 0.07), smoothstep(0.25, 0.8, p_occ));      // not in the folds of the lids: sore eyes
-	vec3 nl = vec3(mix(g, f, 0.35), mix(g, f, 0.75), mix(g, f, 0.95));
-	vec3 d = clamp((nl + w) / ((1.0 + w) * (1.0 + w)), 0.0, 1.0);
-	float at = clamp(ATTENUATION, 0.0, 1.0);
-	vec3 shade = LIGHT_IS_DIRECTIONAL ? pow(vec3(at), vec3(0.80, 1.0, 1.04)) : vec3(ATTENUATION);
-	vec3 power = LIGHT_COLOR / PI;
-	vec3 got = e_alb * power * d * shade * mix(0.45, 1.0, smoothstep(0.05, 0.6, p_occ));
-	vec3 h = normalize(l + v); float ndl = clamp(f, 0.0, 1.0), ndh = clamp(dot(n, h), 0.0, 1.0), vdh = clamp(dot(v, h), 0.0, 1.0), ndv = clamp(dot(n, v), 0.06, 1.0);
-	float a = e_rough * e_rough;
-	float s = mix(p_ggx(ndh, a), p_ggx(ndh, max(a * 0.45, 0.07)), 0.20);
-	got += s * p_vis(ndl, ndv, e_rough) * (0.026 + 0.6 * pow(1.0 - vdh, 5.0)) * ndl * ATTENUATION * power;
-	PEOPLE_ADD(got);
+	float k = cel(dot(p_soft, LIGHT) - 0.20, 0.045);
+	PEOPLE_ADD(e_alb * LIGHT_COLOR / PI * SUN_SHARE * k * cast(ATTENUATION, LIGHT_IS_DIRECTIONAL));
 }

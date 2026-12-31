@@ -147,6 +147,7 @@ func discovered() -> Array:
 
 
 func _process(delta: float) -> void:
+	visible = not _dialogue_open
 	_poll -= delta
 	if _poll > 0.0:
 		return

@@ -8,16 +8,20 @@ const TRAIL_TIME := 0.4
 const TOAST_HOLD := 2.5
 const TOAST_FADE := 0.35
 
-const HP_COLOR := Color("#5fdc8a")
-const MANA_COLOR := Color("#5fa8ff")
+const HP_COLOR := Color("#38c172")
+const MANA_COLOR := Color("#3b8bea")
 const TRAIL_COLOR := Color("#e5484d")
-const BAR_BG := Color("#0b0f17")
-const PANEL_BG := Color("#0f1420")
-const PANEL_ALPHA := 0.78
-const ACCENT := Color("#ffd58a")
-const MUTED := Color("#9fb0c8")
-const TEXT_COLOR := Color("#d7e2f0")
+const BAR_BG := Color("#d9dce2")
+const PANEL_BG := Color("#ffffff")
+const PANEL_ALPHA := 0.94
+const INK := Color("#1b1b20")
+const ACCENT := Color("#b3541e")
+const MUTED := Color("#5b5f6b")
+const TEXT_COLOR := Color("#1b1b20")
+const SHADOW_COLOR := Color(0.106, 0.106, 0.125, 0.35)
 const BOSS_RED := Color("#e05a5a")
+const SPEECH_FONT := "res://assets/fonts/ComicRelief-Bold.ttf"
+const MARKER_FONT := "res://assets/fonts/PermanentMarker-Regular.ttf"
 const COMPASS_HALF_SPAN := 1.3962634  # 80 degrees
 const QUEST_WIDTH := 340.0
 const COMPASS_WIDTH := 520.0
@@ -56,7 +60,7 @@ var _quest_title: Label
 var _quest_objective: Label
 var _quest_progress: Label
 var _quest_ledger: Label
-const LEDGER_COLOR := Color("#7fe0d0")
+const LEDGER_COLOR := Color("#1a7f77")
 var _quest_current: Dictionary = {}
 var _quest_progress_value := 0
 var _quest_tween: Tween
@@ -125,6 +129,7 @@ func _ready() -> void:
 
 	_theme = Theme.new()
 	_theme.default_font_size = 18
+	_theme.default_font = _font_with_fallback(SPEECH_FONT)
 
 	_root = Control.new()
 	_root.name = "Root"
@@ -207,7 +212,7 @@ func _make_label(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", Color("#d7e2f0"))
+	label.add_theme_color_override("font_color", TEXT_COLOR)
 	return label
 
 
@@ -227,22 +232,22 @@ func _make_bar(color: Color, with_trail: bool) -> Dictionary:
 	background.offset_right = 0.0
 	background.offset_bottom = 0.0
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	background.add_theme_stylebox_override("panel", _bar_style(BAR_BG, 0.9))
+	background.add_theme_stylebox_override("panel", _bar_outline(2, 3))
 	holder.add_child(background)
 
 	var trail: ProgressBar = null
 	if with_trail:
-		trail = _make_progress(TRAIL_COLOR, true)
+		trail = _make_progress(TRAIL_COLOR, 2.0)
 		holder.add_child(trail)
 		trail.value = 100.0
 
-	var fill := _make_progress(color, false)
+	var fill := _make_progress(color, 2.0)
 	holder.add_child(fill)
 
 	return {"holder": holder, "fill": fill, "trail": trail}
 
 
-func _make_progress(color: Color, solid_bg: bool) -> ProgressBar:
+func _make_progress(color: Color, inset := 2.0) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.anchor_right = 1.0
 	bar.anchor_bottom = 1.0
@@ -255,20 +260,33 @@ func _make_progress(color: Color, solid_bg: bool) -> ProgressBar:
 	bar.min_value = 0.0
 	bar.max_value = 100.0
 	bar.value = 100.0
-	if solid_bg:
-		bar.add_theme_stylebox_override("background", _bar_style(BAR_BG, 0.0))
-	else:
-		var empty := StyleBoxEmpty.new()
-		bar.add_theme_stylebox_override("background", empty)
-	bar.add_theme_stylebox_override("fill", _bar_style(color, 1.0))
+	bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+	bar.add_theme_stylebox_override("fill", _bar_fill(color, inset))
 	return bar
 
 
-func _bar_style(color: Color, alpha: float) -> StyleBoxFlat:
+func _bar_outline(border := 2, radius := 3) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(color.r, color.g, color.b, alpha)
-	sb.set_corner_radius_all(7)
-	sb.corner_detail = 8
+	sb.bg_color = BAR_BG
+	sb.set_corner_radius_all(radius)
+	sb.corner_detail = 6
+	sb.border_width_left = border
+	sb.border_width_top = border
+	sb.border_width_right = border
+	sb.border_width_bottom = border
+	sb.border_color = INK
+	return sb
+
+
+func _bar_fill(color: Color, inset := 2.0, radius := 1) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.set_corner_radius_all(radius)
+	sb.corner_detail = 6
+	sb.expand_margin_left = -inset
+	sb.expand_margin_top = -inset
+	sb.expand_margin_right = -inset
+	sb.expand_margin_bottom = -inset
 	return sb
 
 
@@ -293,32 +311,25 @@ func _build_prompt() -> void:
 
 	_prompt_label = Label.new()
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_label.add_theme_color_override("font_color", Color("#eef4ff"))
+	_prompt_label.add_theme_color_override("font_color", TEXT_COLOR)
 	_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_prompt_label)
 
 	_hold = ProgressBar.new()
-	_hold.custom_minimum_size = Vector2(180.0, 5.0)
+	_hold.custom_minimum_size = Vector2(180.0, 6.0)
 	_hold.show_percentage = false
 	_hold.min_value = 0.0
 	_hold.max_value = 1.0
 	_hold.value = 0.0
 	_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hold.add_theme_stylebox_override("background", _bar_style(Color("#ffffff"), 0.12))
-	_hold.add_theme_stylebox_override("fill", _bar_style(Color("#ffd58a"), 1.0))
+	_hold.add_theme_stylebox_override("background", _bar_outline(1, 2))
+	_hold.add_theme_stylebox_override("fill", _bar_fill(ACCENT, 1.0, 1))
 	_hold.visible = false
 	box.add_child(_hold)
 
 
 func _pill_style() -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(PANEL_BG.r, PANEL_BG.g, PANEL_BG.b, 0.8)
-	sb.set_corner_radius_all(16)
-	sb.content_margin_left = 18.0
-	sb.content_margin_top = 10.0
-	sb.content_margin_right = 18.0
-	sb.content_margin_bottom = 10.0
-	return sb
+	return _paper_style(3, 18.0, 10.0)
 
 
 func _build_toasts() -> void:
@@ -475,6 +486,7 @@ func _tick_overlays() -> void:
 	if _stats != null:
 		_stats.visible = not hidden and (Game.state.hp<Game.state.hp_max or Game.state.mana<Game.state.mana_max or Input.is_action_pressed("field_status"))
 	_reticle.visible = not hidden
+	if _toasts != null: _toasts.visible = not hidden
 	_reticle.queue_redraw()
 	if _quest_panel != null:
 		_quest_panel.visible = not hidden and not _quest_current.is_empty()
@@ -539,7 +551,7 @@ func _show_next_toast() -> void:
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override("font_color", Color("#eef4ff"))
+	label.add_theme_color_override("font_color", TEXT_COLOR)
 	panel.add_child(label)
 
 	_toasts.add_child(panel)
@@ -558,11 +570,23 @@ func _finish_toast(panel: Control) -> void:
 
 # --- shared styling ----------------------------------------------------------
 
-func _panel_style(radius := 12, margin_x := 14.0, margin_y := 10.0) -> StyleBoxFlat:
+func _panel_style(margin_x := 14.0, margin_y := 10.0) -> StyleBoxFlat:
+	return _paper_style(3, margin_x, margin_y)
+
+
+func _paper_style(radius: int, margin_x: float, margin_y: float) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(PANEL_BG.r, PANEL_BG.g, PANEL_BG.b, PANEL_ALPHA)
 	sb.set_corner_radius_all(radius)
-	sb.corner_detail = 10
+	sb.corner_detail = 6
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
+	sb.border_color = INK
+	sb.shadow_color = SHADOW_COLOR
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(4.0, 4.0)
 	sb.content_margin_left = margin_x
 	sb.content_margin_top = margin_y
 	sb.content_margin_right = margin_x
@@ -571,19 +595,9 @@ func _panel_style(radius := 12, margin_x := 14.0, margin_y := 10.0) -> StyleBoxF
 
 
 func _slot_style(active := false) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(PANEL_BG.r, PANEL_BG.g, PANEL_BG.b, 0.82)
-	sb.set_corner_radius_all(10)
-	sb.corner_detail = 8
-	sb.border_width_left = 1
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.border_color = Color(ACCENT.r, ACCENT.g, ACCENT.b, 0.55) if active else Color(1, 1, 1, 0.10)
-	sb.content_margin_left = 6.0
-	sb.content_margin_top = 4.0
-	sb.content_margin_right = 6.0
-	sb.content_margin_bottom = 4.0
+	var sb := _paper_style(4, 6.0, 4.0)
+	if active:
+		sb.border_color = ACCENT
 	return sb
 
 
@@ -594,6 +608,20 @@ func _make_label_sized(text: String, size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
+
+
+func _font_with_fallback(path: String) -> FontVariation:
+	var fv := FontVariation.new()
+	fv.base_font = load(path) as Font
+	var fallback: Array[Font] = [ThemeDB.fallback_font]
+	fv.fallbacks = fallback
+	return fv
+
+
+func _hud_font() -> Font:
+	if _theme != null and _theme.default_font != null:
+		return _theme.default_font
+	return ThemeDB.fallback_font
 
 
 # --- quest tracker -----------------------------------------------------------
@@ -607,7 +635,7 @@ func _build_quest_tracker() -> void:
 	_quest_panel.offset_bottom = 24.0
 	_quest_panel.grow_vertical = Control.GROW_DIRECTION_END
 	_quest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quest_panel.add_theme_stylebox_override("panel", _panel_style(12, 16.0, 12.0))
+	_quest_panel.add_theme_stylebox_override("panel", _panel_style(16.0, 12.0))
 	_root.add_child(_quest_panel)
 
 	var box := VBoxContainer.new()
@@ -777,7 +805,7 @@ func _build_quest_banner() -> void:
 	_quest_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_quest_banner.grow_vertical = Control.GROW_DIRECTION_END
 	_quest_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quest_banner.add_theme_stylebox_override("panel", _panel_style(12, 24.0, 10.0))
+	_quest_banner.add_theme_stylebox_override("panel", _panel_style(24.0, 10.0))
 	_root.add_child(_quest_banner)
 
 	var label := _make_label_sized("Quest complete", 18, ACCENT)
@@ -818,7 +846,7 @@ func _build_compass() -> void:
 	_compass_panel.offset_bottom = 24.0 + COMPASS_HEIGHT
 	_compass_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_compass_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_compass_panel.add_theme_stylebox_override("panel", _panel_style(12, 4.0, 4.0))
+	_compass_panel.add_theme_stylebox_override("panel", _panel_style(4.0, 4.0))
 	_root.add_child(_compass_panel)
 
 	_compass = CompassStrip.new(self)
@@ -863,7 +891,7 @@ func _story_marker() -> Vector3:
 
 
 func _draw_text_centered(c: Control, x: float, y: float, text: String, size: int, color: Color) -> void:
-	var font := ThemeDB.fallback_font
+	var font := _hud_font()
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	c.draw_string(font, Vector2(x - width * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
@@ -976,7 +1004,7 @@ func _build_boss_bar() -> void:
 	_boss_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_boss_panel.grow_vertical = Control.GROW_DIRECTION_END
 	_boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_boss_panel.add_theme_stylebox_override("panel", _panel_style(12, 14.0, 8.0))
+	_boss_panel.add_theme_stylebox_override("panel", _panel_style(14.0, 8.0))
 	_root.add_child(_boss_panel)
 
 	var box := VBoxContainer.new()
@@ -984,11 +1012,11 @@ func _build_boss_bar() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_panel.add_child(box)
 
-	_boss_name = _make_label_sized("", 16, Color("#f4e7e7"))
+	_boss_name = _make_label_sized("", 16, TEXT_COLOR)
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_boss_name)
 
-	_boss_status = _make_label_sized("", 13, Color("#ffb38a"))
+	_boss_status = _make_label_sized("", 13, MUTED)
 	_boss_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_status.visible = false
 
@@ -1057,7 +1085,7 @@ func _tick_boss(delta: float) -> void:
 		var status := str(_boss_enemy.call("boss_status")) if _boss_enemy.has_method("boss_status") else ""
 		_boss_status.text = status
 		_boss_status.visible = status != ""
-		_boss_status.add_theme_color_override("font_color", Color("#ffd27a") if status.begins_with("ROOTS") else Color("#c9b8a8"))
+		_boss_status.add_theme_color_override("font_color", ACCENT if status.begins_with("ROOTS") else MUTED)
 
 	if _boss_fill != null:
 		_boss_fill.max_value = hp_max
@@ -1088,7 +1116,7 @@ func _build_skill_bar() -> void:
 	_skill_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_skill_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_skill_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_skill_panel.add_theme_stylebox_override("panel", _panel_style(12, 8.0, 8.0))
+	_skill_panel.add_theme_stylebox_override("panel", _panel_style(8.0, 8.0))
 	_root.add_child(_skill_panel)
 
 	_skill_row = HBoxContainer.new()
@@ -1162,12 +1190,12 @@ func _add_skill_slot(action: String, skill_name: String, cooldown_id: String, ma
 	var overlay := ColorRect.new()
 	overlay.anchor_right = 1.0
 	overlay.anchor_bottom = 1.0
-	overlay.color = Color(0.02, 0.03, 0.05, 0.66)
+	overlay.color = Color(INK.r, INK.g, INK.b, 0.66)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.visible = false
 	slot.add_child(overlay)
 
-	var cooldown_label := _make_label_sized("", 16, Color("#f4f7ff"))
+	var cooldown_label := _make_label_sized("", 16, Color("#ffffff"))
 	cooldown_label.anchor_right = 1.0
 	cooldown_label.anchor_bottom = 1.0
 	cooldown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1201,7 +1229,7 @@ func _tick_skill_bar() -> void:
 			cooldown_label.visible = true
 			cooldown_label.text = "%.1f" % left
 			var total := float(entry.get("max", 1.0))
-			overlay.color = Color(0.02, 0.03, 0.05, clampf(0.35 + 0.45 * (left / total), 0.35, 0.8))
+			overlay.color = Color(INK.r, INK.g, INK.b, clampf(0.35 + 0.45 * (left / total), 0.35, 0.8))
 		else:
 			overlay.visible = false
 			cooldown_label.visible = false
@@ -1259,19 +1287,17 @@ func _build_chapter_card() -> void:
 	_chapter_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chapter_card.add_child(_chapter_content)
 
-	_chapter_subtitle = _make_label_sized("", 18, MUTED)
+	_chapter_subtitle = _make_label_sized("", 22, ACCENT)
 	_chapter_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chapter_subtitle.add_theme_font_override("font", _font_with_fallback(MARKER_FONT))
 	_chapter_content.add_child(_chapter_subtitle)
 
-	_chapter_title = _make_label_sized("", 54, ACCENT)
+	_chapter_title = _make_label_sized("", 54, Color("#ffffff"))
 	_chapter_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_chapter_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	Lens.keep_within(_chapter_title, 780.0)
-	_chapter_title.add_theme_constant_override("outline_size", 8)
-	_chapter_title.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.05, 0.85))
-	var serif := SystemFont.new()
-	serif.font_names = PackedStringArray(["Georgia", "Times New Roman", "DejaVu Serif", "serif"])
-	_chapter_title.add_theme_font_override("font", serif)
+	_chapter_title.add_theme_constant_override("outline_size", 12)
+	_chapter_title.add_theme_color_override("font_outline_color", INK)
 	_chapter_content.add_child(_chapter_title)
 
 

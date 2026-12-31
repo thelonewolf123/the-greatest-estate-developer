@@ -67,7 +67,7 @@ func resolve_lines(lines: Array) -> Array:
 		if l.has("choices"): d["choices"] = l.choices
 		if l.has("cut"): d.cut = l.cut
 		if l.has("bg"): d["bg"] = l.bg
-		for k in ["shot", "phone"]:
+		for k in ["shot", "phone", "kind", "on", "bgfx", "sfx", "sfxc", "mark", "card", "inset", "act", "join", "off", "do"]:
 			if l.has(k): d[k] = l[k]
 		for key in ["sys", "fx", "mood"]:
 			if l.has(key): d[key] = l[key]

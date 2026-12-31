@@ -50,6 +50,7 @@ func use_save_root(root: String) -> void:
 
 
 func use_test_save_root(test_name: String) -> void:
+	StoryPlay.skip = true                    # tests walk the story; test_play plays it
 	var root := "user://test_saves/" + test_name
 	DirAccess.make_dir_recursive_absolute(root)
 	var dir := DirAccess.open(root)

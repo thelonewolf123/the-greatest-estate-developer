@@ -18,14 +18,14 @@ func _ready() -> void:
 	dn.set_process(false)
 	add_child(cam)
 	cam.current = true
-	# A dark painted backdrop, so the face carries the picture.
+	# Pale and flat, like a panel with nobody in it yet.
 	var wall := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(6, 6)
 	wall.mesh = q
 	var m := ShaderMaterial.new()
 	m.shader = Shader.new()
-	m.shader.code = "shader_type spatial; render_mode unshaded, fog_disabled; void fragment() { float d = length((UV - vec2(.46, .42)) * vec2(1.0, 1.0)); ALBEDO = mix(vec3(.33, .27, .21), vec3(.06, .05, .05), smoothstep(.0, .13, d)); }"
+	m.shader.code = "shader_type spatial; render_mode unshaded, fog_disabled; void fragment() { ALBEDO = mix(vec3(.80, .87, .95), vec3(.42, .55, .74), smoothstep(.40, .62, UV.y)); }"
 	wall.material_override = m
 	cam.add_child(wall)
 	wall.position = Vector3(0, 0, -3)

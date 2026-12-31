@@ -55,6 +55,9 @@ func build(who: String, height := 0.0) -> bool:
 		root.scale = Vector3.ONE * size
 	skeleton.motion_scale = skeleton.get_bone_global_rest(skeleton.find_bone("hips")).origin.y / People.HIPS
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.name == "Beard" and entry.get("shaven", false):
+			mi.free()
+			continue
 		for i in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(i, People.material(who, mi.mesh.surface_get_material(i).resource_name))
 		if mi.name in ["Eyes", "Face", "Beard"] and entry.get("crowd", false): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

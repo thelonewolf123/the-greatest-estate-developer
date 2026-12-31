@@ -19,16 +19,25 @@ const STALE_AFTER := 25.0
 var _clock := 0.0
 const BACKLOG := 3
 const BACKLOG_SCALE := 0.85
-const SPEAKER_COLOR := Color("#ffd58a")
+const SPEAKER_COLOR := Color("#b3541e")
+const INK := Color("#1b1b20")
+const PAPER := Color("#ffffff")
+const THOUGHT_BG := Color("#eef1f6")
+const SHADOW_COLOR := Color(0.106, 0.106, 0.125, 0.35)
+const SPEECH_FONT := "res://assets/fonts/ComicRelief-Bold.ttf"
 
 var _queue: Array = []
 var _line: Dictionary = {}
 var _time := 0.0
 var _hold := 0.0
+var _hurried := false
 
 var panel := preload("res://scripts/ui/story_panels.gd").new()
 var _cut := false
+var _over := false                       ## this line is in a bubble over its speaker's head
 var _box: PanelContainer
+var _box_style: StyleBoxFlat
+var _thought_style: StyleBoxFlat
 var _label: RichTextLabel
 
 
@@ -64,17 +73,33 @@ func _build() -> void:
 	_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.06, 0.1, 0.55)
-	style.set_corner_radius_all(10)
-	style.content_margin_left = 18.0
-	style.content_margin_right = 18.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
-	_box.add_theme_stylebox_override("panel", style)
+	_box_style = StyleBoxFlat.new()
+	_box_style.bg_color = Color(PAPER.r, PAPER.g, PAPER.b, 0.95)
+	_box_style.set_corner_radius_all(22)
+	_box_style.corner_detail = 10
+	_box_style.border_width_left = 2
+	_box_style.border_width_top = 2
+	_box_style.border_width_right = 2
+	_box_style.border_width_bottom = 2
+	_box_style.border_color = INK
+	_box_style.shadow_color = SHADOW_COLOR
+	_box_style.shadow_size = 1
+	_box_style.shadow_offset = Vector2(4.0, 4.0)
+	_box_style.content_margin_left = 18.0
+	_box_style.content_margin_right = 18.0
+	_box_style.content_margin_top = 8.0
+	_box_style.content_margin_bottom = 8.0
+	_thought_style = _box_style.duplicate() as StyleBoxFlat
+	_thought_style.bg_color = THOUGHT_BG
+	_box.add_theme_stylebox_override("panel", _box_style)
 	_box.modulate = Color(1, 1, 1, 0)
 	_box.visible = false
 	add_child(_box)
+
+	var speech := FontVariation.new()
+	speech.base_font = load(SPEECH_FONT) as Font
+	var fallback: Array[Font] = [ThemeDB.fallback_font]
+	speech.fallbacks = fallback
 
 	_label = RichTextLabel.new()
 	_label.bbcode_enabled = true
@@ -82,10 +107,12 @@ func _build() -> void:
 	_label.scroll_active = false
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.add_theme_font_override("normal_font", speech)
+	_label.add_theme_font_override("italics_font", speech)
+	_label.add_theme_font_override("bold_font", speech)
 	_label.add_theme_font_size_override("normal_font_size", 20)
 	_label.add_theme_font_size_override("italics_font_size", 20)
-	_label.add_theme_constant_override("outline_size", 6)
-	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	_label.add_theme_color_override("default_color", Color("#1b1b20"))
 	_box.add_child(_label)
 
 
@@ -152,21 +179,23 @@ func _next() -> void:
 	_remember()
 	var speaker := str(_line.get("speaker", ""))
 	var text := str(_line.get("text", ""))
-	var color := Color.from_string(str(_line.get("color", "")), SPEAKER_COLOR)
 	var thought := speaker.ends_with("(thought)")
 	var body := "[i]%s[/i]" % text if thought else text
+	_box.add_theme_stylebox_override("panel", _thought_style if thought else _box_style)
 	if speaker == "" or speaker == "Narrator" or thought:
 		_label.text = "[center]%s[/center]" % body
 	else:
-		_label.text = "[center][color=#%s]%s:[/color] %s[/center]" % [color.to_html(false), speaker, body]
+		_label.text = "[center][color=#%s]%s:[/color] %s[/center]" % [SPEAKER_COLOR.to_html(false), speaker, body]
 	_time = 0.0
 	_hold = clampf(MIN_TIME + PER_CHAR * text.length(), MIN_TIME, MAX_TIME)
-	if _queue.size() >= BACKLOG:
+	_hurried = _queue.size() >= BACKLOG
+	if _hurried:
 		_hold = maxf(MIN_TIME * 0.75, _hold * BACKLOG_SCALE)
 	var half := minf(400.0, get_viewport().get_visible_rect().size.x * .5 - 24.0)
 	_box.offset_left = -half
 	_box.offset_right = half
-	_box.visible = true
+	_over = _overhead(speaker, text)
+	_box.visible = not _over
 	var tw := create_tween()
 	tw.tween_property(_box, "modulate:a", 1.0, FADE)
 	Events.dialogue_line_shown.emit(_line)
@@ -181,6 +210,15 @@ func _next() -> void:
 		panel.play_line(_line,_hold)
 
 
+## Somebody close by and in sight says it themselves.
+func _overhead(speaker: String, text: String) -> bool:
+	if Game.mode != "novel" or _line.has("cut") or text.length() > 90 or speaker in ["", "Narrator", "Lloyd", "System"] or speaker.ends_with("(thought)"): return false
+	if Director.me == null or Game.player == null: return false
+	var who := Director.me.find(speaker)
+	if who == null or who.global_position.distance_to(Game.player.global_position) > 12.0: return false
+	return Chatter.say(who, text, DialogueUI.kind_of(_line), _hold)
+
+
 func _process(delta: float) -> void:
 	if _line.is_empty() or (get_tree().paused and not _cut):
 		return
@@ -192,7 +230,7 @@ func _process(delta: float) -> void:
 	# A dialogue box takes the screen: hide and hold until it closes.
 	var ui := get_tree().get_first_node_in_group("dialogue_ui")
 	var boxed: bool = ui != null and ui.has_method("is_open") and bool(ui.call("is_open"))
-	_box.visible = not boxed and not _cut
+	_box.visible = not boxed and not _cut and not _over
 	if boxed:
 		return
 	if Input.is_action_just_pressed("next_banter"):

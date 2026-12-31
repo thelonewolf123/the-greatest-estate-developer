@@ -33,3 +33,10 @@ vec3 bend(vec3 n, vec3 t, vec3 b, vec2 q) { return normalize(normalize(n) * sqrt
 
 float p_ggx(float ndh, float a) { float a2 = a * a; float d = ndh * ndh * (a2 - 1.0) + 1.0; return a2 / max(d * d, 1e-4); }
 float p_vis(float ndl, float ndv, float rough) { float k = (rough + 1.0) * (rough + 1.0) / 8.0; return 0.25 / ((ndl * (1.0 - k) + k) * (ndv * (1.0 - k) + k)); }
+
+// ---- the drawn look: flat colour, one clean shadow, an ink line (docs/manhwa-direction.md)
+const float SKY_SHARE = 1.42;        // the shadow side is a colour, not darkness
+const float SUN_SHARE = 0.78;
+float cel(float x, float soft) { return smoothstep(-soft, soft, x); }
+// A cast shadow with a drawn edge. Lamps keep their falloff.
+float cast(float a, bool sun) { return sun ? smoothstep(0.10, 0.34, a) : a; }

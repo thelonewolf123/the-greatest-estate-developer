@@ -498,6 +498,7 @@ func _build_label() -> void:
 	_label.position = Vector3(0.0, model_height + 0.2, 0.0)
 	_label.modulate = Color(label_color.r, label_color.g, label_color.b, 0.0)
 	_label.visible = false
+	_label.layers = 1 << 19                     # not for the story's own camera
 	add_child(_label)
 
 
@@ -1142,6 +1143,7 @@ func _make_label(text: String, size: int, color: Color) -> Label3D:
 	l.fixed_size = true
 	l.pixel_size = 0.0011
 	l.position = Vector3(0.0, model_height + 0.75, 0.0)
+	l.layers = 1 << 19                          # not for the story's own camera (scripts/story/director.gd)
 	return l
 
 

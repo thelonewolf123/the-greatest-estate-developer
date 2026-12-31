@@ -227,20 +227,44 @@ static func material(id: String, surface: String) -> Material:
 			if surface == "HairMain" and not (e.get("brim", []) as Array).is_empty():
 				for x: ShaderMaterial in [m, soft]: x.set_shader_parameter("hat", Vector2(e.brim[0], e.brim[1]))
 			if not e.get("crowd", false): m.next_pass = soft
+		"HairLock":
+			m.shader = load(DIR + "hair_lock.gdshader")
+			_put(m, e.Hair, ["grey"])
+			if not e.Hair.has("gloss_colour"): m.set_shader_parameter("gloss_colour", Color(str(e.Hair.tips)).lerp(Color.WHITE, .45))
+			m.next_pass = ink(.85, .006)
+		"Linen":                                   # a cravat is folded like hair, and lit like it
+			m.shader = load(DIR + "hair_lock.gdshader")
+			for c in ["colour", "tips", "gloss_colour"]: m.set_shader_parameter(c, Color("#f3f0ee"))
+			m.set_shader_parameter("shine", 0.0)
+			m.next_pass = ink(.85, .006)
 		"HairBrow", "HairLash":
-			m.shader = load(DIR + "hair_soft.gdshader")
-			_hair(m, e.Brow if surface == "HairBrow" else {"colour": "#120c0a", "tips": "#120c0a"})
-			m.set_shader_parameter("on_face", 1.0)
-			m.set_shader_parameter("shine", .3 if surface == "HairBrow" else 0.0)
-			if surface == "HairLash": m.set_shader_parameter("thin", .9)
+			m.shader = load(DIR + "pen.gdshader")
+			var pen := Color(str(e.Brow.colour))
+			m.set_shader_parameter("colour", pen if surface == "HairBrow" else pen.lerp(Color("#140b0c"), .8))
+			m.set_shader_parameter("lash", 1.0 if surface == "HairLash" else 0.0)
+			m.set_shader_parameter("weight", float(e.Brow.get("weight", 1.0)))
 		_:
 			m.shader = load(DIR + "cloth.gdshader")
 			m.set_shader_parameter("fabric", load(DIR + "fabrics.webp"))
 			m.set_shader_parameter("baked", load(file(str(e.get("cloth", id)) + "_cloth.webp")))
 			_put(m, e.Cloth)
 			if e.has("dye"): _dye(m, e)
+	if surface == "Skin": m.next_pass = ink(1.0)
+	elif surface == "Cloth": m.next_pass = ink(1.15)
 	_mats[key] = m
 	return m
+
+
+## The pen's line round a surface (assets/people/ink.gdshader). One per weight, shared by everyone.
+static func ink(weight: float, hold_back := 0.0) -> ShaderMaterial:
+	var key := "ink/%.2f/%.3f" % [weight, hold_back]
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = load(DIR + "ink.gdshader")
+		m.set_shader_parameter("weight", weight)
+		m.set_shader_parameter("hold_back", hold_back)
+		_mats[key] = m
+	return _mats[key]
 
 
 static func _hair(m: ShaderMaterial, from: Dictionary) -> void:

@@ -23,7 +23,24 @@ const MOODS := {
 	"smug": {"Smirk": .9, "BrowOne": .7, "Blink": .16, "Smile": .12},
 	"sad": {"BrowSad": 1.0, "Frown": .55, "Blink": .16},
 	"asleep": {"Blink": 1.0},
+	# the comic's own faces (docs/manhwa-direction.md)
+	"scream": {"Wide": 1.0, "BrowUp": 1.0, "Open": 1.0, "BrowSad": .4},
+	"villain": {"Smile": .95, "Teeth": .9, "BrowDown": .95, "Squint": .30, "Open": .04},
+	"blank": {"Wide": .55, "BrowUp": .45, "Press": .1},
+	"shaded": {"BrowDown": .5, "Press": .4},
+	"sparkle": {"Smile": .9, "Blink": .92, "BrowUp": .75, "Open": .12},
+	"sulk": {"BrowDown": .45, "Frown": .75, "Round": .35, "Blink": .22},
+	"panic": {"Wide": .95, "BrowSad": 1.0, "Teeth": .75, "Open": .35, "Frown": .35},
+	"greedy": {"Smile": .95, "Wide": .55, "BrowUp": .45, "Teeth": .55, "Open": .2},
+	"think": {"BrowDown": .3, "BrowOne": .5, "Press": .25},
 }
+## What the drawn eye and skin do on top: a pupil shrunk to a dot, white eyes, a face in shadow, a blush.
+const DRAWN := {"scream": {"hollow": 1.0}, "shock": {"shock": .62}, "blank": {"shock": 1.0}, "panic": {"shock": .55}, "villain": {"shaded": .85, "shock": .45},
+	"shaded": {"shaded": 1.0, "dim": 1.0}, "greedy": {"glad": .6}, "sparkle": {"glad": .7}, "angry": {"glad": .35}}
+const EASE := 1.25
+const DRAWN_ALL := ["hollow", "shock", "shaded", "dim", "glad"]
+
+static var everyone: Array[FaceRig] = []
 
 var figure: Figure
 var beard: MeshInstance3D                 ## moves with the jaw and the corners of the mouth
@@ -49,6 +66,10 @@ var _round := 0.0
 var _round_to := 0.0
 
 
+func _enter_tree() -> void: everyone.append(self)
+func _exit_tree() -> void: everyone.erase(self)
+
+
 func _ready() -> void:
 	mesh = figure.part("Face")
 	for i in mesh.get_blend_shape_count():
@@ -69,7 +90,15 @@ func _ready() -> void:
 
 func feel(what: String) -> void:
 	mood = what
-	_want = MOODS.get(what, {})
+	_want = MOODS.get(what, {}).duplicate()
+	# The drawn brow slants as it lies; only a face that means it should look cross.
+	if not _want.has("BrowDown"): _want.BrowSad = minf(2.2, float(_want.get("BrowSad", 0.0)) + EASE)
+	if figure == null or mesh == null: return
+	var drawn: Dictionary = DRAWN.get(what, {})
+	var eyes := figure.part("Eyes")
+	for k: String in DRAWN_ALL:
+		for m: MeshInstance3D in [mesh, eyes]:
+			if m != null and (k in ["shaded", "glad"]) == (m == mesh): m.set_instance_shader_parameter(k, float(drawn.get(k, 0.0)))
 
 
 func _react(v: float) -> void:
@@ -86,8 +115,12 @@ func _on_line(line: Dictionary) -> void:
 	var who := str(line.get("speaker", ""))
 	var thought := who.contains("(thought)")
 	who = who.replace(" (thought)", "")
-	if who in names:
-		feel(str(line.get("mood", rest)))
+	var on := str(line.get("on", who))
+	if line.has("mood") and on != who and on in names:
+		_talk = 0.0
+		feel(str(line.mood))
+	elif who in names:
+		feel(str(line.get("mood", rest)) if on == who else rest)
 		if not thought: speak(str(line.get("text", "")))
 		else: _talk = 0.0
 	else:
@@ -133,7 +166,7 @@ func _process(delta: float) -> void:
 		var v: float = _now[n]
 		match n:
 			"Blink": v = 1.0 if sleeping else maxf(v, lid)
-			"Open": v = clampf(maxf(v * (0.4 if _talk > 0.0 else 1.0), 0.0) + _jaw, 0.0, 1.0)
+			"Open": v = clampf(maxf(v * (0.4 if _talk > 0.0 and v < 1.0 else 1.0), 0.0) + _jaw, 0.0, 1.5)
 			"Round": v = clampf(v + _round, 0.0, 1.0)
 			"Wide", "Squint": v *= 1.0 - lid
 			"Teeth": v *= 1.0 - .5 * _round

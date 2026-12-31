@@ -79,7 +79,25 @@ func _dress_again(_pack: String, path: String, height: float) -> void:
 	if doing != "": play(doing, 0.0)
 
 
+var _held := false
+
+
+## A scene has something for them to do: play it, and let nothing else in until release().
+func hold(clip: String) -> void:
+	_held = false
+	if has_anim(clip):
+		if figure != null and not People.LOOPS.has(clip): play_once(clip)
+		else: play(clip)
+	_held = true
+
+
+func release() -> void:
+	_held = false
+	play("Idle")
+
+
 func play(names: Variant, blend: float = 0.2, speed: float = 1.0) -> void:
+	if _held: return
 	var short := _resolve(names)
 	if short == "" or short == current:
 		return
@@ -97,6 +115,7 @@ func play(names: Variant, blend: float = 0.2, speed: float = 1.0) -> void:
 
 
 func play_once(names: Variant, after: String = "Idle", blend: float = 0.12) -> void:
+	if _held: return
 	var short := _resolve(names)
 	if short == "":
 		return
@@ -137,7 +156,10 @@ func _on_animation_finished(anim_name: StringName) -> void:
 		# LOOP_NONE leaves the player on the final pose.
 		return
 	if _after != "" and has_anim(_after):
+		var was := _held
+		_held = false
 		play(_after, _after_blend, 1.0)
+		_held = was
 
 
 func _resolve(names: Variant) -> String:

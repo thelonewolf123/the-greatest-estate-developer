@@ -171,12 +171,12 @@ func _do(q: Dictionary) -> void:
 var _walked := {}
 func _walk_to_waiting_scene() -> void:
 	var anchor = main.story.staged_anchor()
-	if anchor == null:
+	if anchor == null and main.story.staged_point() == Vector3.INF:
 		return
-	var key := "%s@%d" % [anchor.name, main.story.current().get("index", -1)]
+	var key := "%s@%d" % [anchor.name if anchor != null else &"the place", main.story.current().get("index", -1)]
 	if not _walked.has(key):
 		_walked[key] = true
-		print("Q   scene waits beside ", anchor.name, "; walking over")
+		print("Q   scene waits beside ", anchor.name if anchor != null else &"the place", "; walking over")
 	var at: Vector3 = main.story.staged_point() if main.story.has_method("staged_point") else anchor.global_position
 	main.player.teleport(at + Vector3(0, 0.6, 2.5))
 	await f(5)
